@@ -1,0 +1,3 @@
+const fs=require("fs");const w=require(__dirname+"/walk2.js").walk;
+const hx=(b,o,n)=>{for(let i=0;i<n;i+=16){const r=b.subarray(o+i,Math.min(o+i+16,o+n));let f="";for(let k=0;k+4<=r.length;k+=4){const v=r.readFloatLE(k);f+=(Math.abs(v)>1e-5&&Math.abs(v)<1e6?v.toFixed(3):"-").padStart(12);}console.log(i.toString(16).padStart(6),r.toString("hex").replace(/(.{8})/g,"$1 ").padEnd(36),f,r.toString("latin1").replace(/[^ -~]/g,"."));}};
+exports.hx=hx;exports.get=(f,re)=>{const b=fs.readFileSync(f);const o=[];w(b,0,(i,t,d,l,nm)=>{if(re.test(nm))o.push({nm,d:b.subarray(i+48+l,i+48+l+d),t,i,x:b.subarray(i+24+l,i+48+l).toString("hex")})});return o;};

@@ -1,0 +1,27 @@
+# Builds
+build/
+*.elf
+*.nro
+*.nacp
+*.nso
+*.o
+*.d
+*.map
+*.exe
+*.obj
+*.pdb
+
+# Never put the game, or anything made from its files, here
+icon.jpg
+manifest.inc
+music_list.inc
+sfx_list.inc
+default.xbe
+*.pak
+*.bik
+*.wma
+*.stx
+*.msh
+*.bnm
+*.slp
+*.xbe
