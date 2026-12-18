@@ -42,6 +42,7 @@ static float pulse(void) { return (cosf(b.time * 8) + 1) * 0.5f; }
 // ---- designs ----
 
 static const GuScreenGraf *design(int i) { return b.list && i >= 0 && i < b.list->grafs ? &b.list->graf[i] : NULL; }
+static bool open_(const GuScreenGraf *g) { return g && (!b.host.reached || g->mission <= b.host.reached()); }     // each design: the level that unlocks it
 static bool pieces(void) { return b.card && b.card->index == GU_BOOK_PIECES; }
 static char *picked(int slot) { return gu_book.pick[b.card->index][slot]; }
 
@@ -61,7 +62,7 @@ static int next_piece(int from, int way)        // the next of this kind, over i
     for (int i = from + way; design(i); i += way) {
         const GuScreenGraf *g = design(i);
         size_t n = strlen(g->file);
-        if (g->kind == b.kind && n > 2 && !strcmp(g->file + n - 2, "_f")) return i;
+        if (g->kind == b.kind && n > 2 && !strcmp(g->file + n - 2, "_f") && open_(g)) return i;
     }
     return -1;
 }
@@ -79,6 +80,7 @@ static void choose_design(void)
 {
     const GuScreenGraf *g = design(b.at + b.color);
     if (!g) return;
+    if (!open_(g)) { b.host.wrong(); return; }                    // not reached yet
     for (int i = 0; i < GU_BOOK_PICKS; i++) if (i != b.slot && !strcmp(picked(i), g->file)) { b.host.say(b.host.string("IDS_SHELL_GRAFFITI_ALREADY_SELECTED")); return; }
     snprintf(picked(b.slot), sizeof(gu_book.pick[0][0]), "%s", g->file);
     b.host.choose();
@@ -109,7 +111,7 @@ static void move_in_pieces(unsigned in)
     int way = in & IN_UP ? -1 : in & IN_DOWN ? 1 : 0, to = way ? next_piece(b.at, way) : -1;
     if (to >= 0) { b.at = to; b.color = 0; b.slide = SLIDE; b.slideWay = way; b.host.click(); }
     way = in & IN_LEFT ? -1 : in & IN_RIGHT ? 1 : 0;
-    if (way && g && b.color + way >= 0 && b.color + way <= g->colors && design(b.at + b.color + way)) { b.color += way; b.host.click(); }
+    if (way && g && b.color + way >= 0 && b.color + way <= g->colors && open_(design(b.at + b.color + way))) { b.color += way; b.host.click(); }
 }
 
 static bool list_input(unsigned in)
@@ -123,7 +125,8 @@ static bool list_input(unsigned in)
     } else if (b.where == AT_KIND) {
         int way = in & IN_UP ? 4 : in & IN_DOWN ? 1 : 0;
         if (way) { show_kind((b.kind + way) % 5); b.host.click(); }
-        if (in & (IN_A | IN_START | IN_RIGHT) && design(b.at)) { b.where = AT_LIST; b.host.click(); }
+        if (in & (IN_A | IN_START | IN_RIGHT) && open_(design(b.at))) { b.where = AT_LIST; b.host.click(); }
+        else if (in & (IN_A | IN_START | IN_RIGHT)) b.host.wrong();       // none of this kind yet
         else if (in & (IN_B | IN_LEFT)) { b.where = AT_CARD; b.host.click(); }
     } else {
         if (in & (IN_A | IN_START)) choose_design();
@@ -198,7 +201,8 @@ static void draw_list(const GuItem *l, float x, float y)
         const GuScreenGraf *g = design(i);
         bool here = i == b.at && b.where == AT_LIST;
         menu_draw_picture(picture_of(g->file), x + (i - first) % l->columns * l->columnStep + g->dx, y + (i - first) / l->columns * l->rowStep + g->dy,
-                          (float)g->width, (float)g->height, (float)g->turn, 0, l->oneColor ? here ? 0xff8c00ff : 0x000000ff : here ? 0xffffffff : 0xffffff80, false);
+                          (float)g->width, (float)g->height, (float)g->turn, 0, !open_(g) ? (here ? 0x00000040 : 0x00000018)
+                          : l->oneColor ? here ? 0xff8c00ff : 0x000000ff : here ? 0xffffffff : 0xffffff80, false);     // locked: a faint shadow
     }
 }
 
@@ -405,6 +409,8 @@ bool book_open(const char *screen, GuItem *root, const GuBookHost *host)
             b.what = LISTS;
             for (int i = 0; i < 5; i++) b.kindAt[i] = -1;
             if (pieces()) show_kind(0);
+            for (int k = 0; k < GU_BOOK_PICKS; k++)                  // a design chosen in a game that had it, locked in this one
+                for (int i = 0; i < b.list->grafs; i++) if (!strcmp(picked(k), b.list->graf[i].file) && !open_(&b.list->graf[i])) *picked(k) = 0;
         }
     }
     if (!b.what) { book_close(); return false; }

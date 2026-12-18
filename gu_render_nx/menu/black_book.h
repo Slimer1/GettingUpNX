@@ -13,6 +13,7 @@ typedef struct {
     const char *(*string)(const char *name);
     void (*click)(void), (*page)(void), (*choose)(void), (*wrong)(void);      // sounds
     void (*say)(const char *text);
+    int (*reached)(void);       // the furthest level of the saved game, in gameinfo\\missionlist.txt: designs of later levels are locked
 } GuBookHost;
 
 bool book_open(const char *screen, GuItem *root, const GuBookHost *host);       // true if it is one of these

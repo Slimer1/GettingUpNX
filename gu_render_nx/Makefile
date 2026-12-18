@@ -7,7 +7,7 @@ endif
 
 APPS        :=  GettingUpTextureViewer GettingUpModelViewer GettingUpLevelViewer GettingUp GettingUpTest
 APP_AUTHOR  :=  Getting Up port
-APP_VERSION :=  0.1.1
+APP_VERSION :=  0.1.2
 
 ifndef GU_IN_BUILD
 #---------------------------------------------------------------------------------

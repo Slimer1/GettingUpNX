@@ -1,5 +1,5 @@
 // The saved games: _user\saves.txt, next to the game's files. The Xbox keeps more than this; here it is who, where and how long.
-// One line for each game: level, checkpoint, seconds, name. The last line says "end", so that half a file is noticed;
+// One line for each game: level, checkpoint, seconds, +furthest level, name (saves without the furthest level still load). The last line says "end", so that half a file is noticed;
 // saves.old is how it was before.
 #pragma once
 #include <stdbool.h>
@@ -11,6 +11,7 @@ typedef struct {
     int  spot;                  // 0 = the beginning of the level, then its checkpoints
     int  seconds;               // how long he has been playing
     char name[16];
+    char best[48];              // the furthest level he has reached: what is unlocked. Earlier saves: as map
 } GuSave;
 
 extern GuSave gu_saves[GU_SAVES];

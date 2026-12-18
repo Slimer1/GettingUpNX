@@ -827,7 +827,8 @@ static void fit_labels(GuItem *o)               // the black behind the book's t
     }
 }
 
-static const GuBookHost k_bookHost = { string, play_move, play_page, play_choose, play_wrong, popup_wrong };
+static int reached(void);
+static const GuBookHost k_bookHost = { string, play_move, play_page, play_choose, play_wrong, popup_wrong, reached };
 
 static void open_screen(const char *name)
 {
@@ -968,7 +969,7 @@ static int reached(void)
 #ifdef GU_UNLOCKED
     return s_stageCount;
 #else
-    int at = s_game >= 0 ? gu_stages_find(s_stages, s_stageCount, gu_saves[s_game].map) : -1;
+    int at = s_game >= 0 ? gu_stages_find(s_stages, s_stageCount, *gu_saves[s_game].best ? gu_saves[s_game].best : gu_saves[s_game].map) : -1;
     if (at < 0) for (at = 0; at < s_stageCount && !s_stages[at].listed; at++) {}        // a new game: the first level only
     return at;
 #endif
@@ -1043,6 +1044,7 @@ static bool keep_game(int spot, bool asked)
     count_time();
     snprintf(s->map, sizeof(s->map), "%s", s_stages[s_play].map);
     s->spot = spot;
+    if (gu_stages_find(s_stages, s_stageCount, s->best) < s_play) memcpy(s->best, s->map, sizeof(s->best));     // further than ever
     return gu_saves_keep();
 }
 
@@ -1144,6 +1146,7 @@ static void new_game(int i)
     s_spot = 0;
     gu_saves[i].spot = gu_saves[i].seconds = 0;
     snprintf(gu_saves[i].map, sizeof(gu_saves[i].map), "%s", s_stages[0].map);
+    snprintf(gu_saves[i].best, sizeof(gu_saves[i].best), "%s", s_stages[0].map);
     gu_saves_keep();
     launch(0, 0.5f);
     queue_film("M01_001", true);            // it starts with the first story film
