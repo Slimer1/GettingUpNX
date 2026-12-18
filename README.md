@@ -1,4 +1,4 @@
-# Getting Up for Nintendo Switch — version 0.1
+# Getting Up for Nintendo Switch — version 0.1.1
 
 An unofficial, fan-made engine that runs **Marc Ecko's Getting Up: Contents Under Pressure** (Xbox, 2006) as Switch homebrew.
 It was written from scratch to read the game's own files. **No part of the game is included here.** No models, textures,
@@ -15,8 +15,10 @@ This is an early version. The menus, films, music and the first levels can be pl
 
 ## Installing on a Switch
 
-1. Download `GettingUp.nro` from the [Releases](../../releases) page.
-2. Copy it to the SD card at `sdmc:/switch/GettingUp.nro`.
+1. Download from the [Releases](../../releases) page:
+   - `GettingUp.nro`: the game as a fresh copy starts, with levels and films unlocked as you play.
+   - `GettingUpTest.nro` (optional): every level and film open from the start, and a "Next level" line in the pause list.
+2. Copy them to the SD card in `sdmc:/switch/`.
 3. Copy the files of your Xbox game into `sdmc:/switch/GettingUp/`, so that it looks like this:
 
    ```
@@ -37,6 +39,8 @@ This is an early version. The menus, films, music and the first levels can be pl
    `sdmc:/GettingUp/` works too. Keep the folder and file names exactly as they are on the disc.
 4. Open the Homebrew Menu (hold **R** while starting a game, or open the Album) and start **Getting Up**.
    Starting from a game title gives it more memory than the Album does.
+
+When the Switch is online, the port asks GitHub for a newer release each time it starts. If there is one, it offers to download it over itself; it runs from the next start.
 
 If the game files are not found, the port says so on screen. If films or music stay silent or blank, check that
 `default.xbe` is in the folder: the film and music decoders need it.

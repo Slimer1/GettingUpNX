@@ -7,7 +7,7 @@ endif
 
 APPS        :=  GettingUpTextureViewer GettingUpModelViewer GettingUpLevelViewer GettingUp GettingUpTest
 APP_AUTHOR  :=  Getting Up port
-APP_VERSION :=  0.1.0
+APP_VERSION :=  0.1.1
 
 ifndef GU_IN_BUILD
 #---------------------------------------------------------------------------------
@@ -35,7 +35,7 @@ LD      :=  $(CC)
 
 ARCH    :=  -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS  :=  -g -Wall -Wextra -Wno-unused-parameter -O2 -ffunction-sections $(ARCH) \
-            -I../source -I../apps -I../../gu_file_nx/source -I../../gu_sound_nx/source -I. -I$(LIBNX)/include -D__SWITCH__
+            -I../source -I../apps -I../../gu_file_nx/source -I../../gu_sound_nx/source -I. -I$(LIBNX)/include -D__SWITCH__ -DGU_VERSION=\"$(APP_VERSION)\"
 LDFLAGS =   -specs=$(LIBNX)/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 LIBPATHS := -L$(LIBNX)/lib
 LIBS    :=  -ldeko3dd -lnx -lm
@@ -57,7 +57,7 @@ $(eval $(call app,GettingUpLevelViewer,Getting Up Level Viewer,level_viewer))
 $(eval $(call app,GettingUp,Getting Up,$(MENU:.o=)))
 
 # The test build: every level, film and the "Next level" choice open from the start
-MENU_T  :=  $(patsubst menu.o,menu_t.o,$(patsubst play.o,play_t.o,$(MENU)))
+MENU_T  :=  $(patsubst gu_update.o,gu_update_t.o,$(patsubst menu.o,menu_t.o,$(patsubst play.o,play_t.o,$(MENU))))
 $(eval $(call app,GettingUpTest,Getting Up (test),$(MENU_T:.o=)))
 %_t.o: %.c
 	@echo $(notdir $<) "(test)"

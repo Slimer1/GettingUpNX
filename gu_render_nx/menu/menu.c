@@ -12,6 +12,7 @@
 #include "menu_draw.h"
 #include "play.h"
 #include "black_book.h"
+#include "gu_update.h"
 #include "gu_saves.h"
 #include "gu_file.h"
 
@@ -634,7 +635,7 @@ static void draw_item(const GuItem *o, float px, float py)
 
 // ---- pop-ups ----
 
-typedef enum { ASK_NOTHING, ASK_EXIT, ASK_RESTORE, ASK_QUIT, ASK_REPLACE, ASK_DELETE, ASK_CONTINUE } Ask;
+typedef enum { ASK_NOTHING, ASK_EXIT, ASK_RESTORE, ASK_QUIT, ASK_REPLACE, ASK_DELETE, ASK_CONTINUE, ASK_UPDATE } Ask;
 static struct { GuItem *item; const char *text; Ask ask; bool yes, closing; float time; int rows; } s_popup;
 
 static void reset_item(GuItem *o)
@@ -1315,6 +1316,24 @@ static void draw_screen(void)
     if (s_launch.stage >= 0) menu_draw_box(0, 0, 640, 480, (uint32_t)(clamp01((s_launch.time - s_launch.length / 3) / (s_launch.length * 2 / 3)) * 255));
 }
 
+// The update check, once its answer is in and the player is in the menu with nothing else open
+static void tell_update(void)
+{
+    static char text[200];
+    GuUpdateState st = gu_update_state();
+    if (st == GU_UPDATE_NEWER && !s_ipod.state) {
+        snprintf(text, sizeof(text), "Version %s of the port is out. Download it now?", gu_update_version());
+        popup(text, ASK_UPDATE);
+        s_popup.yes = true;
+    } else if (st == GU_UPDATE_DONE) {
+        popup("The new version is downloaded. Close the port and start it again to use it.", ASK_NOTHING);
+        gu_update_seen();
+    } else if (st == GU_UPDATE_FAILED) {
+        popup("The new version could not be downloaded. It will be offered again next time.", ASK_NOTHING);
+        gu_update_seen();
+    }
+}
+
 static void popup_input(unsigned in)
 {
     if (s_popup.time < 0.25f) return;
@@ -1343,6 +1362,7 @@ static void popup_input(unsigned in)
     if (ask == ASK_EXIT) go("pre_main_menu");
     if (ask == ASK_RESTORE) { default_options(); use_volumes(); }
     if (ask == ASK_QUIT) s_quit = true;
+    if (ask == ASK_UPDATE) { gu_update_download(); popup("Downloading the new version...", ASK_NOTHING); }
 }
 
 // ---- the program ----
@@ -1390,6 +1410,7 @@ int main(int argc, char **argv)
         gu_saves_load();
         sound = gu_sound_init();
         if (sound) { load_sounds(); use_volumes(); gu_audio_out_start(); }
+        gu_update_start();                  // online: is there a newer version on GitHub?
         queue_film("Legal", false);
         queue_film("GrafDis", false);
         queue_film("atari", true);
@@ -1443,6 +1464,7 @@ int main(int argc, char **argv)
             in = 0;
         }
         if (!s_film && s_root) {
+            if (!s_popup.item && s_launch.stage < 0) tell_update();
             if (s_popup.item) { s_popup.time += s_dt; popup_input(in); }
             else if (s_ipod.state) ipod_input(in);
             else if (in) screen_input(in);
@@ -1467,6 +1489,7 @@ int main(int argc, char **argv)
         gu_gpu_end();
     }
     if (s_film) gu_film_close(s_film);
+    gu_update_stop();
     if (ok) keep_settings();
     book_close();
     if (sound) {
