@@ -31,6 +31,7 @@ void gu_update_stop(void) {}
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <errno.h>
 #include <netdb.h>
 #include <sys/socket.h>
 #include <switch.h>
@@ -47,7 +48,7 @@ static char s_version[24], s_url[512], s_error[96];
 
 static void fail(const char *why, Result rc)
 {
-    if (rc) snprintf(s_error, sizeof(s_error), "%s (error %04X-%04X)", why, (unsigned)(2000 + R_MODULE(rc)), (unsigned)R_DESCRIPTION(rc));
+    if (rc) snprintf(s_error, sizeof(s_error), "%s (error %04u-%04u)", why, (unsigned)(2000 + R_MODULE(rc)), (unsigned)R_DESCRIPTION(rc));   // as the Switch writes its error codes
     else snprintf(s_error, sizeof(s_error), "%s", why);
 }
 
@@ -114,8 +115,8 @@ static bool fetch_once(const char *url, const char *accept, Buf *raw, bool count
     if ((ok = R_SUCCEEDED(rc))) haveCtx = true; else fail("TLS context", rc);
     if (ok && R_FAILED(rc = sslContextCreateConnection(&ctx, &conn))) { ok = false; fail("TLS connection", rc); }
     if (ok) haveConn = true;
-    if (ok && R_FAILED(rc = sslConnectionSetSocketDescriptor(&conn, fd, &sslFd))) { ok = false; fail("TLS socket", rc); }
-    if (ok) fd = -1;                                   // the service has it now
+    // The socket goes to the TLS service through libnx, which turns the program's file number into the service's own
+    if (ok) { errno = 0; sslFd = socketSslConnectionSetSocketDescriptor(&conn, fd); if (sslFd < 0 && errno != ENOENT) { ok = false; fail("TLS socket", 0); } }
     if (ok && R_FAILED(rc = sslConnectionSetHostName(&conn, host, strlen(host) + 1))) { ok = false; fail("TLS host name", rc); }
     if (ok && R_FAILED(rc = sslConnectionDoHandshake(&conn, NULL, NULL, NULL, 0))) { ok = false; fail("Secure connection to GitHub failed", rc); }
     if (ok) {
@@ -141,7 +142,7 @@ static bool fetch_once(const char *url, const char *accept, Buf *raw, bool count
     if (haveConn) sslConnectionClose(&conn);
     if (haveCtx) sslContextClose(&ctx);
     if (sslFd >= 0) close(sslFd);
-    if (fd >= 0) close(fd);
+    if (fd >= 0) close(fd);                         // after the TLS service is done with it
     if (ok && !raw->size) { ok = false; fail("GitHub sent nothing back", 0); }
     return ok;
 }
