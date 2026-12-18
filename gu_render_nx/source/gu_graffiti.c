@@ -18,7 +18,12 @@
 #define ENOUGH      0.85f       // so much of it done is all of it
 #define FILLS       2.0f        // a second
 #define FILLS_SLOW  1.5f
-#define DRIPS_AFTER 1.5f
+#define DRIP_WARN   1.5f      // DripWarningTime: the can warns. Complex designs 1.25
+#define DRIP_WARN_COMPLEX 1.25f
+#define DRIP_TRIGGER 1.0f     // DripsDefinition TriggerTime: then it runs
+#define DRIP_LENGTH 25.0f     // DripStreakDefinition: how long, how wide, in how many seconds
+#define DRIP_WIDTH  4.0f
+#define DRIP_TIME   3.0f
 #define PER_QUAD    4.5f        // seconds. Quicker than that is "fast"
 // Guesses
 #define CAN_SPEED   130.0f
@@ -487,15 +492,21 @@ static void spray(GuLogic *g, GuPlayer *p, GuTag *t, const GuTagArt *r, float ha
         sum += *c * r->weight[y * across + x] / 255.0f;
     }
     t->done = r->whole > 0 ? sum / r->whole : 1;
-    a->still = under > 0.98f && !moves ? a->still + dt : fmaxf(a->still - 2 * dt, 0);
-    if (a->still > DRIPS_AFTER) {
-        a->still = 0;
+    // Paint runs where the can lingers over paint that is already done: holding still, or moving it too slowly
+    float speed = dt > 0 ? hypotf(a->can[0] - a->lastCan[0], a->can[1] - a->lastCan[1]) / dt : 0, warn = r->slow ? DRIP_WARN_COMPLEX : DRIP_WARN;
+    (void)moves;
+    a->still = under > 0.95f && speed < RADIUS * 1.2f ? a->still + dt : fmaxf(a->still - 2 * dt, 0);
+    if (a->still > warn + DRIP_TRIGGER) {
+        a->still = warn;                                        // lingering on: another one each second
         t->drips++;
         gu_logic_noise(g, "spray_drip", p->body.pos, 0.6f);
         gu_logic_say(g, GU_TRANE, "FAL");
         if (a->dripCount < GU_MAX_DRIPS)
-            a->drip[a->dripCount++] = (GuDrip){ a->can[0] + 10 * gu_logic_chance(g) - 5, a->can[1], 0, 18 + 30 * gu_logic_chance(g), a->at, { r->color[0], r->color[1], r->color[2] } };
+            a->drip[a->dripCount++] = (GuDrip){ a->can[0] + 10 * gu_logic_chance(g) - 5, a->can[1], 0, DRIP_LENGTH * (0.7f + 0.6f * gu_logic_chance(g)), a->at, { r->color[0], r->color[1], r->color[2] } };
     }
+    a->dripWarn = a->still > warn;
+    a->lastCan[0] = a->can[0];
+    a->lastCan[1] = a->can[1];
     if (t->done >= ENOUGH) finish(g, t, true, was); else percent(g, t, was);
 }
 
@@ -552,7 +563,7 @@ void gu_graffiti_step(GuLogic *g, GuPlayer *p, const GuUse *u, float dt)
     a->near_ = -1;
     a->spraying = false;
     gu_freeform_clock(g, dt);
-    for (int i = 0; i < a->dripCount; i++) if (a->drip[i].length < a->drip[i].full) a->drip[i].length += dt * 14;
+    for (int i = 0; i < a->dripCount; i++) if (a->drip[i].length < a->drip[i].full) a->drip[i].length += dt * a->drip[i].full / DRIP_TIME;
     for (int i = 0; i < a->count; i++) if (i != a->at && a->tags[i].shown > 0) a->tags[i].shown = fmaxf(a->tags[i].shown - dt, 0);
     if (a->at < 0) {
         bool ledge = p->doing == GU_HUGGING && p->move == GU_MOVE_HUG;          // still on a narrow ledge, face to the wall
@@ -605,6 +616,11 @@ void gu_graffiti_step(GuLogic *g, GuPlayer *p, const GuUse *u, float dt)
         spray(g, p, t, r, half, high, dt, hypotf(u->stick[0], u->stick[1]) > 0.25f);
         if (t->finished) { let_go(g, p); gu_logic_noise(g, "graff_finish", p->body.pos, 1); }
     } else if (!u->punches) a->pressure = fminf(a->pressure + 3 * dt / EMPTY_AFTER, 1);
+    if (!painting) {                            // not spraying: the paint settles
+        a->dripWarn = false;
+        a->still = fmaxf(a->still - 2 * dt, 0);
+        memcpy(a->lastCan, a->can, sizeof(a->can));
+    }
     if (a->at >= 0) mist(g, painting, wall, r->color);
 }
 
@@ -715,6 +731,7 @@ static void draw_can(const GuGraffiti *a, const float *m, const GuTagArt *r, flo
             for (int e = 0; e < 3; e++) { v->pos[e] = m[9 + e] + m[e] * x + m[3 + e] * y + m[6 + e] * out; v->color[e] = ring ? r->color[e] : 255; }
             v->uv[0] = v->uv[1] = 0;
             v->color[3] = ring ? (c ? 0 : 110) : 230;
+            if (ring && a->dripWarn && !c) { v->color[0] = 255; v->color[1] = v->color[2] = 40; v->color[3] = 170; }     // about to run: the mist goes red
         }
     }
     gu_graffiti_flush();
@@ -753,7 +770,7 @@ void gu_graffiti_draw(const GuLogic *g, const float *toScreen, const float *eye)
         for (int q = 0; q < a->dripCount; q++) {
             const GuDrip *p = &a->drip[q];
             const float k[4] = { 0.95f, 0.95f, 0.9f, 0.9f };
-            if (p->tag == i) gu_graffiti_quad(m, 0, p->x + 0.8f, p->x - 0.8f, p->y, p->y - p->length, out + 0.5f, WHOLE, p->color, k);
+            if (p->tag == i) gu_graffiti_quad(m, 0, p->x + DRIP_WIDTH / 2, p->x - DRIP_WIDTH / 2, p->y, p->y - p->length, out + 0.5f, WHOLE, p->color, k);
         }
         if (i == a->at) draw_can(a, m, r, out + 4);
     }

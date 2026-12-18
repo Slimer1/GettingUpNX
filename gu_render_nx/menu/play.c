@@ -297,6 +297,7 @@ static void begin(void)
 {
     s_begun = true;
     keep(false);
+    s_world.level->logic->had = s_options->had;
     gu_logic_start(s_world.level->logic, s_spot, s_world.level->films, s_world.level->filmCount);
 }
 
@@ -320,6 +321,13 @@ static void answer_level(void)          // does what the level asks for
         if (!follow_words(s_options->string(d.text), s_task.text, sizeof(s_task.text))) break;
         s_task.left = d.seconds;
         s_task.shown = 0;
+        break;
+    case GU_DO_UNLOCK:
+        if (s_options->unlock) s_options->unlock(d.text);
+        if (!strncmp(d.text, "Legend_", 7)) follow_words(s_options->string("IDS_LEGEND_UNLOCKED"), s_tip.text, sizeof(s_tip.text));
+        else snprintf(s_tip.text, sizeof(s_tip.text), "%s", !strncmp(d.text, "IPod_Song_", 10) ? "A new song for the iPod" : "A secret for the black book");
+        s_tip.left = 3;
+        s_tip.shown = 0;
         break;
     case GU_DO_TIP:
         if (!follow_words(s_options->string(d.text), s_tip.text, sizeof(s_tip.text))) break;

@@ -76,6 +76,12 @@ static void show(GuLogic *g, int i)             // after it has come or gone
 
 static void ghost(GuLogic *g, int i, bool on) { if (g->now[i].ghost != on) { g->now[i].ghost = on; show(g, i); } }
 static void kill(GuLogic *g, int i) { if (!g->now[i].dead) { g->now[i].dead = true; show(g, i); } }
+static void take_away(GuLogic *g, int i)        // a pickup and what is shown of it
+{
+    const GuThing *t = &g->things[i];
+    for (int k = 0; k < t->objects.count; k++) if (g->ids[t->objects.first + k] != GU_NOTHING) kill(g, (int)g->ids[t->objects.first + k]);
+    kill(g, i);
+}
 
 static void put(GuLogic *g, int i, const float *change)                 // change: from where everything stood at the start
 {
@@ -366,6 +372,7 @@ static void on_trigger(GuLogic *g, int i, int source)
     case GU_T_CIVIL_GHOST: gu_people_civil(g, i); break;
     case GU_T_TAG_DONE: for (int k = 0; k < t->objects.count; k++) if (g->ids[t->objects.first + k] != GU_NOTHING) gu_graffiti_finish(g, (int)g->ids[t->objects.first + k]); break;
     case GU_T_OBJECTIVE: if (t->text) tell(g, GU_DO_OBJECTIVE, i, g->text + t->text, 0, t->seconds > 0 ? t->seconds : 5); break;
+    case GU_T_LEGEND: if (t->text && !n->done) { n->done = true; tell(g, GU_DO_UNLOCK, i, g->text + t->text, 0, 0); } break;
     case GU_T_MOVING_BRUSH: case GU_T_CAR_MASTER: brush_does(g, i, t->start); break;
     case GU_T_MOVING_PROP: case GU_T_BRUSH: {
         const GuPath *p = path_of(g, i);
@@ -1004,6 +1011,15 @@ static void step_thing(GuLogic *g, int i, GuPlayer *p, float dt, int under)
         if (n->wait <= 0) { n->wait = t->interval > 0.1f ? t->interval : 0.1f; hurt_player(g, t->kills ? GU_HEALTH : t->amount, i); }
         break;
     case GU_T_FALL: if (t->player && !(t->overNothing && floor_below(g, i, p)) && in_bound(g, i, &t->bound, p->body.pos, p->body.height)) hurt_player(g, GU_HEALTH, i); break;
+    case GU_T_SONG: case GU_T_RAT:
+        if (!t->text || (g->had && g->had(g->text + t->text))) { take_away(g, i); break; }      // found in an earlier visit
+        if (flat_away(g, i, p->body.pos) < 45 && fabsf(g->things[i].matrix[10] - p->body.pos[1]) < 120) {
+            gu_logic_noise(g, "health", p->body.pos, 0.8f);
+            tell(g, GU_DO_UNLOCK, i, g->text + t->text, 0, 0);
+            send_all(g, t->after, i, false);
+            take_away(g, i);
+        }
+        break;
     case GU_T_HEALTH: if (g->health < GU_HEALTH && flat_away(g, i, p->body.pos) < 40) { g->health = fminf(g->health + GU_HEALTH / 2, GU_HEALTH); gu_logic_noise(g, "health", p->body.pos, 0.8f); send_all(g, t->after, i, false); kill(g, i); } break;
     default: break;
     }

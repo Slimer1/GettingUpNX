@@ -20,6 +20,7 @@ static const struct { const char *name; uint8_t kind; } KINDS[] = {
     { "ITaggingArea", GU_T_TAG }, { "ITaggingAreaAutoComplete", GU_T_TAG_DONE }, { "ITriggerObjective", GU_T_OBJECTIVE },
     { "ICameraControl", GU_T_CAMERA }, { "IFreeFormController", GU_T_FREE }, { "IFreeFormBound", GU_T_FREE_BOUND }, { "IFreeFormSketch", GU_T_FREE_SKETCH },
     { "IParticleSynthEffect", GU_T_EFFECT }, { "IXMLSpecialFXTrigger", GU_T_SCREENFX },
+    { "ITriggerLegendUnlock", GU_T_LEGEND }, { "ISongUnlockPowerup", GU_T_SONG }, { "IBanksyRatUnlockPowerup", GU_T_RAT },
 };
 
 GuLogic *gu_logic_new(void)
@@ -563,7 +564,9 @@ int gu_logic_read(GuLogic *g, In *in, Text kind, In body, const float *matrix, i
         else if (is(p, "Movie") && t.kind == GU_T_MOVIE) t.text = keep(g, in, text(&v));
         else if (is(p, "Pickup Type") && t.kind == GU_T_GEAR) { Text a = text(&v); t.number = gu_gear_kind(a.s, a.n); }
         else if (is(p, "Can Pickup?") && t.kind == GU_T_GEAR) t.enabled = yes(v);
-        else if (is(p, "Trigger On Pickup")) add_ids(g, in, &t.after, v);
+        else if (is(p, "Trigger On Pickup") || is(p, "Object To Trigger When Picked up")) add_ids(g, in, &t.after, v);
+        else if ((is(p, "Legend") && t.kind == GU_T_LEGEND) || (is(p, "Song") && t.kind == GU_T_SONG) || (is(p, "BanksyRat") && t.kind == GU_T_RAT)) t.text = keep(g, in, text(&v));
+        else if (is(p, "LinkedMesh") && t.kind == GU_T_RAT) add_ids(g, in, &t.objects, v);
         else if (is(p, "Linked Mesh") || is(p, "Linked Meshs")) add_ids(g, in, &t.objects, v);
         else if (gu_graffiti_read(g, in, &t, p, v)) ;
         else if (is(p, "Trigger Upon Skip") && t.kind == GU_T_CUTSCENE) add_ids(g, in, &t.skipped, v);
@@ -807,7 +810,7 @@ static void spread(const GuLogic *g, uint8_t *can)
         for (int i = 0; i < g->count; i++) {
             const GuThing *t = &g->things[i];
             bool self = t->kind == GU_T_BOUND || t->kind == GU_T_ACTIVATE || t->kind == GU_T_OPENER || t->kind == GU_T_PUSHED || t->kind == GU_T_BREAKABLE || t->kind == GU_T_PAIN
-                        || t->kind == GU_T_PERSON || t->kind == GU_T_GEAR || t->kind == GU_T_HEALTH || t->kind == GU_T_TAG || t->kind == GU_T_CHECKPOINT || t->kind == GU_T_SPAWN || t->moving || t->flags & 0x20
+                        || t->kind == GU_T_PERSON || t->kind == GU_T_GEAR || t->kind == GU_T_HEALTH || t->kind == GU_T_SONG || t->kind == GU_T_RAT || t->kind == GU_T_TAG || t->kind == GU_T_CHECKPOINT || t->kind == GU_T_SPAWN || t->moving || t->flags & 0x20
                         || (t->kind == GU_T_FREE && gu_freeform_offers(g, t->number)) || (t->kind == GU_T_FREE_BOUND && t->target >= 0 && can[t->target] & 1);
             if (self && (!t->ghost || can[i] & 2)) can[i] |= 1;
             if (!(can[i] & 1)) continue;
@@ -879,7 +882,7 @@ bool gu_logic_prepare(GuLogic *g, GuLevel *l, GuLedges *ledges)
         switch (t->kind) {
         case GU_T_MULTI: case GU_T_BOUND: case GU_T_ACTIVATE: case GU_T_OPENER: case GU_T_COUNTER: case GU_T_SEQUENCER: case GU_T_DIRECTOR: case GU_T_GOTO: case GU_T_ANIMATE: case GU_T_TIP:
         case GU_T_MOVING_BRUSH: case GU_T_MOVING_PROP: case GU_T_BRUSH: case GU_T_DOOR: case GU_T_CAR_MASTER: case GU_T_PUSHED: case GU_T_PUSHER:
-        case GU_T_PAIN: case GU_T_FALL: case GU_T_HEALTH: case GU_T_SPAWNER: g->ticks[g->tickCount++] = i;
+        case GU_T_PAIN: case GU_T_FALL: case GU_T_HEALTH: case GU_T_SONG: case GU_T_RAT: case GU_T_SPAWNER: g->ticks[g->tickCount++] = i;
         default: break;
         }
     }

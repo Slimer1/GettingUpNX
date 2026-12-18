@@ -1,4 +1,4 @@
-# Getting Up for Nintendo Switch — version 0.1.2
+# Getting Up for Nintendo Switch — version 0.1.3
 
 An unofficial, fan-made engine that runs **Marc Ecko's Getting Up: Contents Under Pressure** (Xbox, 2006) as Switch homebrew.
 It was written from scratch to read the game's own files. **No part of the game is included here.** No models, textures,

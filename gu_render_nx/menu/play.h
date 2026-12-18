@@ -10,6 +10,8 @@ typedef struct {
     void (*move)(void), (*choose)(void);        // sounds
     int  spot;                                  // where to begin: 0, or a checkpoint
     bool (*keep)(int spot, bool asked);         // saves the game. asked: he has chosen it himself. False: it was not. NULL = there is none
+    void (*unlock)(const char *what);           // he has met a legend or picked up a song or a secret (GU_DO_UNLOCK)
+    bool (*had)(const char *what);              // found before in this saved game: the level leaves it out
 } GuPlayOptions;
 
 typedef enum {

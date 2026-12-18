@@ -371,6 +371,7 @@ static void read_object(In *in, GuLevel *l, const Section *sections, int section
     }
     if (!o.mesh[0] && is(kind, "INRG")) strcpy(o.mesh, "meshes\\props\\weapons\\healthbox\\healthbox01_s.msh");       // what their classes have without being told
     if (!o.mesh[0] && is(kind, "IHealthSmall")) strcpy(o.mesh, "meshes\\props\\weapons\\healthbox\\healthunit.msh");
+    if (!o.mesh[0] && is(kind, "ISongUnlockPowerup")) strcpy(o.mesh, "meshes\\props\\weapons\\ipod\\ipod.msh");
     bool drawn = o.mesh[0] || o.part >= 0;
     o.thing = gu_logic_read(l->logic, in, kind, props, o.matrix, drawn ? l->objectCount : -1, climbed, checkpoint ? l->checkpointCount : 0);
     if (!in->ok) return;

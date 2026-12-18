@@ -690,6 +690,8 @@ static void draw_popup(void)
 // ---- iPod ----
 
 static struct { GuItem *item; int state, at, count; float time; } s_ipod;       // state: 0 = away, 1 = coming, 2 = there, 3 = going
+static bool found_in_game(const char *prefix, const char *name);
+static bool freeform_open(const char *screen);
 #define IPOD_LINES 6
 
 static void ipod_select(int at)
@@ -703,9 +705,25 @@ static void ipod_select(int at)
     if (title) artist->oy = 13.0f * (menu_draw_wrapped(title->font, 0, 0, title->text, 0, (float)title->maxWidth, 13, 0, NULL) - 1);   // below a long title
 }
 
+// The songs he can choose: the first five, and each that he has picked up in a level. 14 and 52 are in no level
+static GuScreenSong *s_allSongs;
+static int s_allSongCount;
+static void ipod_songs(void)
+{
+    s_ipod.count = 0;
+    for (int k = 0; k < s_allSongCount; k++) {
+        char n[16];
+        snprintf(n, sizeof(n), "%d_", k + 1);
+        bool open = k < 5 || k + 1 == 14 || k + 1 == 52 || found_in_game("IPod_Song_", n);
+        if (open) s_ipod.item->song[s_ipod.count++] = s_allSongs[k];
+    }
+    if (s_ipod.at >= s_ipod.count) s_ipod.at = 0;
+}
+
 static void ipod_open(void)
 {
     if (!s_ipod.item) return;
+    ipod_songs();
     s_ipod.state = 1;
     play(SND_WHOOSH);
     ipod_select(s_ipod.at);
@@ -802,6 +820,7 @@ static void go(const char *to)
     bool ready = true;
     for (int i = 0; i < 1; i++) if (!strcmp(to, later[i])) ready = false;
     if (!ready || !parse_screen(to, &test)) { play(SND_WRONG); popup("That part of the menu is not in the port yet.", ASK_NOTHING); return; }
+    if (!freeform_open(to)) { gu_screen_free(&test); popup_wrong(string("IDS_SHELL_NO_FREEFORM_UNLOCKED")); return; }
     gu_screen_free(&test);
     const char *film = transition_film(s_name, to);
     if (film) queue_film(film, true);
@@ -828,7 +847,16 @@ static void fit_labels(GuItem *o)               // the black behind the book's t
 }
 
 static int reached(void);
-static const GuBookHost k_bookHost = { string, play_move, play_page, play_choose, play_wrong, popup_wrong, reached };
+static bool found_in_game(const char *prefix, const char *name)    // in the saved game: legends met, songs and secrets picked up
+{
+#ifdef GU_UNLOCKED
+    (void)prefix; (void)name;
+    return true;
+#else
+    return gu_saves_found(s_game, prefix, name);
+#endif
+}
+static const GuBookHost k_bookHost = { string, play_move, play_page, play_choose, play_wrong, popup_wrong, reached, found_in_game };
 
 static void open_screen(const char *name)
 {
@@ -975,6 +1003,31 @@ static int reached(void)
 #endif
 }
 
+// What the levels report found: kept with the saved game at once, as the Xbox does
+static void got_unlock(const char *what) { if (s_game >= 0) gu_saves_unlock(s_game, what); }
+#ifdef GU_UNLOCKED
+static bool had_unlock(const char *what) { (void)what; return false; }        // the test build: every pickup is there
+#else
+static bool had_unlock(const char *what) { return s_game >= 0 && gu_saves_has(s_game, what); }
+#endif
+
+// The game's tools come mission by mission: markers, aerosol and stickers in the first, stencils in the second, posters in the third
+static bool freeform_open(const char *screen)
+{
+    static const struct { const char *screen; int mission; } KIND[] = {
+        { "blackbook_markers", 1 }, { "blackbook_aerosol", 1 }, { "blackbook_stickers", 1 }, { "blackbook_stencils", 2 }, { "blackbook_posters", 3 } };
+    int last = reached(), mission = last < s_stageCount ? s_stages[last].mission : 99;
+    for (size_t i = 0; i < sizeof(KIND) / sizeof(KIND[0]); i++) if (!strcmp(screen, KIND[i].screen)) return mission >= KIND[i].mission;
+    return true;
+}
+
+// The six concept art collections: each once a level of gameinfo\missionlist.txt is behind him, as the game checks them
+static bool art_open(int k)
+{
+    static const int AFTER[6] = { 2, 10, 17, 23, 29, 34 };
+    return k < 0 || k >= 6 || reached() > AFTER[k];
+}
+
 static int stage_of(int mission, int n)         // the nth level of a mission that can be chosen, -1 = there are no more
 {
     int last = reached();
@@ -1053,7 +1106,7 @@ static void play_stage(void)
     const GuStage *now = &s_stages[s_play], *next = s_play + 1 < s_stageCount && now->mission < 12 && now[1].mission < 12 ? now + 1 : NULL;
     if (now->before[0] && !s_filmBefore) { s_filmBefore = true; queue_film(now->before, true); return; }
     GuPlayOptions o = { s_option.invertVertical, s_option.invertHorizontal, s_option.subtitles, s_option.effects / 40.0f, s_option.voice / 40.0f, s_option.music / 40.0f,
-                        string, s_option.samePlaces, play_move, play_choose, s_spot, s_game >= 0 && now->mission < 12 ? keep_game : NULL };
+                        string, s_option.samePlaces, play_move, play_choose, s_spot, s_game >= 0 && now->mission < 12 ? keep_game : NULL, got_unlock, had_unlock };
     s_spot = 0;
     s_since = armGetSystemTick();
     ambient(false);
@@ -1145,6 +1198,7 @@ static void new_game(int i)
     s_game = i;
     s_spot = 0;
     gu_saves[i].spot = gu_saves[i].seconds = 0;
+    gu_saves_forget(i);                     // a new game: nothing found yet
     snprintf(gu_saves[i].map, sizeof(gu_saves[i].map), "%s", s_stages[0].map);
     snprintf(gu_saves[i].best, sizeof(gu_saves[i].best), "%s", s_stages[0].map);
     gu_saves_keep();
@@ -1164,7 +1218,8 @@ static void accept(void)
         int last = reached(), seen = last < s_stageCount ? s_stages[last].mission : 99;
         if (o->index >= 0 && o->index < 6 && MISSION[o->index] <= seen) { play(SND_OPTIONB); queue_film(films[o->index], true); }
         else play(SND_WRONG);
-    } else if (named(o, "Options") && is(o, "MainMenuSelection")) { play(SND_OPTIONB); open_sub("OptionsSubMenu"); }
+    } else if (is(o, "ConceptArtUnlockButton") && !art_open(o->index)) popup_wrong("Play further in the story to open this collection.");
+    else if (named(o, "Options") && is(o, "MainMenuSelection")) { play(SND_OPTIONB); open_sub("OptionsSubMenu"); }
     else if (named(o, "Unlocks") && is(o, "MainMenuSelection")) { play(SND_OPTIONB); open_sub("UnlocksSubMenu"); }
     else if (named(o, "Statistics") && is(o, "MainMenuSelection")) { play(SND_OPTIONB); open_sub("StatisticsSubMenu"); }
     else if (named(o, "Exit") && is(o, "MainMenuSelection")) popup(string("IDS_SHELL_EXIT_CONFIRM"), ASK_EXIT);
@@ -1393,6 +1448,8 @@ static bool load_all(const char **why)
         if (is(o, "IPodPopup")) {
             s_ipod.item = o;
             for (int k = 0; k < o->songs; k++) if (!o->song[k].bonus) o->song[s_ipod.count++] = o->song[k];
+            s_allSongs = malloc(sizeof(GuScreenSong) * (size_t)(s_ipod.count ? s_ipod.count : 1));
+            if (s_allSongs) { memcpy(s_allSongs, o->song, sizeof(GuScreenSong) * (size_t)s_ipod.count); s_allSongCount = s_ipod.count; }
         }
         if (is(o, "IPodPopup") || is(o, "DefaultPopup") || is(o, "ChoicePopup")) { reset_item(o); menu_load_pictures(o); }
     }

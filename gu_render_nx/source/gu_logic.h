@@ -15,6 +15,8 @@ typedef enum {
     GU_T_FREE, GU_T_FREE_BOUND, GU_T_FREE_SKETCH, GU_T_CAMERA,      // in this order. number: which kinds. count: how many, or at most. target: of the last two, their challenge
     GU_T_EFFECT,                    // particles (gu_particles.h). text: the group. amount: how big. now.running: making them
     GU_T_SCREENFX,                  // switches screen effects (gu_screenfx.h). text: count names one after the other, "SFX_Bloom:TriggerBloom"
+    GU_T_LEGEND,                    // when triggered: a legend for the black book. text: "Legend_<name>"
+    GU_T_SONG, GU_T_RAT,            // picked up when he walks into them: an iPod song, a secret. text: what. objects: what is shown of it. after: what it sets off
 } GuThingKind;
 
 typedef enum { GU_B_CYLINDER, GU_B_SPHERE, GU_B_BOX } GuBoundShape;
@@ -84,6 +86,7 @@ typedef enum {
     GU_DO_OBJECTIVE,                        // text, seconds. thing. amount: 1 = it is done
     GU_DO_SCREENFX,                         // text: a screen effect to switch, "SFX_<kind>:<name>" (gu_screenfx.h)
     GU_DO_SAY,                              // text: the occasion, in the game's own three letters. thing: who, a number into GuPeople.all or GU_TRANE
+    GU_DO_UNLOCK,                           // text: what he has found or met, kept with the saved game ("Legend_Seen", "IPod_Song_6_...", "BanksyRat_TKid")
 } GuDoKind;
 typedef struct { GuDoKind kind; int thing; const char *text; float amount, seconds, at[3]; } GuDo;
 #define GU_MAX_DO 64
@@ -104,6 +107,7 @@ struct GuLogic {
     int          timedCount;
     GuThingSound *sounds;
     int          soundCount;
+    bool       (*had)(const char *what);   // set by whoever plays it: found before, in this saved game (GU_DO_UNLOCK). NULL = nothing yet
     int         *ticks;         // the things that need a look every frame
     int          tickCount;
     int         *parts;         // things that move with another: parts of subway cars, gates on their doors

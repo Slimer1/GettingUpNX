@@ -53,7 +53,9 @@ typedef struct GuGraffiti {
     int       at, near_;        // number into tags, -1 = none. near_: he could begin
     float     can[2];           // where he points, as on the wall
     bool      spraying;
-    float     pressure, still;  // pressure: 0 to 1
+    float     pressure, still;  // pressure: 0 to 1. still: how long the can has hung over paint that is already done
+    float     lastCan[2];       // where it pointed the frame before: how fast it moves
+    bool      dripWarn;         // about to run
     int       mist;             // the spray in the air: gu_particles_start, -1 = none
     int       pose;
     float     news;             // seconds since he finished one

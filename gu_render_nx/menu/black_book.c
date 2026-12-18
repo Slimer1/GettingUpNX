@@ -241,6 +241,15 @@ static void go_to_page(int to, const char *focus)
 
 static bool is_index(int page) { return !is(b.page[page], "LegendSpreadPage"); }
 
+// A legend's page opens once he has met the legend in a level, or, for the living legends, found the secret of that name.
+// Cope is open from the start: no level has anything of his. Obey's secret is called after Shepard Fairey
+static bool legend_open(const GuItem *o)
+{
+    if (!b.host.found || !(is(o, "LegendIndexButton") || (is(o, "LegendNavigationButton") && is(b.page[b.now], "LivingLegendIndexPage")))) return true;
+    if (same(o->name, "Cope")) return true;
+    return b.host.found("Legend_", o->name) || b.host.found("BanksyRat_", o->name) || (same(o->name, "Obey") && b.host.found("BanksyRat_", "Shepard"));
+}
+
 static void back_to_index(void)                     // to the tag that leads to this page
 {
     const GuItem *from = b.focus;
@@ -282,6 +291,7 @@ static bool legends_input(unsigned in)
         const char *way = in & IN_UP ? o->up : in & IN_DOWN ? o->down : in & IN_LEFT ? o->left : in & IN_RIGHT ? o->right : "";
         for (int i = 0; *way && i < b.page[b.now]->children; i++) if (same(b.page[b.now]->child[i]->name, way)) { b.focus = b.page[b.now]->child[i]; b.host.click(); break; }
         if (!(in & (IN_A | IN_START))) return true;
+        if (!legend_open(o)) { b.host.wrong(); return true; }     // not met yet
         for (int i = 0; i < b.pages; i++) if (same(b.page[i]->name, o->symbol)) { go_to_page(i, *o->extra ? o->extra : b.page[i]->focus); b.host.page(); break; }
         return true;
     }
@@ -444,6 +454,7 @@ bool book_draws(const GuItem *o, float x, float y)
     if (!b.what) return false;
     if (b.what == LEGENDS) {
         if (strstr(o->cls, "Page")) return !o->visible;
+        if (!legend_open(o)) return true;                    // not met yet: not in the book
         if (is(o, "LegendScrollingText")) { bio_lines(o, menu_color(o->color, 1), x, y); return true; }
         return false;
     }
