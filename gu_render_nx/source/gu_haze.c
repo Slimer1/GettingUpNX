@@ -40,8 +40,12 @@ static bool on_screen(const float *m, const Hot *h, float *x, float *y, float *r
     return *r > 2 && *x + *r > 0 && *x - *r < GU_SCREEN_W && *y + *r > 0 && *y - *r < GU_SCREEN_H;
 }
 
+static bool s_enabled = true;
+void gu_haze_enable(bool on) { s_enabled = on; }
+
 void gu_haze_draw(const float *toScreen, float seconds)
 {
+    if (!s_enabled) return;
     static float bend[ROWS + 1][COLS + 1];       // how much each corner of the grid moves, 0 to 1
     static GuVertex v[6 * 512];
     float sx[MAX_HOT], sy[MAX_HOT], sr[MAX_HOT];

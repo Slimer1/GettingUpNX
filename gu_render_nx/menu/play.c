@@ -14,6 +14,7 @@
 #include "menu_draw.h"
 #include "play.h"
 #include "gu_screenfx.h"
+#include "gu_haze.h"
 
 #define MAX_PICTURES 4
 #define SOUND_DELAY  0.05f      // what is mixed now is heard this much later
@@ -410,7 +411,7 @@ static void draw_level(float dt)
         if (gu_cutscene_camera(&s_world.cutscenes[s_show.at].film, s_show.frame, &c)) {
             viewer_look(toScreen, toView, c.eye, c.right, c.up, c.ahead, 0, c.wide, 4.0f, farthest);
             gu_world_draw(&s_world, toScreen, toView, c.eye, NULL, &n);
-            gu_screenfx_draw();
+            if (s_options->screenEffects) gu_screenfx_draw();
         }
         return;
     }
@@ -425,7 +426,7 @@ static void draw_level(float dt)
     if (scene && !seen && s_world.hasTrane) gu_player_pose(&s_me, &w, dt, matrix);
     if (!scene) viewer_orbit(toScreen, toView, eye, s_camera.turn, s_camera.tilt, 0, 4.0f, farthest);
     gu_world_draw(&s_world, toScreen, toView, eye, seen || (scene && s_world.hasTrane) ? &trane : NULL, &n);
-    gu_screenfx_draw();
+    if (s_options->screenEffects) gu_screenfx_draw();
     if (seen) follow_spot(&s_world, &s_me, toScreen);
     if (!scene) follow_sense(&s_world, &s_camera, toScreen);
 }
@@ -671,6 +672,16 @@ static GuPlayEnd run(const GuStage *next)
         draw_missing();
         if (s_fade > 0) menu_draw_box(-107, 0, 854, 480, (uint32_t)(s_fade * 255));
         if (s_pause.open) draw_pause(next);
+        if (s_options->showFps) {                           // frames in the last half second
+            static float spent, rate;
+            static int frames;
+            char fps[16];
+            spent += dt;
+            frames++;
+            if (spent >= 0.5f) { rate = frames / spent; spent = 0; frames = 0; }
+            snprintf(fps, sizeof(fps), "%.0f FPS", rate);
+            menu_draw_text(5, -100, 20, fps, 0x80ff80ff, 0.8f, 0.8f, 0);
+        }
         gu_gpu_end();
     }
     stop_show();
@@ -684,6 +695,7 @@ GuPlayEnd gu_play(const GuStage *stage, const GuStage *next, GuPlayOptions *opti
     int half[2];
     s_stage = stage;
     s_options = options;
+    gu_haze_enable(options->screenEffects);
     follow_buttons(options->samePlaces);
     s_pictures = 0;
     s_show.at = -1;

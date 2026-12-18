@@ -46,17 +46,19 @@ static char     s_return[40];               // the screen that leaving a level g
 static struct { int stage; float time, length; } s_launch = { -1, 0, 0 };     // the picture goes black first
 static struct { GuItem *mission; int count, at; float time; bool closing; } s_row;    // mission select: the levels of one mission
 
-static struct { bool subtitles, vibration, autosave, invertVertical, invertHorizontal, samePlaces; int music, effects, voice; } s_option;
+static struct { bool subtitles, vibration, autosave, invertVertical, invertHorizontal, samePlaces, checkUpdates, skipIntro, screenEffects, showFps; int music, effects, voice; } s_option;
 static void default_options(void)
 {
     memset(&s_option, 0, sizeof(s_option));
-    s_option.subtitles = s_option.vibration = s_option.autosave = true;
+    s_option.subtitles = s_option.vibration = s_option.autosave = s_option.checkUpdates = s_option.screenEffects = true;
     s_option.music = s_option.effects = s_option.voice = 40;
 }
 // What he has set and chosen lies in _user\settings.txt, next to the game's files. One line for each: its name, and its value
 static const struct { const char *name; bool *on; int *value; } k_kept[] = {
     { "subtitles", &s_option.subtitles, NULL }, { "vibration", &s_option.vibration, NULL }, { "autosave", &s_option.autosave, NULL },
     { "invertVertical", &s_option.invertVertical, NULL }, { "invertHorizontal", &s_option.invertHorizontal, NULL }, { "samePlaces", &s_option.samePlaces, NULL },
+    { "checkUpdates", &s_option.checkUpdates, NULL }, { "skipIntro", &s_option.skipIntro, NULL }, { "screenEffects", &s_option.screenEffects, NULL },
+    { "showFps", &s_option.showFps, NULL },
     { "music", NULL, &s_option.music }, { "effects", NULL, &s_option.effects }, { "voice", NULL, &s_option.voice } };
 #define KEPT (int)(sizeof(k_kept) / sizeof(k_kept[0]))
 static char s_kept[2000];
@@ -635,7 +637,7 @@ static void draw_item(const GuItem *o, float px, float py)
 
 // ---- pop-ups ----
 
-typedef enum { ASK_NOTHING, ASK_EXIT, ASK_RESTORE, ASK_QUIT, ASK_REPLACE, ASK_DELETE, ASK_CONTINUE, ASK_UPDATE } Ask;
+typedef enum { ASK_NOTHING, ASK_EXIT, ASK_RESTORE, ASK_QUIT, ASK_REPLACE, ASK_DELETE, ASK_CONTINUE } Ask;
 static struct { GuItem *item; const char *text; Ask ask; bool yes, closing; float time; int rows; } s_popup;
 
 static void reset_item(GuItem *o)
@@ -1106,7 +1108,7 @@ static void play_stage(void)
     const GuStage *now = &s_stages[s_play], *next = s_play + 1 < s_stageCount && now->mission < 12 && now[1].mission < 12 ? now + 1 : NULL;
     if (now->before[0] && !s_filmBefore) { s_filmBefore = true; queue_film(now->before, true); return; }
     GuPlayOptions o = { s_option.invertVertical, s_option.invertHorizontal, s_option.subtitles, s_option.effects / 40.0f, s_option.voice / 40.0f, s_option.music / 40.0f,
-                        string, s_option.samePlaces, play_move, play_choose, s_spot, s_game >= 0 && now->mission < 12 ? keep_game : NULL, got_unlock, had_unlock };
+                        string, s_option.samePlaces, play_move, play_choose, s_spot, s_game >= 0 && now->mission < 12 ? keep_game : NULL, got_unlock, had_unlock, s_option.screenEffects, s_option.showFps };
     s_spot = 0;
     s_since = armGetSystemTick();
     ambient(false);
@@ -1374,24 +1376,6 @@ static void draw_screen(void)
     if (s_launch.stage >= 0) menu_draw_box(0, 0, 640, 480, (uint32_t)(clamp01((s_launch.time - s_launch.length / 3) / (s_launch.length * 2 / 3)) * 255));
 }
 
-// The update check, once its answer is in and the player is in the menu with nothing else open
-static void tell_update(void)
-{
-    static char text[200];
-    GuUpdateState st = gu_update_state();
-    if (st == GU_UPDATE_NEWER && !s_ipod.state) {
-        snprintf(text, sizeof(text), "Version %s of the port is out. Download it now?", gu_update_version());
-        popup(text, ASK_UPDATE);
-        s_popup.yes = true;
-    } else if (st == GU_UPDATE_DONE) {
-        popup("The new version is downloaded. Close the port and start it again to use it.", ASK_NOTHING);
-        gu_update_seen();
-    } else if (st == GU_UPDATE_FAILED) {
-        popup("The new version could not be downloaded. It will be offered again next time.", ASK_NOTHING);
-        gu_update_seen();
-    }
-}
-
 static void popup_input(unsigned in)
 {
     if (s_popup.time < 0.25f) return;
@@ -1418,9 +1402,13 @@ static void popup_input(unsigned in)
         strcpy(s_return, "main_menu");
     }
     if (ask == ASK_EXIT) go("pre_main_menu");
-    if (ask == ASK_RESTORE) { default_options(); use_volumes(); }
+    if (ask == ASK_RESTORE) {             // the game's own options; the start-up screen's stay
+        bool u = s_option.checkUpdates, i = s_option.skipIntro, e = s_option.screenEffects, f = s_option.showFps;
+        default_options();
+        s_option.checkUpdates = u; s_option.skipIntro = i; s_option.screenEffects = e; s_option.showFps = f;
+        use_volumes();
+    }
     if (ask == ASK_QUIT) s_quit = true;
-    if (ask == ASK_UPDATE) { gu_update_download(); popup("Downloading the new version...", ASK_NOTHING); }
 }
 
 // ---- the program ----
@@ -1457,6 +1445,128 @@ static bool load_all(const char **why)
     return true;
 }
 
+// ---- the start-up screen: updates and the port's settings, before the game's films ----
+
+enum { L_START, L_UPDATE, L_CHECK, L_INTRO, L_EFFECTS, L_FPS, L_SUBTITLES, L_VIBRATION, L_INVERT_V, L_INVERT_H, L_MUSIC, L_SOUND, L_VOICE, L_EXIT, L_COUNT };
+
+static void launcher_line(int i, char *out, size_t size)
+{
+    static const char *ON[2] = { "Off", "On" };
+    GuUpdateState st = gu_update_state();
+    switch (i) {
+    case L_START:     snprintf(out, size, "Start the game"); break;
+    case L_UPDATE:
+        if (st == GU_UPDATE_NEWER) snprintf(out, size, "Download version %s", gu_update_version());
+        else if (st == GU_UPDATE_DONE) snprintf(out, size, "Exit, then start the port again to use it");
+        else if (st == GU_UPDATE_CHECKING || st == GU_UPDATE_LOADING) snprintf(out, size, "Please wait...");
+        else snprintf(out, size, "Check for updates now");
+        break;
+    case L_CHECK:     snprintf(out, size, "Check for updates at start: %s", ON[s_option.checkUpdates]); break;
+    case L_INTRO:     snprintf(out, size, "Skip the intro films: %s", ON[s_option.skipIntro]); break;
+    case L_EFFECTS:   snprintf(out, size, "Screen effects (glow, heat haze): %s", ON[s_option.screenEffects]); break;
+    case L_FPS:       snprintf(out, size, "Show frame rate: %s", ON[s_option.showFps]); break;
+    case L_SUBTITLES: snprintf(out, size, "Subtitles: %s", ON[s_option.subtitles]); break;
+    case L_VIBRATION: snprintf(out, size, "Vibration: %s", ON[s_option.vibration]); break;
+    case L_INVERT_V:  snprintf(out, size, "Invert camera up/down: %s", ON[s_option.invertVertical]); break;
+    case L_INVERT_H:  snprintf(out, size, "Invert camera left/right: %s", ON[s_option.invertHorizontal]); break;
+    case L_MUSIC:     snprintf(out, size, "Music volume: %d", s_option.music * 10 / 4); break;
+    case L_SOUND:     snprintf(out, size, "Sound effects volume: %d", s_option.effects * 10 / 4); break;
+    case L_VOICE:     snprintf(out, size, "Voice volume: %d", s_option.voice * 10 / 4); break;
+    default:          snprintf(out, size, "Exit"); break;
+    }
+}
+
+static void launcher_status(char *out, size_t size)
+{
+    switch (gu_update_state()) {
+    case GU_UPDATE_IDLE:     snprintf(out, size, "Updates not checked. Choose \"Check for updates now\"."); break;
+    case GU_UPDATE_CHECKING: snprintf(out, size, "Checking GitHub for a newer version..."); break;
+    case GU_UPDATE_OFFLINE:  snprintf(out, size, "Not connected to the internet: updates not checked."); break;
+    case GU_UPDATE_LATEST:   snprintf(out, size, "This is the newest version (%s on GitHub).", gu_update_version()); break;
+    case GU_UPDATE_NEWER:    snprintf(out, size, "Version %s is out. Choose \"Download\" to get it.", gu_update_version()); break;
+    case GU_UPDATE_LOADING:  snprintf(out, size, "Downloading version %s: %d%%", gu_update_version(), (int)(gu_update_progress() * 100)); break;
+    case GU_UPDATE_DONE:     snprintf(out, size, "Version %s is downloaded. Start the port again to use it.", gu_update_version()); break;
+    default:                 snprintf(out, size, "Update failed: %s", gu_update_error()); break;
+    }
+}
+
+static void launcher_change(int i, int way)          // way: -1 left, 1 right or A
+{
+    bool *flag = i == L_CHECK ? &s_option.checkUpdates : i == L_INTRO ? &s_option.skipIntro : i == L_EFFECTS ? &s_option.screenEffects :
+                 i == L_FPS ? &s_option.showFps : i == L_SUBTITLES ? &s_option.subtitles : i == L_VIBRATION ? &s_option.vibration :
+                 i == L_INVERT_V ? &s_option.invertVertical : i == L_INVERT_H ? &s_option.invertHorizontal : NULL;
+    int *level = i == L_MUSIC ? &s_option.music : i == L_SOUND ? &s_option.effects : i == L_VOICE ? &s_option.voice : NULL;
+    if (flag) { *flag = !*flag; play(SND_CLICK); }
+    else if (level) {
+        int was = *level;
+        *level = *level + way * 4 < 0 ? 0 : *level + way * 4 > 40 ? 40 : *level + way * 4;
+        if (*level != was) { use_volumes(); play(SND_CLICK); }
+    }
+}
+
+// Returns false when he chose to exit
+static bool launcher(void)
+{
+    int at = L_START;
+    bool told = false;
+    if (s_option.checkUpdates) gu_update_check();
+    u64 last = armGetSystemTick();
+    while (appletMainLoop()) {
+        u64 now = armGetSystemTick();
+        s_dt = armTicksToNs(now - last) / 1e9f;
+        last = now;
+        if (s_dt > 0.1f) s_dt = 0.1f;
+        s_time += s_dt;
+        unsigned in = read_input();
+        gu_sound_update(s_dt);
+        GuUpdateState st = gu_update_state();
+        if (st == GU_UPDATE_NEWER && !told) { at = L_UPDATE; told = true; }      // a new version: the cursor goes to it
+        if (in & IN_UP) { at = (at + L_COUNT - 1) % L_COUNT; play(SND_CLICK); }
+        if (in & IN_DOWN) { at = (at + 1) % L_COUNT; play(SND_CLICK); }
+        if (in & (IN_LEFT | IN_RIGHT)) launcher_change(at, in & IN_LEFT ? -1 : 1);
+        if (in & IN_A) {
+            if (at == L_START) { play(SND_OPTIONB); keep_settings(); return true; }
+            if (at == L_EXIT) { keep_settings(); return false; }
+            if (at == L_UPDATE) {
+                if (st == GU_UPDATE_NEWER) { play(SND_OPTIONB); gu_update_download(); }
+                else if (st == GU_UPDATE_DONE) { keep_settings(); return false; }
+                else if (st != GU_UPDATE_CHECKING && st != GU_UPDATE_LOADING) { play(SND_OPTIONB); gu_update_check(); }
+                else play(SND_WRONG);
+            } else launcher_change(at, 1);
+        }
+        if (in & IN_START && st != GU_UPDATE_LOADING) { play(SND_OPTIONB); keep_settings(); return true; }
+
+        char line[160];
+        gu_gpu_begin(0.05f, 0.05f, 0.06f);
+        menu_draw_box(-107, 0, 854, 64, 0x202024ff);
+        menu_draw_text(5, 20, 22, "GETTING UP for Nintendo Switch", 0xf4f3f0ff, 1.1f, 1.1f, 0);
+#ifdef GU_UNLOCKED
+        snprintf(line, sizeof(line), "Version %s, test build: everything unlocked", gu_update_current());
+#else
+        snprintf(line, sizeof(line), "Version %s", gu_update_current());
+#endif
+        menu_draw_text(5, 22, 46, line, 0x909090ff, 0.75f, 0.75f, 0);
+        launcher_status(line, sizeof(line));
+        uint32_t colour = st == GU_UPDATE_FAILED ? 0xff7060ff : st == GU_UPDATE_NEWER || st == GU_UPDATE_DONE ? 0x80e070ff : 0xc0c0c0ff;
+        menu_draw_text(5, 20, 86, line, colour, 0.8f, 0.8f, 0);
+        if (st == GU_UPDATE_LOADING) {
+            menu_draw_box(20, 96, 600, 6, 0x303034ff);
+            menu_draw_box(20, 96, 600 * gu_update_progress(), 6, 0x80e070ff);
+        }
+        for (int i = 0; i < L_COUNT; i++) {
+            float y = 126 + i * 21.5f + (i > L_UPDATE ? 8 : 0) + (i == L_EXIT ? 8 : 0);
+            if (i == at) menu_draw_box(14, y - 3, 612, 21, 0x3a3a44ff);
+            launcher_line(i, line, sizeof(line));
+            bool dim = i == L_UPDATE && (st == GU_UPDATE_CHECKING || st == GU_UPDATE_LOADING);
+            menu_draw_text(5, 26, y, line, i == at ? 0xffd040ff : dim ? 0x707070ff : 0xe0e0e0ff, 0.82f, 0.82f, 0);
+        }
+        menu_draw_text(5, 20, 452, "Up/Down: choose   Left/Right or A: change   +: start the game", 0x808080ff, 0.7f, 0.7f, 0);
+        menu_draw_bars();
+        gu_gpu_end();
+    }
+    return false;
+}
+
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
@@ -1470,15 +1580,21 @@ int main(int argc, char **argv)
         gu_saves_load();
         sound = gu_sound_init();
         if (sound) { load_sounds(); use_volumes(); gu_audio_out_start(); }
-        gu_update_start();                  // online: is there a newer version on GitHub?
-        queue_film("Legal", false);
-        queue_film("GrafDis", false);
-        queue_film("atari", true);
-        queue_film("EckoLogo", true);
-        queue_film("Collectv", true);
+        bool start = true;
+#ifdef GU_HOST
+        start = !getenv("GU_START") || !strcmp(getenv("GU_START"), "launcher");
+#endif
+        if (start && !launcher()) s_quit = true;
+        if (!s_option.skipIntro) {
+            queue_film("Legal", false);
+            queue_film("GrafDis", false);
+            queue_film("atari", true);
+            queue_film("EckoLogo", true);
+            queue_film("Collectv", true);
+        }
         strcpy(s_goTo, "start_screen");
 #ifdef GU_HOST
-        if (getenv("GU_START")) { s_queued = 0; strcpy(s_goTo, getenv("GU_START")); }     // PC check: begin anywhere
+        if (getenv("GU_START") && strcmp(getenv("GU_START"), "launcher")) { s_queued = 0; strcpy(s_goTo, getenv("GU_START")); }     // PC check: begin anywhere
         if (getenv("GU_STAGE")) { s_play = gu_stages_find(s_stages, s_stageCount, getenv("GU_STAGE")); strcpy(s_return, "main_menu"); }
 #endif
     }
@@ -1524,7 +1640,6 @@ int main(int argc, char **argv)
             in = 0;
         }
         if (!s_film && s_root) {
-            if (!s_popup.item && s_launch.stage < 0) tell_update();
             if (s_popup.item) { s_popup.time += s_dt; popup_input(in); }
             else if (s_ipod.state) ipod_input(in);
             else if (in) screen_input(in);

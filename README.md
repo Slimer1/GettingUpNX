@@ -1,4 +1,4 @@
-# Getting Up for Nintendo Switch — version 0.1.3
+# Getting Up for Nintendo Switch — version 0.1.4
 
 An unofficial, fan-made engine that runs **Marc Ecko's Getting Up: Contents Under Pressure** (Xbox, 2006) as Switch homebrew.
 It was written from scratch to read the game's own files. **No part of the game is included here.** No models, textures,
@@ -40,7 +40,13 @@ This is an early version. The menus, films, music and the first levels can be pl
 4. Open the Homebrew Menu (hold **R** while starting a game, or open the Album) and start **Getting Up**.
    Starting from a game title gives it more memory than the Album does.
 
-When the Switch is online, the port asks GitHub for a newer release each time it starts. If there is one, it offers to download it over itself; it runs from the next start.
+### The start-up screen
+
+Before the game starts, the port shows a screen of its own:
+
+- **Updates:** when the Switch is online, it asks GitHub for a newer release and says what it found: up to date, a newer version, offline, or why the check failed. **Download version X** saves the new file over the old one; it runs from the next start. **Check for updates now** asks again.
+- **Settings:** check for updates at start, skip the intro films, screen effects (glow and heat haze), show the frame rate, subtitles, vibration, camera inversion and the three volumes. They are kept in `_user/settings.txt` with the game's own options.
+- **A** or **+** on **Start the game** goes on to the game.
 
 If the game files are not found, the port says so on screen. If films or music stay silent or blank, check that
 `default.xbe` is in the folder: the film and music decoders need it.

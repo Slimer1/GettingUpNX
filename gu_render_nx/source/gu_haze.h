@@ -14,4 +14,5 @@ void gu_haze_add(const float *at, float radius, float strength);
 void gu_haze_draw(const float *toScreen, float seconds);       // toScreen NULL: only the whole-screen wobble
 // The whole picture wobbles by up to this many pixels (gu_screenfx.h: HeatHaze). 0 = only around hot things
 void gu_haze_screen(float pixels, float speed);
+void gu_haze_enable(bool on);                                   // the start-up screen's "Screen effects"
 int  gu_haze_count(void);                                       // sources this frame, for the check

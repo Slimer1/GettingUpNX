@@ -12,6 +12,7 @@ typedef struct {
     bool (*keep)(int spot, bool asked);         // saves the game. asked: he has chosen it himself. False: it was not. NULL = there is none
     void (*unlock)(const char *what);           // he has met a legend or picked up a song or a secret (GU_DO_UNLOCK)
     bool (*had)(const char *what);              // found before in this saved game: the level leaves it out
+    bool screenEffects, showFps;                // the start-up screen's settings: glow and heat haze, the frame rate in a corner
 } GuPlayOptions;
 
 typedef enum {
