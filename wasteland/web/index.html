@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ashland: camp to nation</title>
-<meta name="claude:search" content="Ashland is a post-apocalyptic city-building and resource-management game played on maps of real cities after a nuclear war. You pick a spot in the ruins, make camp, gather scrap, wood, food and water, keep settlers alive through rad storms and raider attacks, and grow from a camp into a settlement, village, town, city and finally a nation. Touch-friendly top-down map with day and night, similar to SimCity or Timberborn.">
+<meta name="claude:search" content="Ashland is a post-apocalyptic city-building and resource-management game played on maps of real cities after a nuclear war. You pick a spot in the ruins, make camp, gather scrap, wood, food and water, keep settlers alive through rad storms and raider attacks, and grow from a camp into a settlement, village, town, city and finally a nation. Touch-friendly 3D map with day and night, ruined skylines, autotiled roads and paths, similar to SimCity or Timberborn.">
 <meta name="theme-color" content="#1b1610">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
@@ -12,6 +12,7 @@
 </head>
 <body>
 <canvas id="map"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
 
 <!-- title screen -->
 <section id="title" class="screen">
@@ -70,6 +71,7 @@
       <button id="btnTier" class="pill" hidden></button>
       <button id="btnTrade" class="pill" hidden>Trade</button>
       <button id="btnRad" class="pill">Radiation</button>
+      <button id="btnRotL" class="pill" aria-label="Turn left">⟲</button><button id="btnRotR" class="pill" aria-label="Turn right">⟳</button>
     </div>
     <div id="toast" class="toast" aria-live="polite"></div>
   </div>
@@ -92,7 +94,9 @@
 <script src="js/data.js"></script>
 <script src="js/map.js"></script>
 <script src="js/sim.js"></script>
-<script src="js/render.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/path.js"></script>
+<script src="js/render3d.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

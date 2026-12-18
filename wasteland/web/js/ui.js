@@ -24,7 +24,7 @@
   function backdrop() {
     const w = A.buildWorld(A.randomMap(42));
     R.setWorld(w); world = w;
-    R.cam.x = 80; R.cam.y = 80; R.cam.z = 1.4; R.clampCam();
+    R.cam.x = 80; R.cam.y = 80; R.cam.z = 1.1; R.cam.rot = 0.6; R.clampCam();
   }
 
   $("btnNew").onclick = () => { show("title", false); show("choose"); fillMaps(); };
@@ -123,7 +123,7 @@
   // ---------- game ----------
   function startGame(g) {
     G = A.G = g; world = g.world;
-    R.setWorld(world); R.walkers = [];
+    R.setWorld(world); R.walkers = []; R.hidePick();
     R.cam.x = G.hub.x + 1; R.cam.y = G.hub.y + 1; R.cam.z = 2.6; R.clampCam();
     show("title", false); show("choose", false); show("hud");
     ui.cat = "home"; ui.place = null; ui.sel = null; $("info").hidden = true; placeBar();
@@ -189,15 +189,9 @@
   const costText = b => Object.entries(b.cost || {}).map(([r, v]) => `${v} ${r}`).join(", ") || "free";
   function buildCards() {
     const ks = A.ORDER.filter(k => B[k].cat === ui.cat);
-    $("cards").innerHTML = ks.map(k => { const b = B[k]; return `<button class="card ${ui.place === k ? "on" : ""}" data-k="${k}"><canvas width="96" height="96"></canvas><b>${b.name}</b><span>${b.tier > (G?.tier ?? 0) ? "Needs " + A.TIERS[b.tier].name : costText(b)}</span></button>`; }).join("");
-    for (const c of $("cards").children) {
-      const k = c.dataset.k, g = c.querySelector("canvas").getContext("2d"), b = B[k];
-      const s = 96 / Math.max(1.3, b.size + 0.3);
-      g.setTransform(s, 0, 0, s, (96 - b.size * s) / 2, (96 - b.size * s) / 2);
-      if (b.tool) { g.fillStyle = k === "remove" ? "#e0563e" : "#e0b060"; g.font = "0.8px sans-serif"; g.textAlign = "center"; g.fillText(k === "remove" ? "✕" : "⛏", 0.5, 0.8); }
-      else R.drawBuilding(g, { k, x: 0, y: 0, s: b.size, built: 1, id: 3, eff: 1 }, 1);
-      c.onclick = () => selectTool(k);
-    }
+    const TOOL = { road: "═", clear: "⛏", remove: "✕" };
+    $("cards").innerHTML = ks.map(k => { const b = B[k]; return `<button class="card ${ui.place === k ? "on" : ""}" data-k="${k}">${TOOL[k] ? `<i class="tool ${k}">${TOOL[k]}</i>` : `<img alt="" src="${R.icon(k)}">`}<b>${b.name}</b><span>${b.tier > (G?.tier ?? 0) ? "Needs " + A.TIERS[b.tier].name : costText(b)}</span></button>`; }).join("");
+    for (const c of $("cards").children) c.onclick = () => selectTool(c.dataset.k);
   }
   function selectTool(k) {
     const b = B[k];
@@ -211,7 +205,7 @@
     $("placeBar").hidden = !k;
     if (!k) return;
     const b = B[k];
-    $("placeText").textContent = `${b.name}: ${b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
+    $("placeText").textContent = `${b.name}: ${b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
   }
   $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); };
 
@@ -288,10 +282,11 @@
   $("btnMenu").onclick = () => {
     modal(`<header class="row"><h2>${esc(world.name)}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
       <p>Day ${Math.floor(G.day) + 1} · ${A.TIERS[G.tier].name} · ${G.pop} people · ${G.deaths} lost</p>
-      <div class="col"><button id="mSave">Save now</button><button id="mLog">Message log</button><button id="mHelp">How to play</button><button id="mQuit">Save and quit to title</button><button id="mNew">Abandon and start again</button></div>`);
+      <div class="col"><button id="mSave">Save now</button><button id="mLog">Message log</button><button id="mHelp">How to play</button><button id="mGfx">Graphics: ${R.gfx === "high" ? "high (tap for low)" : "low (tap for high)"}</button><button id="mQuit">Save and quit to title</button><button id="mNew">Abandon and start again</button></div>`);
     $("mSave").onclick = () => { save(); toast("Saved.", "good"); show("modal", false); };
     $("mLog").onclick = () => modal(`<header class="row"><h2>Messages</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header><div class="log">${G.log.map(l => `<p class="${l.kind}"><small>Day ${Math.floor(l.d) + 1}</small>${esc(l.text)}</p>`).join("")}</div>`);
     $("mHelp").onclick = help;
+    $("mGfx").onclick = () => { save(); R.setGfx(R.gfx === "high" ? "low" : "high"); };
     $("mQuit").onclick = () => { save(); show("modal", false); title(); };
     $("mNew").onclick = () => modal(`<h2>Abandon ${esc(world.name)}?</h2><p>Your saved game will be deleted.</p><div class="row"><button data-close="modal">Keep playing</button><button class="primary" id="mYes">Abandon</button></div>`) || ($("mYes").onclick = () => { try { localStorage.removeItem(SAVE); } catch {} show("modal", false); title(); });
   };
@@ -300,11 +295,11 @@
     modal(`<div class="help"><header class="row"><h2>How to play</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
       <p>The bombs fell long ago. You lead a handful of survivors into the ruins of a real city. Grow from a <b>Camp</b> to a <b>Settlement</b>, <b>Village</b>, <b>Town</b>, <b>City</b> and finally a <b>Nation</b>.</p>
       <h3>Keep people alive</h3><p>Each settler eats and drinks a little every day. Rain catchers give clean water; pumps by rivers give a lot of dirty water that makes people sick until you build a purifier. Gardens grow food best on old farmland.</p>
-      <h3>Gather</h3><p>Scavenger posts strip nearby ruins for scrap; woodcutters cut dead trees. Both run out, so move on or plant a tree nursery. Building on ruins or trees salvages them. The Clear land tool salvages tiles by hand.</p>
+      <h3>Gather</h3><p>Scavenger posts strip nearby ruins for scrap; woodcutters cut dead trees. Both run out, so move on or plant a tree nursery. Ruins, trees and scrub must be cleared before you can build on them: pick Tools, Clear land, and drag a box. Builders clear it and you keep the scrap and wood. Every building gets a paved plot and footpaths that join up with its neighbours and with roads, and settlers prefer to walk on roads and paths.</p>
       <h3>Workers</h3><p>Settlers fill jobs in buildings, food first. Anyone without a job builds. If nothing gets built, you need more people or fewer jobs; pause buildings you don't need.</p>
       <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Green glow on the map is radiation; don't live in it.</p>
       <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>
-      <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);
+      <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom, twist two fingers (or the ⟲ ⟳ buttons, or Q and E) to turn it. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);
   }
 
   // ---------- input ----------
@@ -312,44 +307,47 @@
   const ptrs = new Map();
   let drag = null, pinch = null;
   const tileAt = (e) => { const r = cv.getBoundingClientRect(); return R.toTile(e.clientX - r.left, e.clientY - r.top); };
+  const fingers = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x) }; };
+  // tiles covered by a drag from a to b: a straight line, or a box for area tools
+  function dragTiles(k, a, b) {
+    const ax = Math.floor(a.x), ay = Math.floor(a.y), bx = Math.floor(b.x), by = Math.floor(b.y), out = [];
+    if (B[k].rect) {
+      const x0 = Math.max(Math.min(ax, bx), ax - 14), x1 = Math.min(Math.max(ax, bx), ax + 14), y0 = Math.max(Math.min(ay, by), ay - 14), y1 = Math.min(Math.max(ay, by), ay + 14);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ x, y });
+      return out;
+    }
+    if (Math.abs(bx - ax) >= Math.abs(by - ay)) for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) out.push({ x, y: ay });
+    else for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) out.push({ x: ax, y });
+    return out.slice(0, 60);
+  }
   cv.addEventListener("pointerdown", e => {
     cv.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: R.cam.z, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camx: R.cam.x, camy: R.cam.y };
-      drag = null; ui.line = null; return;
-    }
+    if (ptrs.size === 2) { pinch = { ...fingers(), z: R.cam.z }; drag = null; ui.line = null; return; }
     const t = tileAt(e);
-    drag = { sx: e.clientX, sy: e.clientY, camx: R.cam.x, camy: R.cam.y, moved: false, t0: t };
-    if (G && ui.place && B[ui.place].line) { drag.paint = true; ui.line = [{ x: Math.floor(t.x), y: Math.floor(t.y) }]; ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); }
+    drag = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, t0: t };
+    if (G && ui.place && B[ui.place].line) { drag.paint = true; ui.line = dragTiles(ui.place, t, t); ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); }
   });
   cv.addEventListener("pointermove", e => {
     if (!ptrs.has(e.pointerId)) {
-      if (G && ui.place && !B[ui.place].line && e.pointerType === "mouse") { const t = tileAt(e), s = B[ui.place].size; ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); }
+      if (G && ui.place && e.pointerType === "mouse") { const t = tileAt(e), s = B[ui.place].size; ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); if (B[ui.place].line) ui.line = null; }
       return;
     }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      R.cam.z = pinch.z * d / pinch.d;
-      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-      R.cam.x = pinch.camx - (cx - pinch.cx) / R.scale(); R.cam.y = pinch.camy - (cy - pinch.cy) / R.scale();
+      const f = fingers();
+      R.cam.z = pinch.z * f.d / pinch.d;
+      R.panBy(f.cx - pinch.cx, f.cy - pinch.cy);
+      let da = f.ang - pinch.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      R.cam.rot -= da;
+      pinch.cx = f.cx; pinch.cy = f.cy; pinch.ang = f.ang;
       R.clampCam(); return;
     }
     if (!drag) return;
-    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    if (Math.hypot(dx, dy) > 8) drag.moved = true;
-    if (drag.paint) {
-      const t = tileAt(e), a = drag.t0, ax = Math.floor(a.x), ay = Math.floor(a.y), bx = Math.floor(t.x), by = Math.floor(t.y);
-      // straight line along the longer axis
-      const line = [];
-      if (Math.abs(bx - ax) >= Math.abs(by - ay)) for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) line.push({ x, y: ay });
-      else for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) line.push({ x: ax, y });
-      ui.line = line.slice(0, 60); ui.hx = bx; ui.hy = by;
-      return;
-    }
-    if (drag.moved) { R.cam.x = drag.camx - dx / R.scale(); R.cam.y = drag.camy - dy / R.scale(); R.clampCam(); }
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    if (drag.paint) { const t = tileAt(e); ui.line = dragTiles(ui.place, drag.t0, t); ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); return; }
+    if (drag.moved) { R.panBy(e.clientX - drag.lx, e.clientY - drag.ly); }
+    drag.lx = e.clientX; drag.ly = e.clientY;
   });
   const up = e => {
     ptrs.delete(e.pointerId);
@@ -360,6 +358,7 @@
       let ok = 0, why = "";
       for (const p of ui.line || []) { const w = A.build(G, ui.place, p.x, p.y); if (w) why = w; else ok++; }
       if (!ok && why) toast(why, "warn");
+      else if (ui.place === "clear" && ok) toast(`${ok} tile${ok > 1 ? "s" : ""} marked for clearing. Builders will salvage them.`);
       ui.line = null; return;
     }
     if (d.moved) return;
@@ -374,6 +373,9 @@
     const after = R.toTile(e.clientX - r.left, e.clientY - r.top);
     R.cam.x += before.x - after.x; R.cam.y += before.y - after.y; R.clampCam();
   }, { passive: false });
+  let spin = 0;
+  const turn = d => { spin += d; };
+  for (const [id, d] of [["btnRotL", -Math.PI / 4], ["btnRotR", Math.PI / 4]]) $(id).onclick = () => turn(d);
 
   function tap(t) {
     if (ui.pick) {
@@ -385,7 +387,12 @@
       const s = B[ui.place].size, x = Math.floor(t.x - s / 2 + 0.5), y = Math.floor(t.y - s / 2 + 0.5);
       ui.hx = x; ui.hy = y;
       const why = A.build(G, ui.place, x, y);
-      if (why) toast(why, "warn");
+      if (why && why.startsWith("Clear")) {
+        // mark the plot for clearing; the player builds once it's done
+        let n = 0;
+        for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) if (!A.build(G, "clear", xx, yy)) n++;
+        toast(n ? `Marked ${n} tile${n > 1 ? "s" : ""} for clearing. Build the ${B[ui.place].name.toLowerCase()} here once it's clear.` : why, "warn");
+      } else if (why) toast(why, "warn");
       return;
     }
     const o = A.bldAt(G, Math.floor(t.x), Math.floor(t.y));
@@ -406,6 +413,7 @@
     if (!G || e.target.tagName === "INPUT") return;
     if (e.key === " ") { e.preventDefault(); setSpeed(G.speed ? 0 : 1); }
     if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(2); if (e.key === "3") setSpeed(4);
+    if (e.key === "q" || e.key === "Q") turn(-Math.PI / 4); if (e.key === "e" || e.key === "E") turn(Math.PI / 4);
     if (e.key === "Escape") { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); show("modal", false); }
   });
   window.addEventListener("resize", () => { R.resize(); R.clampCam(); });
@@ -418,7 +426,8 @@
       acc += dt * G.speed / A.DAY_SECONDS;
       while (acc > 0.01) { A.step(G, 0.01); acc -= 0.01; }
     } else acc = 0;
-    if (!G && !ui.pick && world) { R.cam.x += dt * 0.6; if (R.cam.x > 130) R.cam.x = 30; }
+    if (!G && !ui.pick && world) R.cam.rot += dt * 0.05;
+    if (spin) { const st = Math.sign(spin) * Math.min(Math.abs(spin), dt * 4); R.cam.rot += st; spin -= st; }
     if (world) R.frame(G, ui, G ? dt : dt * 0.3);
     if (G && (hudT += dt) > 0.25) { hudT = 0; hud(); }
     if (G && now - lastSave > 30000) save();
@@ -436,7 +445,7 @@
     return false;
   };
 
-  R.init(cv);
+  R.init(cv, $("ov"));
   title();
   requestAnimationFrame(loop);
   // Keep the game across page reloads in hosted previews

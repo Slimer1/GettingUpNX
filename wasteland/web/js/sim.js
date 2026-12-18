@@ -17,6 +17,13 @@
       won: false, dirty: [],
     };
     G.stats.cap = B.hub.store;
+    G.roadVer = 1;
+    // Your people clear a patch of ground around the fire before anything else
+    for (let y = hy - 2; y < hy + 4; y++) for (let x = hx - 2; x < hx + 4; x++) {
+      if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x - hx - 0.5) ** 2 + (y - hy - 0.5) ** 2 > 7.5) continue;
+      const i = y * world.w + x;
+      if (A.needsClear(world.cover[i])) { world.cover[i] = T.DIRT; world.amt[i] = 0; }
+    }
     place(G, "hub", hx, hy, true);
     A.say(G, `Your people make camp in the ruins of ${world.name.replace(/\.$/, "")}.`, "good");
     A.recount(G);
@@ -39,6 +46,27 @@
     return false;
   };
 
+  // Ruins, trees and scrub must be cleared before anything is built on them
+  A.needsClear = c => c === T.RUIN_L || c === T.RUIN_D || c === T.FOREST || c === T.SCRUB;
+
+  // Footpaths: free, cleared tiles next to a building get a path, so plots join up with each other and with roads
+  const PATH = 5;
+  function pathAround(G, x0, y0, s) {
+    const W = G.world;
+    for (let y = y0 - 1; y <= y0 + s; y++) for (let x = x0 - 1; x <= x0 + s; x++) {
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h) continue;
+      if (x >= x0 && x < x0 + s && y >= y0 && y < y0 + s) continue;
+      const i = idx(G, x, y);
+      if (G.occ[i] || W.road[i] || W.cover[i] === T.WATER || A.needsClear(W.cover[i]) || !A.inLand(G, x, y)) continue;
+      if (G.blds.some(o => o.k === "clear" && o.x === x && o.y === y)) continue;
+      W.road[i] = PATH; G.dirty.push(i);
+    }
+    G.roadVer++;
+  }
+  const nextToBuilding = (G, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => {
+    const xx = x + dx, yy = y + dy; return xx >= 0 && yy >= 0 && xx < G.world.w && yy < G.world.h && G.occ[idx(G, xx, yy)];
+  });
+
   // Can building k go at x,y? Returns "" if yes, or the reason it can't.
   A.canPlace = (G, k, x, y) => {
     const b = B[k], s = b.size, W = G.world;
@@ -47,10 +75,14 @@
       if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h) return "Off the map";
       if (!A.inLand(G, xx, yy)) return "Outside your land";
       const i = idx(G, xx, yy), c = W.cover[i];
-      if (k === "remove") return G.occ[i] || W.road[i] === 4 ? "" : "Nothing to pull down";
+      if (k === "remove") return G.occ[i] || W.road[i] >= 4 ? "" : "Nothing to pull down";
       if (G.occ[i]) return "Something is already here";
-      if (k === "clear") return (W.amt[i] > 0 && (c === T.RUIN_L || c === T.RUIN_D || c === T.FOREST || c === T.SCRUB)) ? "" : "Nothing to salvage";
+      if (k === "clear") {
+        if (!A.needsClear(c)) return "Already clear";
+        return G.blds.some(o => o.k === "clear" && o.x === xx && o.y === yy) ? "Already being cleared" : "";
+      }
       if (c === T.WATER && !(k === "road" && W.road[i] === 3)) return "Can't build on water";
+      if (A.needsClear(c)) return `Clear the ${c === T.FOREST ? "trees" : c === T.SCRUB ? "scrub" : "ruins"} first (Tools, Clear land)`;
       if (k === "road" && W.road[i] === 4) return "Already a road";
     }
     if (b.need === "shore" && !nearWater(G, x, y, s)) return "Must be next to water";
@@ -60,15 +92,20 @@
 
   function place(G, k, x, y, done = false) {
     const b = B[k], W = G.world, s = b.size;
-    const o = { id: G.nextId++, k, x, y, s, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 } };
+    const o = { id: G.nextId++, k, x, y, s, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 }, work: b.build || 0.5 };
     for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
-      if (c === T.RUIN_L || c === T.RUIN_D) o.salv.scrap += W.amt[i];
-      if (c === T.FOREST || c === T.SCRUB) o.salv.wood += W.amt[i];
-      if (k !== "road" && k !== "clear") G.occ[i] = o.id;
+      if (k === "clear") {
+        if (c === T.RUIN_L || c === T.RUIN_D) o.salv.scrap += W.amt[i];
+        if (c === T.FOREST || c === T.SCRUB) o.salv.wood += W.amt[i];
+        o.work = 0.1 + W.amt[i] / 90; // a heap of rubble takes longer than a bush
+      }
+      if (k !== "road" && k !== "clear") { G.occ[i] = o.id; if (W.road[i] === PATH) W.road[i] = 0; G.dirty.push(i); }
     }
-    if (done) finish(G, o);
     G.blds.push(o);
+    if (done) finish(G, o);
+    if (k !== "road" && k !== "clear") pathAround(G, x, y, s);
+    G.roadVer++;
     return o;
   }
 
@@ -77,13 +114,14 @@
     o.built = 1;
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
-      if (c === T.RUIN_L || c === T.RUIN_D || c === T.FOREST || c === T.SCRUB) { W.cover[i] = T.DIRT; W.amt[i] = 0; G.dirty.push(i); }
-      if (o.k === "road") { W.road[i] = 4; G.dirty.push(i); }
+      if (o.k === "clear" && A.needsClear(c)) {
+        W.cover[i] = T.DIRT; W.amt[i] = 0; G.dirty.push(i);
+        if (!W.road[i] && nextToBuilding(G, xx, yy)) W.road[i] = PATH;
+        G.roadVer++;
+      }
+      if (o.k === "road") { W.road[i] = 4; G.dirty.push(i); G.roadVer++; }
     }
-    if (o.salv.scrap || o.salv.wood) {
-      const m = o.k === "clear" ? 1 : 0.5;
-      gain(G, "scrap", Math.round(o.salv.scrap * m)); gain(G, "wood", Math.round(o.salv.wood * m));
-    }
+    if (o.salv.scrap || o.salv.wood) { gain(G, "scrap", Math.round(o.salv.scrap)); gain(G, "wood", Math.round(o.salv.wood)); }
     if (o.k === "road" || o.k === "clear") { G.blds.splice(G.blds.indexOf(o), 1); return; }
     if (b.capitol && !G.won) A.say(G, "The Capitol is finished. Declare your nation!", "good");
   }
@@ -102,13 +140,19 @@
 
   A.demolish = (G, x, y) => {
     const W = G.world, i = idx(G, x, y), id = G.occ[i];
-    if (!id) { if (W.road[i] === 4) { W.road[i] = 0; G.dirty.push(i); } return; }
+    if (!id) {
+      const job = G.blds.find(b => (b.k === "clear" || b.k === "road") && b.x === x && b.y === y);
+      if (job) { G.blds.splice(G.blds.indexOf(job), 1); return; }
+      if (W.road[i] >= 4) { W.road[i] = 0; G.dirty.push(i); G.roadVer++; }
+      return;
+    }
     const o = G.blds.find(b => b.id === id);
     if (!o || o.k === "hub") return;
     const b = B[o.k];
     for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
-    for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[idx(G, xx, yy)] = 0;
+    for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) { G.occ[idx(G, xx, yy)] = 0; W.road[idx(G, xx, yy)] = PATH; G.dirty.push(idx(G, xx, yy)); }
     G.blds.splice(G.blds.indexOf(o), 1);
+    G.roadVer++;
     A.recount(G);
   };
 
@@ -312,7 +356,7 @@
     for (const o of pending) {
       if (crew <= 0) break;
       const hands = Math.min(3, crew); crew -= hands;
-      o.built += hands * dt / Math.max(0.05, B[o.k].build || 0.5);
+      o.built += hands * dt / Math.max(0.05, o.work || B[o.k].build || 0.5);
       if (o.built >= 1) { finish(G, o); A.recount(G); }
     }
 

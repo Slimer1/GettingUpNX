@@ -7,7 +7,8 @@
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 17px/1.35 var(--font); user-select: none; -webkit-user-select: none; }
-canvas#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+canvas#map, canvas#ov { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+canvas#ov { pointer-events: none; }
 [hidden] { display: none !important; }
 h1, h2, h3 { font-family: "Special Elite", var(--font); font-weight: 400; margin: 0; letter-spacing: 0.01em; }
 button { font: 600 17px var(--font); color: var(--ink); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 6px 14px; cursor: pointer; }
@@ -97,7 +98,9 @@ details .row { margin: 8px 0; }
 .cats button.on { background: var(--panel2); color: var(--warn); }
 .cards { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px 8px; background: var(--panel2); border-top: 1px solid var(--line); scroll-snap-type: x proximity; }
 .card { flex: none; width: 112px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 108px; text-align: center; background: var(--panel); scroll-snap-align: start; }
-.card canvas { width: 48px; height: 48px; }
+.card img, .card .tool { width: 56px; height: 56px; }
+.card .tool { display: grid; place-items: center; font: normal 34px/1 sans-serif; color: var(--warn); }
+.card .tool.remove { color: var(--bad); }
 .card b { font-size: 15px; line-height: 1.05; }
 .card span { font: 500 13px/1.1 var(--font); color: var(--dim); }
 .card.on { border-color: var(--warn); background: #43341f; }
@@ -139,7 +142,7 @@ details .row { margin: 8px 0; }
 }
 @media (max-height: 500px) {
   .card { min-height: 84px; width: 100px; }
-  .card canvas { width: 34px; height: 34px; }
+  .card img, .card .tool { width: 38px; height: 38px; font-size: 24px; }
   .sheet { bottom: 130px; max-height: calc(100vh - 150px); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .pill.ready { animation: none; } .toast { transition: none; } }

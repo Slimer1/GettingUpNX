@@ -16,7 +16,11 @@ A post-apocalyptic city builder for Android, in the spirit of SimCity and Timber
 - **Workers and builders.** Every job needs a settler; anyone without a job builds. Pause buildings to free hands.
 - **Dangers.** Raiders attack every week or so (watchtowers, walls, militia, turrets), rad storms cut water and spread sickness, and blast craters glow with radiation.
 - **Growth.** Free beds and happy settlers attract newcomers. Each tier unlocks buildings and widens the land you can build on. Build the Capitol and declare a nation to win.
-- Day and night, autosave, speed controls, a market and travelling caravans.
+- **3D.** A tilting, turning 3D view (drag, pinch, twist or ⟲ ⟳): real terrain heights, ruined skylines where the city stood, dead forests, toxic rivers, day and night with firelight and lit windows, rad storms.
+- **Clear before you build.** Ruins, trees and scrub must be cleared first (Tools, Clear land, drag a box). Builders salvage them for scrap and wood.
+- **Plots and paths.** Every building sits on a paved plot with footpaths around it; plots and paths next to each other join up, and join roads.
+- **Settlers use roads.** People walk real routes between homes, jobs and building sites, and prefer roads and paths when they're on the way.
+- Autosave, speed controls, a market and travelling caravans. Graphics can be set to low in the menu for older phones.
 
 ## Layout
 
@@ -25,7 +29,9 @@ web/            the game (plain HTML, CSS and JavaScript; no build step)
   js/data.js    buildings, tiers, terrain and balance numbers
   js/map.js     loading maps, random maps, and live maps of any place
   js/sim.js     the simulation, events and saving
-  js/render.js  drawing the map, buildings and people
+  js/render3d.js 3D drawing: terrain, ruins, trees, buildings, people
+  js/path.js    walking routes (A*, prefers roads)
+  vendor/       three.js (MIT licence)
   js/ui.js      screens, HUD, touch input and the main loop
   maps/*.js     baked real-world maps
 android/        a small Android app that shows web/ full screen (WebView)

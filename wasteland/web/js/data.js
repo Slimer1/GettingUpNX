@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.1.0";
+  A.VERSION = "0.2.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -92,7 +92,7 @@ window.ASH = window.ASH || {};
     turret: { name: "Turret", cat: "def", size: 1, cost: { scrap: 30, parts: 20 }, build: 3, def: 25, power: -3, tier: 4, desc: "An automatic gun. Needs power." },
 
     road: { name: "Road", cat: "tool", size: 1, cost: { scrap: 1 }, build: 0.05, line: true, tier: 0, desc: "Settlers walk faster on roads. Drag to build." },
-    clear: { name: "Clear land", cat: "tool", size: 1, cost: {}, build: 0.3, line: true, tool: true, tier: 0, desc: "Salvage ruins or cut trees on a tile by hand. Drag over tiles." },
+    clear: { name: "Clear land", cat: "tool", size: 1, cost: {}, build: 0.3, line: true, rect: true, tool: true, tier: 0, desc: "Ruins, trees and scrub must be cleared before you build. Drag a box; builders salvage it and you keep the scrap and wood." },
     remove: { name: "Demolish", cat: "tool", size: 1, cost: {}, tool: true, line: true, tier: 0, desc: "Pull down a building. You get half its cost back." },
   };
 
