@@ -1,0 +1,450 @@
+// Ashland: the simulation. One game day = A.DAY_SECONDS real seconds at normal speed.
+(() => {
+  const A = ASH, T = A.T, B = A.B;
+  const STORED = ["food", "water", "wood", "scrap", "parts", "meds"];
+  const PRIO = { food: 0, ind: 1, serv: 2, def: 3, home: 4 };
+  const PRICE = { food: 2, water: 2, wood: 2, scrap: 2, parts: 9, meds: 12 };
+  A.PRICE = PRICE;
+
+  A.newGame = (world, hx, hy) => {
+    const G = {
+      v: 1, world, hub: { x: hx, y: hy }, tier: 0, day: 0, speed: 1,
+      res: { ...A.START }, pop: A.START_POP, sick: 0, happy: 60, deaths: 0,
+      blds: [], nextId: 1, occ: new Int32Array(world.w * world.h),
+      log: [], ev: { raid: 14 + Math.random() * 4, storm: 13 + Math.random() * 5, caravan: 6 + Math.random() * 3, wander: 4 + Math.random() * 4, stormUntil: 0, caravanUntil: 0, warned: 0 },
+      frac: { arrive: 0, die: 0, sick: 0, leave: 0 },
+      stats: { cap: 0, beds: 0, jobs: 0, workers: 0, builders: 0, power: 0, powerUse: 0, def: 0, clean: 0, drink: 0, rates: {} },
+      won: false, dirty: [],
+    };
+    G.stats.cap = B.hub.store;
+    place(G, "hub", hx, hy, true);
+    A.say(G, `Your people make camp in the ruins of ${world.name.replace(/\.$/, "")}.`, "good");
+    A.recount(G);
+    return G;
+  };
+
+  A.say = (G, text, kind = "") => { G.log.unshift({ d: G.day, text, kind }); if (G.log.length > 60) G.log.length = 60; A.onLog?.(G.log[0]); };
+
+  const idx = (G, x, y) => y * G.world.w + x;
+  A.inLand = (G, x, y) => {
+    const r = A.TIERS[G.tier].radius;
+    return (x + 0.5 - (G.hub.x + 1)) ** 2 + (y + 0.5 - (G.hub.y + 1)) ** 2 <= r * r;
+  };
+  const nearWater = (G, x, y, s) => {
+    const W = G.world;
+    for (let yy = y - 1; yy <= y + s; yy++) for (let xx = x - 1; xx <= x + s; xx++) {
+      if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h) continue;
+      if (W.cover[idx(G, xx, yy)] === T.WATER) return true;
+    }
+    return false;
+  };
+
+  // Can building k go at x,y? Returns "" if yes, or the reason it can't.
+  A.canPlace = (G, k, x, y) => {
+    const b = B[k], s = b.size, W = G.world;
+    if (b.tier > G.tier) return `Needs ${A.TIERS[b.tier].name}`;
+    for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
+      if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h) return "Off the map";
+      if (!A.inLand(G, xx, yy)) return "Outside your land";
+      const i = idx(G, xx, yy), c = W.cover[i];
+      if (k === "remove") return G.occ[i] || W.road[i] === 4 ? "" : "Nothing to pull down";
+      if (G.occ[i]) return "Something is already here";
+      if (k === "clear") return (W.amt[i] > 0 && (c === T.RUIN_L || c === T.RUIN_D || c === T.FOREST || c === T.SCRUB)) ? "" : "Nothing to salvage";
+      if (c === T.WATER && !(k === "road" && W.road[i] === 3)) return "Can't build on water";
+      if (k === "road" && W.road[i] === 4) return "Already a road";
+    }
+    if (b.need === "shore" && !nearWater(G, x, y, s)) return "Must be next to water";
+    for (const [r, v] of Object.entries(b.cost || {})) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
+    return "";
+  };
+
+  function place(G, k, x, y, done = false) {
+    const b = B[k], W = G.world, s = b.size;
+    const o = { id: G.nextId++, k, x, y, s, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 } };
+    for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
+      const i = idx(G, xx, yy), c = W.cover[i];
+      if (c === T.RUIN_L || c === T.RUIN_D) o.salv.scrap += W.amt[i];
+      if (c === T.FOREST || c === T.SCRUB) o.salv.wood += W.amt[i];
+      if (k !== "road" && k !== "clear") G.occ[i] = o.id;
+    }
+    if (done) finish(G, o);
+    G.blds.push(o);
+    return o;
+  }
+
+  function finish(G, o) {
+    const W = G.world, b = B[o.k];
+    o.built = 1;
+    for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) {
+      const i = idx(G, xx, yy), c = W.cover[i];
+      if (c === T.RUIN_L || c === T.RUIN_D || c === T.FOREST || c === T.SCRUB) { W.cover[i] = T.DIRT; W.amt[i] = 0; G.dirty.push(i); }
+      if (o.k === "road") { W.road[i] = 4; G.dirty.push(i); }
+    }
+    if (o.salv.scrap || o.salv.wood) {
+      const m = o.k === "clear" ? 1 : 0.5;
+      gain(G, "scrap", Math.round(o.salv.scrap * m)); gain(G, "wood", Math.round(o.salv.wood * m));
+    }
+    if (o.k === "road" || o.k === "clear") { G.blds.splice(G.blds.indexOf(o), 1); return; }
+    if (b.capitol && !G.won) A.say(G, "The Capitol is finished. Declare your nation!", "good");
+  }
+
+  const gain = (G, r, v) => { if (!v) return; G.res[r] = r === "caps" ? G.res[r] + v : Math.min(G.stats.cap, G.res[r] + v); };
+
+  A.build = (G, k, x, y) => {
+    const why = A.canPlace(G, k, x, y);
+    if (why) return why;
+    if (k === "remove") { A.demolish(G, x, y); return ""; }
+    for (const [r, v] of Object.entries(B[k].cost || {})) G.res[r] -= v;
+    place(G, k, x, y);
+    A.recount(G);
+    return "";
+  };
+
+  A.demolish = (G, x, y) => {
+    const W = G.world, i = idx(G, x, y), id = G.occ[i];
+    if (!id) { if (W.road[i] === 4) { W.road[i] = 0; G.dirty.push(i); } return; }
+    const o = G.blds.find(b => b.id === id);
+    if (!o || o.k === "hub") return;
+    const b = B[o.k];
+    for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
+    for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[idx(G, xx, yy)] = 0;
+    G.blds.splice(G.blds.indexOf(o), 1);
+    A.recount(G);
+  };
+
+  A.bldAt = (G, x, y) => {
+    if (x < 0 || y < 0 || x >= G.world.w || y >= G.world.h) return null;
+    const id = G.occ[idx(G, x, y)];
+    return id ? G.blds.find(b => b.id === id) : (G.blds.find(b => (b.k === "road" || b.k === "clear") && b.x === x && b.y === y) || null);
+  };
+
+  // Totals that only change when buildings change.
+  A.recount = G => {
+    const s = G.stats;
+    s.cap = 0; s.beds = 0; s.comfort = 0;
+    for (const o of G.blds) {
+      if (o.built < 1) continue;
+      const b = B[o.k];
+      s.cap += b.store || 0;
+      s.beds += b.house || 0;
+      if (b.comfort) s.comfort += b.house * b.comfort;
+    }
+  };
+
+  // Average of a per-tile value over a building's footprint
+  const footAvg = (G, o, f) => { let t = 0; for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) t += f(idx(G, xx, yy)); return t / (o.s * o.s); };
+
+  // Take up to amount from tiles in a radius whose cover matches. Returns what was taken.
+  function harvest(G, o, kinds, amount) {
+    const W = G.world, r = B[o.k].area, cx = o.x + o.s / 2, cy = o.y + o.s / 2;
+    if (o.cur != null && kinds.includes(W.cover[o.cur]) && W.amt[o.cur] > 0) return take(G, o.cur, amount);
+    let best = -1, bd = 1e9;
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(W.h - 1, Math.ceil(cy + r)); y++)
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W.w - 1, Math.ceil(cx + r)); x++) {
+        const i = idx(G, x, y), d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2;
+        if (d > r * r || G.occ[i] || W.amt[i] === 0 || !kinds.includes(W.cover[i]) || !A.inLand(G, x, y)) continue;
+        if (d < bd) { bd = d; best = i; }
+      }
+    o.cur = best < 0 ? null : best;
+    return best < 0 ? 0 : take(G, best, amount);
+  }
+  function take(G, i, amount) {
+    const W = G.world;
+    const t = Math.min(W.amt[i], amount);
+    W.amtF = W.amtF || new Float32Array(W.amt.length);
+    W.amtF[i] += t;
+    if (W.amtF[i] >= 1) { const whole = Math.floor(W.amtF[i]); W.amt[i] = Math.max(0, W.amt[i] - whole); W.amtF[i] -= whole; }
+    if (W.amt[i] === 0) { W.cover[i] = T.DIRT; G.dirty.push(i); }
+    return t;
+  }
+
+  // Advance the world by dt game days.
+  A.step = (G, dt) => {
+    const W = G.world, s = G.stats, res = G.res;
+    G.day += dt;
+    const storm = G.day < G.ev.stormUntil;
+    const done = G.blds.filter(o => o.built >= 1);
+    const pending = G.blds.filter(o => o.built < 1);
+
+    // --- workers
+    const able = Math.max(0, Math.floor(G.pop - G.sick));
+    let free = able;
+    s.builders = pending.length ? Math.min(free, Math.min(pending.length * 3, Math.max(1, Math.ceil(able * 0.3)))) : 0;
+    free -= s.builders;
+    s.jobs = 0;
+    const staffed = done.filter(o => B[o.k].jobs).sort((a, b) => (PRIO[B[a.k].cat] ?? 5) - (PRIO[B[b.k].cat] ?? 5));
+    for (const o of staffed) {
+      const j = B[o.k].jobs; s.jobs += o.on ? j : 0;
+      o.staff = o.on ? Math.min(j, free) : 0; free -= o.staff;
+    }
+    s.workers = able - s.builders - free;
+    if (free > 0 && pending.length) { s.builders += free; free = 0; }
+    s.idle = free;
+
+    // --- power
+    let made = 0, use = 0;
+    for (const o of done) {
+      const b = B[o.k];
+      if (!o.on || !b.power) continue;
+      if (b.power < 0) use -= b.power;
+      else {
+        let f = b.jobs ? o.staff / b.jobs : 1;
+        if (o.k === "windmill") f *= 0.7 + 0.3 * Math.sin(G.day * 1.7 + o.id);
+        if (b.use?.wood && res.wood <= 0) f = 0;
+        if (b.use?.parts && res.parts <= 0) f = 0;
+        made += b.power * f;
+      }
+    }
+    s.power = made; s.powerUse = use;
+    const pf = use > 0 ? Math.min(1, made / use) : 1;
+
+    // --- production
+    const boost = 1 + done.reduce((t, o) => t + (B[o.k].boost && o.staff ? B[o.k].boost * o.staff / B[o.k].jobs : 0), 0);
+    const mood = 0.55 + G.happy / 100 * 0.6;
+    const rates = {}; for (const r of [...STORED, "caps"]) rates[r] = 0;
+    let purify = 0, rainClean = 0, healCap = 0, joy = 0, def = 0;
+    for (const o of done) {
+      const b = B[o.k];
+      o.note = "";
+      if (!o.on) { o.eff = 0; o.note = "Paused"; continue; }
+      let f = b.jobs ? o.staff / b.jobs : 1;
+      if (b.jobs && !o.staff) o.note = "No workers";
+      if (b.power < 0) { f *= pf; if (pf < 1) o.note = "Short of power"; }
+      if (b.jobs) f *= mood * boost;
+      if (b.soil) f *= footAvg(G, o, i => A.TERRAIN[W.cover[i]].fert * (1 - W.rad[i] / 400)) * (storm ? 0.6 : 1);
+      if (o.k === "pump" || o.k === "rain") f *= storm ? (o.k === "rain" ? 0 : 0.5) : 1;
+      if (b.wild) {
+        let n = 0, tot = 0; const r = b.area, cx = o.x + 0.5, cy = o.y + 0.5;
+        for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(W.h, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W.w, cx + r); x++) {
+          tot++; const c = W.cover[idx(G, x, y)]; if (c === T.FOREST || c === T.SCRUB || c === T.MARSH) n++;
+        }
+        f *= Math.min(1, n / tot * 3);
+        if (n === 0) o.note = "No wild land near";
+      }
+      // inputs
+      if (b.use) for (const [r, v] of Object.entries(b.use)) {
+        const need = v * f * dt;
+        if (need > 0 && res[r] < need) { f *= res[r] / need; o.note = `Out of ${r}`; }
+      }
+      if (b.use) for (const [r, v] of Object.entries(b.use)) { res[r] = Math.max(0, res[r] - v * f * dt); rates[r] -= v * f; }
+      if (b.mine) {
+        const want = b.make[b.mine] * f * dt;
+        const got = want > 0 ? harvest(G, o, b.mine === "scrap" ? [T.RUIN_L, T.RUIN_D] : [T.FOREST, T.SCRUB], want) : 0;
+        if (want > 0 && got === 0) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
+        f = want > 0 ? f * got / want : 0;
+        if (b.mine === "scrap" && got) { gain(G, "wood", got * 0.3); rates.wood += b.make.scrap * f * 0.3; }
+      }
+      if (b.make) for (const [r, v] of Object.entries(b.make)) { gain(G, r, v * f * dt); rates[r] += v * f; }
+      if (b.purify) purify += b.purify * f;
+      if (o.k === "rain") rainClean += b.make.water * f;
+      if (b.heal) healCap += b.heal * f;
+      if (b.joy) joy += b.joy * (b.jobs ? f : 1);
+      if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1));
+      if (b.trade) { const c = (2 + G.pop * 0.25) * f; gain(G, "caps", c * dt); rates.caps += c; }
+      if (b.plant) plant(G, o, f * dt);
+      if (b.scrub) scrubRad(G, o, f * dt);
+      o.eff = f;
+    }
+    def += G.pop * 0.2;
+    s.def = def;
+
+    // --- people eat and drink
+    const pop = G.pop;
+    const eat = pop * 0.8 * dt, drink = pop * 0.8 * dt;
+    const hungry = res.food < eat, thirsty = res.water < drink;
+    res.food = Math.max(0, res.food - eat); res.water = Math.max(0, res.water - drink);
+    rates.food -= pop * 0.8; rates.water -= pop * 0.8;
+    s.rates = rates;
+    s.clean = rainClean + purify; s.drink = pop * 0.8;
+    const dirty = pop > 0 ? Math.max(0, Math.min(1, (s.drink - s.clean) / s.drink)) : 0;
+    s.dirty = dirty;
+
+    // radiation where people live and work
+    let radSum = 0, radN = 0;
+    for (const o of done) { const b = B[o.k]; const n = (b.house || 0) + (o.staff || 0); if (n) { radSum += footAvg(G, o, i => W.rad[i]) * n; radN += n; } }
+    const radX = radN ? radSum / radN / 255 : 0;
+    s.rad = radX;
+
+    // --- sickness, healing, death
+    const sickRate = pop * (0.035 * dirty + 0.12 * radX + (storm ? 0.03 : 0));
+    G.frac.sick += sickRate * dt;
+    while (G.frac.sick >= 1 && G.sick < G.pop) { G.frac.sick -= 1; G.sick++; }
+    if (G.sick > 0) {
+      const heal = Math.min(G.sick, (1 + healCap) * dt, res.meds);
+      res.meds -= heal; G.sick -= heal; rates.meds -= heal / dt;
+      G.sick = Math.max(0, G.sick - G.sick * 0.12 * dt); // some get better alone
+      G.frac.die += G.sick * (res.meds > 0 ? 0.005 : 0.025) * dt;
+    }
+    if (hungry) G.frac.die += pop * 0.06 * dt;
+    if (thirsty) G.frac.die += pop * 0.1 * dt;
+    while (G.frac.die >= 1 && G.pop > 0) {
+      G.frac.die -= 1; G.pop--; G.deaths++; G.sick = Math.min(G.sick, G.pop);
+      A.say(G, hungry ? "A settler starved." : thirsty ? "A settler died of thirst." : "A settler died of sickness.", "bad");
+    }
+
+    // --- happiness
+    let target = 50;
+    target += hungry ? -35 : 8;
+    target += thirsty ? -40 : 8;
+    target -= dirty * 22;
+    target += pop ? Math.min(12, s.comfort / pop * 8) : 0;
+    target += Math.min(25, joy / Math.sqrt(Math.max(1, pop)) * 3.5);
+    const homeless = Math.max(0, pop - s.beds);
+    target -= pop ? homeless / pop * 40 : 0;
+    target -= pop ? G.sick / pop * 30 : 0;
+    target -= radX * 30;
+    target -= storm ? 6 : 0;
+    G.happyTarget = Math.max(0, Math.min(100, target));
+    G.happy += (G.happyTarget - G.happy) * Math.min(1, dt * 0.5);
+
+    // --- people arrive and leave
+    if (s.beds > pop && G.happy >= 35 && res.food > pop * 0.5 && res.water > pop * 0.5) {
+      G.frac.arrive += (0.6 + pop * 0.035) * (G.happy / 60) * dt;
+      while (G.frac.arrive >= 1 && s.beds > G.pop) { G.frac.arrive -= 1; G.pop++; if (Math.random() < 0.25) A.say(G, pick(ARRIVALS)); }
+    } else G.frac.arrive = 0;
+    if (G.happy < 22 && G.pop > 3) {
+      G.frac.leave += G.pop * 0.04 * dt;
+      while (G.frac.leave >= 1 && G.pop > 3) { G.frac.leave -= 1; G.pop--; A.say(G, "An unhappy settler left in the night.", "bad"); }
+    }
+
+    // --- construction
+    let crew = s.builders * mood;
+    for (const o of pending) {
+      if (crew <= 0) break;
+      const hands = Math.min(3, crew); crew -= hands;
+      o.built += hands * dt / Math.max(0.05, B[o.k].build || 0.5);
+      if (o.built >= 1) { finish(G, o); A.recount(G); }
+    }
+
+    events(G, def);
+  };
+
+  function plant(G, o, amount) {
+    const W = G.world;
+    o.plantF = (o.plantF || 0) + amount * 0.8;
+    if (o.plantF < 1) return;
+    o.plantF -= 1;
+    const r = B[o.k].area;
+    for (let tries = 0; tries < 30; tries++) {
+      const x = o.x + Math.round((Math.random() * 2 - 1) * r), y = o.y + Math.round((Math.random() * 2 - 1) * r);
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h) continue;
+      const i = idx(G, x, y);
+      if (G.occ[i] || W.road[i] || !(W.cover[i] === T.DIRT || W.cover[i] === T.SCRUB)) continue;
+      if (W.cover[i] === T.SCRUB && W.amt[i] < 20) { W.amt[i] += 4; continue; }
+      if (W.cover[i] === T.DIRT) { W.cover[i] = T.SCRUB; W.amt[i] = 6; G.dirty.push(i); return; }
+      W.cover[i] = T.FOREST; W.amt[i] = 24; G.dirty.push(i); return;
+    }
+  }
+  function scrubRad(G, o, amount) {
+    const W = G.world, r = B[o.k].area;
+    for (let y = o.y - r; y <= o.y + r; y++) for (let x = o.x - r; x <= o.x + r; x++) {
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h) continue;
+      const i = idx(G, x, y);
+      if (W.rad[i] && Math.random() < amount * 3) { W.rad[i] = Math.max(0, W.rad[i] - 4); G.radDirty = true; }
+    }
+  }
+
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const ARRIVALS = ["A scavenger with a dog asks to join you.", "A family walks in from the dust.", "A trader decides to stay.", "A former soldier offers their rifle.", "A wanderer trades their story for a bed.", "Twins arrive, sunburnt and hungry."];
+  const RAIDERS = ["The Rust Jaws", "Bone Kings", "the Ash Riders", "a scrap gang", "the Glass Eyes", "Mother Teeth's crew"];
+
+  function events(G, def) {
+    const e = G.ev, d = G.day, res = G.res;
+    if (d > e.raid) {
+      const str = A.raidStrength(G, d);
+      const who = pick(RAIDERS);
+      if (def >= str) {
+        const loot = Math.round(5 + str * 0.6);
+        G.res.caps += loot;
+        A.say(G, `Raiders! ${cap(who)} attacked and were driven off. You took ${loot} caps from the bodies.`, "good");
+      } else {
+        const lose = Math.min(0.35, 0.1 + (str - def) / str * 0.3);
+        for (const r of ["food", "water", "scrap", "wood", "parts"]) res[r] = Math.floor(res[r] * (1 - lose));
+        const killed = Math.min(G.pop - 1, Math.floor((str - def) / 12));
+        G.pop -= Math.max(0, killed); G.deaths += Math.max(0, killed);
+        A.say(G, `Raiders! ${cap(who)} broke through and stole ${Math.round(lose * 100)}% of your stores${killed > 0 ? `; ${killed} settler${killed > 1 ? "s" : ""} died` : ""}. Build watchtowers.`, "bad");
+      }
+      e.raid = d + 6 + Math.random() * 6;
+      G.lastRaid = { d, str, def };
+    } else if (d > e.raid - 1 && e.warned !== Math.floor(e.raid)) {
+      e.warned = Math.floor(e.raid);
+      A.say(G, `Scouts see raider dust on the horizon. Defence ${Math.round(def)}, they look about ${Math.round(A.raidStrength(G, e.raid))} strong.`, "warn");
+    }
+    if (d > e.storm) {
+      const len = 1.5 + Math.random() * 1.5;
+      e.stormUntil = d + len; e.storm = d + 10 + Math.random() * 8;
+      A.say(G, "A rad storm rolls in. Water collection drops and people fall sick.", "bad");
+    }
+    if (d > e.caravan) {
+      e.caravanUntil = d + 2; e.caravan = d + 7 + Math.random() * 6;
+      A.say(G, "A trade caravan has arrived. Open Trade to buy and sell (2 days).", "good");
+    }
+    if (d > e.wander) {
+      e.wander = d + 6 + Math.random() * 8;
+      const n = 1 + Math.floor(Math.random() * 3);
+      if (G.stats.beds - G.pop >= n && G.happy > 30) { G.pop += n; A.say(G, `${n === 1 ? "A wanderer" : n + " wanderers"} found your lights and joined you.`, "good"); }
+    }
+  }
+  A.raidStrength = (G, d) => 3 + Math.max(0, d - 10) * 0.55 + G.pop * 0.22;
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  A.canTrade = G => G.day < G.ev.caravanUntil || G.blds.some(o => o.k === "market" && o.built >= 1);
+  A.trade = (G, r, qty) => {
+    const market = G.blds.some(o => o.k === "market" && o.built >= 1);
+    const p = PRICE[r];
+    if (qty > 0) { // buy
+      const cost = Math.ceil(p * qty * (market ? 1 : 1.3));
+      if (G.res.caps < cost) return "Not enough caps";
+      if (G.res[r] + qty > G.stats.cap) return "No room to store it";
+      G.res.caps -= cost; G.res[r] += qty;
+    } else {
+      const n = -qty;
+      if (G.res[r] < n) return "You don't have that much";
+      G.res[r] -= n; G.res.caps += Math.floor(p * n * (market ? 0.6 : 0.45));
+    }
+    return "";
+  };
+
+  // What's missing before the next tier. Empty list = ready.
+  A.tierNeeds = G => {
+    const t = A.TIERS[G.tier + 1];
+    if (!t) return null;
+    const out = [];
+    if (G.pop < t.pop) out.push(`${t.pop} people (you have ${G.pop})`);
+    if (t.happy && G.happy < t.happy) out.push(`happiness ${t.happy}+`);
+    if (t.power && G.stats.power < t.power) out.push(`${t.power} power`);
+    for (const k of t.needs || []) if (!G.blds.some(o => o.k === k && o.built >= 1)) out.push(`a ${B[k].name}`);
+    return out;
+  };
+  A.advance = G => {
+    const n = A.tierNeeds(G);
+    if (!n || n.length) return false;
+    G.tier++;
+    A.say(G, `${G.world.name} is now a ${A.TIERS[G.tier].name}! Your land has grown.`, "good");
+    if (G.tier === A.TIERS.length - 1) G.won = true;
+    return true;
+  };
+
+  // ---- save and load
+  A.serialize = G => {
+    const W = G.world;
+    const preset = A.PRESET_IDS.includes(W.id);
+    return {
+      v: 1, map: preset ? { id: W.id } : W.src, cover: A.b64(W.cover), amt: A.b64(W.amt), road: A.b64(W.road), rad: A.b64(W.rad),
+      craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: G.res, pop: G.pop, sick: G.sick, happy: G.happy,
+      deaths: G.deaths, blds: G.blds, nextId: G.nextId, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
+    };
+  };
+  A.deserialize = async S => {
+    const src = S.map.id && A.PRESET_IDS.includes(S.map.id) ? await A.loadPreset(S.map.id) : S.map;
+    const W = A.buildWorld(src);
+    W.cover = A.unb64(S.cover); W.amt = A.unb64(S.amt); W.road = A.unb64(S.road); W.rad = A.unb64(S.rad); W.craters = S.craters || W.craters;
+    const G = { ...A.newGame(W, S.hub.x, S.hub.y) };
+    Object.assign(G, { tier: S.tier, day: S.day, speed: S.speed || 1, res: S.res, pop: S.pop, sick: S.sick, happy: S.happy, deaths: S.deaths,
+      blds: S.blds, nextId: S.nextId, log: S.log || [], ev: S.ev, frac: S.frac, won: S.won, occ: new Int32Array(W.w * W.h) });
+    for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")
+      for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[yy * W.w + xx] = o.id;
+    A.recount(G);
+    return G;
+  };
+})();

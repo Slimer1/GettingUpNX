@@ -1,0 +1,105 @@
+// Ashland: game data tables. Everything balance-related lives here.
+window.ASH = window.ASH || {};
+(() => {
+  const A = ASH;
+  A.VERSION = "0.1.0";
+
+  // Terrain codes, shared with tools/bake_map.py
+  A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
+  A.TERRAIN = [
+    { name: "Wasteland", col: [138, 118, 84], fert: 0.7 },
+    { name: "Scrubland", col: [118, 112, 70], fert: 0.85, wood: 6 },
+    { name: "Dead forest", col: [82, 84, 52], fert: 0.6, wood: 30 },
+    { name: "Old farmland", col: [150, 132, 70], fert: 1.4 },
+    { name: "Toxic water", col: [52, 82, 78], fert: 0 },
+    { name: "Marsh", col: [76, 92, 66], fert: 0.5 },
+    { name: "Ruins", col: [112, 104, 96], fert: 0.3, scrap: 24 },
+    { name: "Dense ruins", col: [86, 80, 76], fert: 0.2, scrap: 60 },
+    { name: "Bare rock", col: [150, 140, 126], fert: 0.2 },
+    { name: "Snow", col: [214, 214, 206], fert: 0 },
+  ];
+
+  A.RES = [
+    { id: "food", name: "Food", col: "#c9a24a" },
+    { id: "water", name: "Water", col: "#5fa3b8" },
+    { id: "wood", name: "Wood", col: "#9a7040" },
+    { id: "scrap", name: "Scrap", col: "#a8a39a" },
+    { id: "parts", name: "Parts", col: "#d9682b" },
+    { id: "meds", name: "Meds", col: "#d0504a" },
+    { id: "caps", name: "Caps", col: "#e0c060" },
+  ];
+
+  // Settlement tiers. pop = population needed; radius = claimed land in tiles.
+  A.TIERS = [
+    { name: "Camp", pop: 0, radius: 9, blurb: "A fire, a few tents and the will to live." },
+    { name: "Settlement", pop: 12, radius: 15, blurb: "Shacks, a generator and clean water." },
+    { name: "Village", pop: 35, radius: 24, happy: 50, blurb: "Houses, a market and a reason to stay." },
+    { name: "Town", pop: 90, radius: 34, needs: ["clinic", "market"], blurb: "Workshops, schools and walls." },
+    { name: "City", pop: 220, radius: 48, power: 50, blurb: "Towers rise from the rubble." },
+    { name: "Nation", pop: 500, radius: 80, needs: ["capitol"], blurb: "The wasteland has a government again." },
+  ];
+
+  // Building table.
+  // size: footprint in tiles; cost: resources; build: work-days to build with one builder
+  // jobs: workers at full staff; make/use: per day at full staff
+  // power: + makes, - uses; house: beds; store: storage added; tier: needed tier
+  // need: placement rule; area: work radius
+  A.CATS = [
+    { id: "home", name: "Homes" },
+    { id: "food", name: "Food & water" },
+    { id: "ind", name: "Industry" },
+    { id: "serv", name: "Services" },
+    { id: "def", name: "Defence" },
+    { id: "tool", name: "Tools" },
+  ];
+  A.B = {
+    hub: { name: "Campfire", cat: "none", size: 2, house: 6, store: 120, jobs: 0, desc: "The heart of your people. Stores goods and shelters the first settlers." },
+    tent: { name: "Tent", cat: "home", size: 1, cost: { wood: 4 }, build: 0.4, house: 2, tier: 0, desc: "Two bedrolls under patched canvas." },
+    shack: { name: "Shack", cat: "home", size: 1, cost: { wood: 6, scrap: 6 }, build: 1, house: 4, tier: 1, desc: "Sheet metal walls, a door that almost shuts." },
+    house: { name: "House", cat: "home", size: 1, cost: { wood: 10, scrap: 8, parts: 2 }, build: 2, house: 7, tier: 2, comfort: 1, desc: "A real roof. Settlers are happier here." },
+    flats: { name: "Block of flats", cat: "home", size: 2, cost: { wood: 20, scrap: 40, parts: 12 }, build: 6, house: 28, tier: 3, comfort: 1, power: -2, desc: "Rebuilt from an old block. Needs a little power." },
+    tower: { name: "Tower block", cat: "home", size: 2, cost: { scrap: 90, parts: 40 }, build: 12, house: 70, tier: 4, comfort: 2, power: -6, desc: "Housing for a city. Lifts and lights need power." },
+
+    rain: { name: "Rain catcher", cat: "food", size: 1, cost: { wood: 4, scrap: 2 }, build: 0.5, jobs: 0, make: { water: 4 }, clean: true, tier: 0, desc: "Tarps and barrels. Clean water, a little at a time. Dries up in dust storms." },
+    pump: { name: "Water pump", cat: "food", size: 1, cost: { wood: 6, scrap: 8 }, build: 1, jobs: 1, make: { water: 12 }, need: "shore", tier: 0, desc: "Pulls water from a river or lake. It is dirty until purified. Place next to water." },
+    garden: { name: "Scrap garden", cat: "food", size: 2, cost: { wood: 8 }, build: 1, jobs: 2, make: { food: 9 }, use: { water: 1.5 }, soil: true, tier: 0, desc: "Mutant gourds in raised beds. Grows best on old farmland, badly on rubble." },
+    hunter: { name: "Hunter's lodge", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 1, jobs: 2, make: { food: 5 }, area: 7, wild: true, tier: 0, desc: "Hunts mole-rats and wild hogs in forest and scrub nearby." },
+    purifier: { name: "Water purifier", cat: "food", size: 1, cost: { scrap: 20, parts: 4 }, build: 2, jobs: 1, power: -4, purify: 40, tier: 1, desc: "Makes up to 40 water a day safe to drink." },
+    farm: { name: "Irrigated farm", cat: "food", size: 3, cost: { wood: 20, scrap: 10, parts: 4 }, build: 3, jobs: 4, make: { food: 30 }, use: { water: 6 }, soil: true, tier: 2, desc: "Big fields with ditches. Best on old farmland." },
+    hydro: { name: "Hydroponics", cat: "food", size: 2, cost: { scrap: 40, parts: 16 }, build: 5, jobs: 3, make: { food: 32 }, use: { water: 5 }, power: -8, tier: 3, desc: "Grows food anywhere, under lamps." },
+
+    scav: { name: "Scavenger post", cat: "ind", size: 1, cost: { wood: 6 }, build: 0.6, jobs: 2, make: { scrap: 8 }, area: 6, mine: "scrap", tier: 0, desc: "Strips ruins nearby for scrap, and some old timber. Ruins run out." },
+    lumber: { name: "Woodcutter", cat: "ind", size: 1, cost: { scrap: 4 }, build: 0.6, jobs: 2, make: { wood: 8 }, area: 6, mine: "wood", tier: 0, desc: "Cuts dead trees nearby. Trees run out unless planted." },
+    store: { name: "Storage shed", cat: "ind", size: 1, cost: { wood: 10, scrap: 4 }, build: 0.8, store: 150, tier: 0, desc: "More room for every resource." },
+    generator: { name: "Wood generator", cat: "ind", size: 1, cost: { scrap: 14, wood: 6 }, build: 1.5, jobs: 1, use: { wood: 3 }, power: 12, tier: 1, desc: "Burns wood for power." },
+    workshop: { name: "Workshop", cat: "ind", size: 2, cost: { wood: 16, scrap: 16 }, build: 2, jobs: 2, make: { parts: 4 }, use: { scrap: 6, wood: 2 }, tier: 1, desc: "Turns scrap and wood into parts for better buildings." },
+    nursery: { name: "Tree nursery", cat: "ind", size: 1, cost: { wood: 6, scrap: 6 }, build: 1, jobs: 1, area: 5, plant: true, use: { water: 1 }, tier: 1, desc: "Plants saplings on bare ground nearby." },
+    windmill: { name: "Wind turbine", cat: "ind", size: 1, cost: { scrap: 24, parts: 8 }, build: 2, jobs: 0, power: 9, tier: 2, desc: "Free power, as long as the wind blows." },
+    depot: { name: "Warehouse", cat: "ind", size: 2, cost: { wood: 30, scrap: 30, parts: 6 }, build: 3, store: 600, tier: 2, desc: "A big store for a growing town." },
+    reactor: { name: "Fusion reactor", cat: "ind", size: 3, cost: { scrap: 200, parts: 120 }, build: 20, jobs: 6, power: 120, use: { parts: 1 }, tier: 4, desc: "Old-world power, rebuilt. Huge output." },
+
+    clinic: { name: "Clinic", cat: "serv", size: 1, cost: { wood: 10, scrap: 16, parts: 4 }, build: 2, jobs: 2, make: { meds: 3 }, power: -3, heal: 6, tier: 1, desc: "Makes meds and treats the sick." },
+    bar: { name: "Saloon", cat: "serv", size: 1, cost: { wood: 14, scrap: 8 }, build: 1.5, jobs: 1, use: { food: 2 }, joy: 8, tier: 1, desc: "Moonshine and music. Settlers are happier." },
+    market: { name: "Market", cat: "serv", size: 2, cost: { wood: 20, scrap: 12 }, build: 2, jobs: 2, trade: true, joy: 4, tier: 2, desc: "Makes caps from trade, and lets you buy and sell." },
+    school: { name: "School", cat: "serv", size: 2, cost: { wood: 24, scrap: 20, parts: 10 }, build: 4, jobs: 2, boost: 0.08, joy: 3, tier: 3, desc: "Every job is done 8% better." },
+    scrubber: { name: "Rad scrubber", cat: "serv", size: 1, cost: { scrap: 40, parts: 20 }, build: 4, jobs: 1, power: -8, area: 9, scrub: true, tier: 3, desc: "Slowly removes radiation nearby." },
+    hospital: { name: "Hospital", cat: "serv", size: 2, cost: { scrap: 60, parts: 30 }, build: 8, jobs: 4, make: { meds: 8 }, power: -10, heal: 20, joy: 4, tier: 4, desc: "Cures the sick and keeps the city healthy." },
+    capitol: { name: "Capitol", cat: "serv", size: 3, cost: { scrap: 400, parts: 200, wood: 200, caps: 500 }, build: 30, jobs: 10, joy: 15, tier: 4, capitol: true, desc: "Seat of a new nation. Build it to win." },
+
+    watch: { name: "Watchtower", cat: "def", size: 1, cost: { wood: 10, scrap: 4 }, build: 1, jobs: 1, def: 8, tier: 0, desc: "A lookout with a rifle. Defends against raiders." },
+    wall: { name: "Wall", cat: "def", size: 1, cost: { scrap: 3 }, build: 0.2, def: 0.6, line: true, tier: 1, desc: "Scrap barricade. Drag to build a line." },
+    barracks: { name: "Militia barracks", cat: "def", size: 2, cost: { wood: 30, scrap: 40, parts: 10 }, build: 5, jobs: 6, def: 45, use: { food: 3 }, tier: 3, desc: "Trained guards for a town." },
+    turret: { name: "Turret", cat: "def", size: 1, cost: { scrap: 30, parts: 20 }, build: 3, def: 25, power: -3, tier: 4, desc: "An automatic gun. Needs power." },
+
+    road: { name: "Road", cat: "tool", size: 1, cost: { scrap: 1 }, build: 0.05, line: true, tier: 0, desc: "Settlers walk faster on roads. Drag to build." },
+    clear: { name: "Clear land", cat: "tool", size: 1, cost: {}, build: 0.3, line: true, tool: true, tier: 0, desc: "Salvage ruins or cut trees on a tile by hand. Drag over tiles." },
+    remove: { name: "Demolish", cat: "tool", size: 1, cost: {}, tool: true, line: true, tier: 0, desc: "Pull down a building. You get half its cost back." },
+  };
+
+  // Which buildings appear in which order in each category
+  A.ORDER = Object.keys(A.B).filter(k => A.B[k] && A.B[k].cat !== "none");
+
+  A.DAY_SECONDS = 24; // real seconds per game day at 1x
+  A.START = { food: 40, water: 40, wood: 40, scrap: 30, parts: 0, meds: 4, caps: 50 };
+  A.START_POP = 5;
+})();

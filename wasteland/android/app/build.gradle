@@ -1,0 +1,22 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "net.ashland.game"
+    compileSdk 35
+    defaultConfig {
+        applicationId "net.ashland.game"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+    }
+    // The game itself is the web folder next to this one: no copy to keep in step.
+    sourceSets { main { assets.srcDirs = ["../../web"] } }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

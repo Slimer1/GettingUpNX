@@ -1,0 +1,444 @@
+// Ashland: screens, HUD, input and the main loop.
+{
+  const A = ASH, B = A.B, R = A.R, T = A.T;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const SAVE = "ashland.save.v1";
+  const ui = A.ui = { cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: false };
+  let G = null, world = null, lastSave = 0;
+
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } },
+    set(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+
+  // ---------- screens ----------
+  const show = (id, on = true) => { $(id).hidden = !on; };
+  const title = () => {
+    G = null; world = null; ui.pick = null; ui.place = null; ui.sel = null;
+    show("hud", false); show("pickBar", false); show("choose", false); show("title");
+    $("btnContinue").hidden = !store.get();
+    backdrop();
+  };
+  // Title backdrop: a slowly drifting random wasteland.
+  function backdrop() {
+    const w = A.buildWorld(A.randomMap(42));
+    R.setWorld(w); world = w;
+    R.cam.x = 80; R.cam.y = 80; R.cam.z = 1.4; R.clampCam();
+  }
+
+  $("btnNew").onclick = () => { show("title", false); show("choose"); fillMaps(); };
+  $("btnContinue").onclick = async () => {
+    const s = store.get(); if (!s) return;
+    try { startGame(await A.deserialize(s)); } catch (e) { modal(`<h2>Could not load</h2><p>${esc(e.message)}</p><div class="row"><button data-close="modal">OK</button></div>`); }
+  };
+  $("btnHelp").onclick = () => help();
+  document.addEventListener("click", e => { const c = e.target.closest("[data-close]"); if (c) { show(c.dataset.close, false); if (c.dataset.close === "choose") show("title"); } });
+
+  let mapsFilled = false;
+  async function fillMaps() {
+    if (mapsFilled) return; mapsFilled = true;
+    const list = $("mapList");
+    const ids = [...A.PRESET_IDS, "random"];
+    list.innerHTML = ids.map(id => `<button class="mapcard" data-map="${id}"><span class="ph"></span><div><b>${id === "random" ? "Random wasteland" : "…"}</b><span>${id === "random" ? "A made-up place, different every time." : "Loading map"}</span></div></button>`).join("");
+    for (const btn of list.children) btn.onclick = () => chooseMap(btn.dataset.map);
+    for (const id of ids) {
+      const btn = list.querySelector(`[data-map="${id}"]`);
+      try {
+        const d = id === "random" ? A.randomMap(1234) : await A.loadPreset(id);
+        const w = A.buildWorld(d);
+        btn.querySelector(".ph").replaceWith(R.thumb(w, 240));
+        if (id !== "random") { btn.querySelector("b").textContent = d.name; btn.querySelector("div span").textContent = d.blurb; }
+      } catch { btn.querySelector("div span").textContent = "Map file missing"; }
+    }
+  }
+
+  async function chooseMap(id) {
+    const d = id === "random" ? A.randomMap((Math.random() * 1e9) | 0) : await A.loadPreset(id);
+    beginPick(d);
+  }
+
+  function beginPick(d) {
+    world = A.buildWorld(d);
+    R.setWorld(world);
+    show("choose", false);
+    ui.pick = bestSpot(world);
+    R.cam.x = ui.pick.x + 1; R.cam.y = ui.pick.y + 1; R.cam.z = 1.2; R.clampCam();
+    $("pickName").textContent = world.name;
+    show("pickBar");
+    pickInfo();
+  }
+  // Suggest a camp spot with water, wood and ruins nearby and little radiation
+  function bestSpot(W) {
+    let best = { x: W.w / 2 - 1, y: W.h / 2 - 1 }, bs = -1e9;
+    for (let y = 15; y < W.h - 15; y += 3) for (let x = 15; x < W.w - 15; x += 3) {
+      const s = scoreSpot(W, x, y); if (s > bs) { bs = s; best = { x, y }; }
+    }
+    return best;
+  }
+  function survey(W, x, y) {
+    const r = A.TIERS[0].radius, out = { water: 0, wood: 0, ruin: 0, farm: 0, rad: 0, n: 0, blocked: false };
+    for (let yy = y - r; yy <= y + r + 1; yy++) for (let xx = x - r; xx <= x + r + 1; xx++) {
+      if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h || (xx - x - 0.5) ** 2 + (yy - y - 0.5) ** 2 > r * r) continue;
+      const i = yy * W.w + xx, c = W.cover[i]; out.n++;
+      if (c === T.WATER) out.water++; if (c === T.FOREST || c === T.SCRUB) out.wood++; if (c === T.RUIN_L || c === T.RUIN_D) out.ruin++; if (c === T.FARM) out.farm++;
+      out.rad += W.rad[i];
+    }
+    for (let yy = y; yy < y + 2; yy++) for (let xx = x; xx < x + 2; xx++) if (W.cover[yy * W.w + xx] === T.WATER) out.blocked = true;
+    out.rad /= Math.max(1, out.n);
+    return out;
+  }
+  const scoreSpot = (W, x, y) => { const s = survey(W, x, y); if (s.blocked) return -1e9; return Math.min(s.water, 12) * 3 + Math.min(s.wood, 40) * 1.5 + Math.min(s.ruin, 60) + s.farm * 0.8 - s.rad * 2; };
+  function pickInfo() {
+    const s = survey(world, ui.pick.x, ui.pick.y);
+    const rate = (v, lo, hi) => v >= hi ? "plenty" : v >= lo ? "some" : "none";
+    $("pickInfo").textContent = s.blocked ? "You can't camp on water." :
+      `Water: ${rate(s.water, 1, 8)} · Wood: ${rate(s.wood, 5, 30)} · Ruins: ${rate(s.ruin, 8, 50)} · Radiation: ${s.rad > 40 ? "high" : s.rad > 8 ? "low" : "none"}`;
+    $("btnCamp").disabled = s.blocked;
+  }
+  $("btnPickBack").onclick = () => { show("pickBar", false); ui.pick = null; show("choose"); };
+  $("btnCamp").onclick = () => {
+    const p = ui.pick; ui.pick = null; show("pickBar", false);
+    startGame(A.newGame(world, Math.round(p.x), Math.round(p.y)));
+    tip("Build a rain catcher, a scavenger post and a woodcutter first. Tents bring more people.");
+  };
+
+  // Anywhere on Earth
+  $("btnGeo").onclick = () => {
+    const m = $("liveMsg");
+    if (!navigator.geolocation) { m.textContent = "Location isn't available here. Type the numbers instead."; return; }
+    m.textContent = "Finding you…";
+    navigator.geolocation.getCurrentPosition(p => { $("lat").value = p.coords.latitude.toFixed(4); $("lon").value = p.coords.longitude.toFixed(4); m.textContent = "Found you. Build this map when ready."; },
+      () => { m.textContent = "Location was refused or isn't available here. Type the numbers instead."; }, { timeout: 15000 });
+  };
+  $("btnLive").onclick = async () => {
+    const lat = parseFloat($("lat").value), lon = parseFloat($("lon").value), m = $("liveMsg");
+    if (!(Math.abs(lat) <= 85) || !(Math.abs(lon) <= 180)) { m.textContent = "Enter a latitude (-85 to 85) and a longitude (-180 to 180)."; return; }
+    $("btnLive").disabled = true;
+    try { const d = await A.fetchLive(lat, lon, t => { m.textContent = t + "…"; }); m.textContent = ""; beginPick(d); }
+    catch (e) { m.textContent = (e.message || "Failed") + (location.protocol.startsWith("http") ? " (in a web preview, live maps may be blocked; the Android app can fetch them)" : ""); }
+    $("btnLive").disabled = false;
+  };
+
+  // ---------- game ----------
+  function startGame(g) {
+    G = A.G = g; world = g.world;
+    R.setWorld(world); R.walkers = [];
+    R.cam.x = G.hub.x + 1; R.cam.y = G.hub.y + 1; R.cam.z = 2.6; R.clampCam();
+    show("title", false); show("choose", false); show("hud");
+    ui.cat = "home"; ui.place = null; ui.sel = null; $("info").hidden = true; placeBar();
+    $("hName").textContent = world.name;
+    buildCats(); buildCards(); setSpeed(G.speed || 1);
+    A.onLog = l => toast(l.text, l.kind);
+    save();
+  }
+
+  function save() {
+    if (!G) return;
+    if (!store.set(A.serialize(G))) toast("Could not save in this browser.", "warn");
+    lastSave = performance.now();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+  // ---------- HUD ----------
+  const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps"];
+  function hud() {
+    const s = G.stats, r = s.rates || {};
+    const day = Math.floor(G.day) + 1, hr = Math.floor((G.day % 1) * 24);
+    $("hTier").textContent = A.TIERS[G.tier].name + (G.day < G.ev.stormUntil ? " · rad storm" : "");
+    $("hClock").innerHTML = `Day ${day}<br>${String(hr).padStart(2, "0")}:00`;
+    const chip = (col, v, sub, cls = "", lab = "") => `<div class="chip ${cls}" title="${lab}"><i style="background:${col}"></i><span>${v}</span><small class="${sub.c || ""}">${sub.t}</small></div>`;
+    const rate = v => ({ t: (v >= 0 ? "+" : "") + (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + "/d", c: v > 0.05 ? "up" : v < -0.05 ? "down" : "" });
+    let h = chip("#e8d8b0", `${G.pop}/${s.beds}`, { t: "people" }, G.pop >= s.beds ? "" : "", "People / beds");
+    h += chip(G.happy > 60 ? "#9cc65a" : G.happy > 35 ? "#e8b64a" : "#e0563e", Math.round(G.happy) + "%", { t: "happy" }, G.happy < 30 ? "alert" : "", "Happiness");
+    if (G.sick >= 1) h += chip("#d0504a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick");
+    for (const k of RES_SHOW) {
+      const v = G.res[k], low = (k === "food" || k === "water") && v < G.pop * 1.5;
+      h += chip(A.RES.find(x => x.id === k).col, Math.floor(v), k === "caps" ? { t: "caps" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name);
+    }
+    h += chip("#f0d060", `${Math.round(s.power)}/${Math.round(s.powerUse)}`, { t: "power" }, s.powerUse > s.power + 0.5 ? "alert" : "", "Power made / used");
+    h += chip("#8aa0b0", Math.round(s.def), { t: "defence" }, s.def < A.raidStrength(G, G.ev.raid) ? "alert" : "", "Defence");
+    h += chip("#c6e04a", (s.dirty > 0.05 ? Math.round(s.dirty * 100) + "%" : "clean"), { t: "water" }, s.dirty > 0.4 ? "alert" : "", "Share of drinking water that is dirty");
+    h += chip("#a8a39a", G.stats.cap, { t: "storage" }, "", "Storage per resource");
+    $("hRes").innerHTML = h;
+    const need = A.tierNeeds(G), next = A.TIERS[G.tier + 1];
+    const tb = $("btnTier");
+    if (next && !G.won) { tb.hidden = false; tb.textContent = need.length ? `Next: ${next.name}` : `Become a ${next.name}!`; tb.classList.toggle("ready", !need.length); }
+    else tb.hidden = !G.won ? true : false, tb.textContent = "Nation founded";
+    $("btnTrade").hidden = !A.canTrade(G);
+    $("btnTrade").textContent = G.day < G.ev.caravanUntil ? "Caravan: trade" : "Market";
+    $("btnRad").classList.toggle("on", ui.radMode);
+    // affordability on cards
+    for (const c of $("cards").children) {
+      const k = c.dataset.k, b = B[k];
+      const poor = Object.entries(b.cost || {}).some(([r2, v]) => G.res[r2] < v);
+      c.classList.toggle("poor", poor); c.classList.toggle("locked", b.tier > G.tier);
+    }
+    if (ui.sel) info();
+  }
+
+  // speed
+  const setSpeed = v => { if (!G) return; G.speed = v; for (const b of document.querySelectorAll("[data-speed]")) b.classList.toggle("on", +b.dataset.speed === v); };
+  for (const b of document.querySelectorAll("[data-speed]")) b.onclick = () => setSpeed(+b.dataset.speed);
+
+  // build menu
+  function buildCats() {
+    $("cats").innerHTML = A.CATS.map(c => `<button role="tab" data-cat="${c.id}" class="${c.id === ui.cat ? "on" : ""}">${c.name}</button>`).join("");
+    for (const b of $("cats").children) b.onclick = () => { ui.cat = b.dataset.cat; buildCats(); buildCards(); };
+  }
+  const costText = b => Object.entries(b.cost || {}).map(([r, v]) => `${v} ${r}`).join(", ") || "free";
+  function buildCards() {
+    const ks = A.ORDER.filter(k => B[k].cat === ui.cat);
+    $("cards").innerHTML = ks.map(k => { const b = B[k]; return `<button class="card ${ui.place === k ? "on" : ""}" data-k="${k}"><canvas width="96" height="96"></canvas><b>${b.name}</b><span>${b.tier > (G?.tier ?? 0) ? "Needs " + A.TIERS[b.tier].name : costText(b)}</span></button>`; }).join("");
+    for (const c of $("cards").children) {
+      const k = c.dataset.k, g = c.querySelector("canvas").getContext("2d"), b = B[k];
+      const s = 96 / Math.max(1.3, b.size + 0.3);
+      g.setTransform(s, 0, 0, s, (96 - b.size * s) / 2, (96 - b.size * s) / 2);
+      if (b.tool) { g.fillStyle = k === "remove" ? "#e0563e" : "#e0b060"; g.font = "0.8px sans-serif"; g.textAlign = "center"; g.fillText(k === "remove" ? "✕" : "⛏", 0.5, 0.8); }
+      else R.drawBuilding(g, { k, x: 0, y: 0, s: b.size, built: 1, id: 3, eff: 1 }, 1);
+      c.onclick = () => selectTool(k);
+    }
+  }
+  function selectTool(k) {
+    const b = B[k];
+    if (b.tier > G.tier) { toast(`${b.name} unlocks when you become a ${A.TIERS[b.tier].name}.`, "warn"); return; }
+    ui.place = ui.place === k ? null : k; ui.sel = null; ui.line = null; ui.hx = null; $("info").hidden = true;
+    if (ui.place) { ui.hx = Math.round(R.cam.x - b.size / 2); ui.hy = Math.round(R.cam.y - b.size / 2); }
+    placeBar(); buildCards();
+  }
+  function placeBar() {
+    const k = ui.place;
+    $("placeBar").hidden = !k;
+    if (!k) return;
+    const b = B[k];
+    $("placeText").textContent = `${b.name}: ${b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
+  }
+  $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); };
+
+  // info sheet for a building
+  function info() {
+    const o = ui.sel, el = $("info");
+    if (!o || !G.blds.includes(o)) { el.hidden = true; ui.sel = null; return; }
+    const b = B[o.k];
+    const stat = (a, v) => `<div class="stat"><span>${a}</span><span>${v}</span></div>`;
+    let h = `<h3>${b.name}</h3><p>${b.desc || ""}</p>`;
+    if (o.built < 1) h += `<p>Being built</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
+    else {
+      if (o.note) h += `<p class="note">${esc(o.note)}</p>`;
+      if (b.jobs) h += stat("Workers", `${o.staff} / ${b.jobs}`);
+      if (b.jobs || b.make) h += stat("Working at", Math.round(o.eff * 100) + "%");
+      if (b.make) h += stat("Makes", Object.entries(b.make).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
+      if (b.use) h += stat("Uses", Object.entries(b.use).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
+      if (b.house) h += stat("Beds", b.house);
+      if (b.store) h += stat("Storage", "+" + b.store);
+      if (b.power) h += stat(b.power > 0 ? "Power made" : "Power used", Math.abs(b.power));
+      if (b.def) h += stat("Defence", b.def);
+      if (b.soil) { let f = 0; for (let y = o.y; y < o.y + o.s; y++) for (let x = o.x; x < o.x + o.s; x++) f += A.TERRAIN[world.cover[y * world.w + x]].fert; h += stat("Soil", Math.round(f / o.s / o.s * 100) + "%"); }
+      if (b.mine) { let left = 0; const r = b.area; for (let y = o.y - r; y <= o.y + r; y++) for (let x = o.x - r; x <= o.x + r; x++) { if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x - o.x) ** 2 + (y - o.y) ** 2 > r * r) continue; const i = y * world.w + x, c = world.cover[i]; if (b.mine === "scrap" ? (c === T.RUIN_L || c === T.RUIN_D) : (c === T.FOREST || c === T.SCRUB)) left += world.amt[i]; } h += stat(b.mine === "scrap" ? "Scrap left nearby" : "Wood left nearby", left); }
+      const rad = world.rad[o.y * world.w + o.x]; if (rad > 20) h += stat("Radiation here", rad > 120 ? "deadly" : rad > 60 ? "high" : "low");
+    }
+    h += `<div class="row">${o.k !== "hub" && o.built >= 1 && (b.jobs || b.power) ? `<button id="iToggle">${o.on ? "Pause" : "Resume"}</button>` : ""}${o.k !== "hub" ? `<button id="iRemove">${o.built < 1 ? "Cancel" : "Demolish"}</button>` : ""}<button id="iClose">Close</button></div>`;
+    if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+    el.hidden = false;
+    const t = $("iToggle"); if (t) t.onclick = () => { o.on = !o.on; info(); };
+    const rm = $("iRemove"); if (rm) rm.onclick = () => { A.demolish(G, o.x, o.y); ui.sel = null; el.hidden = true; };
+    $("iClose").onclick = () => { ui.sel = null; el.hidden = true; };
+  }
+
+  // toasts
+  let toastT = 0;
+  function toast(text, kind = "") {
+    const el = $("toast"); el.textContent = text; el.className = "toast show " + kind;
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), kind === "bad" || kind === "warn" ? 6000 : 4000);
+  }
+  const tip = t => toast(t, "warn");
+
+  // modals
+  function modal(html) { $("modalBody").innerHTML = html; show("modal"); }
+  $("modal").addEventListener("click", e => { if (e.target.id === "modal") show("modal", false); });
+
+  $("btnTier").onclick = () => {
+    if (G.won) return victory();
+    const need = A.tierNeeds(G), next = A.TIERS[G.tier + 1];
+    if (!need.length && A.advance(G)) {
+      R.clampCam(); buildCards();
+      if (G.won) return victory();
+      modal(`<h2>${esc(world.name)} is now a ${next.name}</h2><p>${next.blurb}</p><p>Your land now reaches ${next.radius} tiles from the fire, and new buildings are open to you.</p><div class="row"><button class="primary" data-close="modal">Carry on</button></div>`);
+      return;
+    }
+    modal(`<h2>The road to Nation</h2><div class="tiers">${A.TIERS.map((t, i) => `<div class="${i < G.tier ? "done" : i === G.tier ? "now" : ""}"><b>${t.name}</b><span>${i === 0 ? "start" : [t.pop + " people", t.happy && "happiness " + t.happy, t.power && t.power + " power", ...(t.needs || []).map(k => "a " + B[k].name)].filter(Boolean).join(", ")}</span></div>`).join("")}</div>
+      <p>To become a ${next.name} you still need: <b>${need.map(esc).join(", ")}</b>.</p><div class="row"><button data-close="modal">OK</button></div>`);
+  };
+  function victory() {
+    modal(`<h2>A nation rises from the ash</h2><p>${esc(world.name)} has a government, an army and a future. In ${Math.ceil(G.day)} days you turned a campfire into a nation of ${G.pop} people.</p><p>You can keep building as long as you like.</p><div class="row"><button class="primary" data-close="modal">Keep building</button></div>`);
+  }
+
+  $("btnTrade").onclick = tradeDialog;
+  function tradeDialog() {
+    const market = G.blds.some(o => o.k === "market" && o.built >= 1);
+    const rows = Object.keys(A.PRICE).map(r => `<span>${A.RES.find(x => x.id === r).name} <small>(${Math.floor(G.res[r])})</small></span>
+      <button data-tr="${r}" data-q="10">Buy 10 · ${Math.ceil(A.PRICE[r] * 10 * (market ? 1 : 1.3))}c</button>
+      <button data-tr="${r}" data-q="-10">Sell 10 · ${Math.floor(A.PRICE[r] * 10 * (market ? 0.6 : 0.45))}c</button><span></span>`).join("");
+    modal(`<header class="row"><h2>${G.day < G.ev.caravanUntil && !market ? "Trade caravan" : "Market"}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header><p>You have <b>${Math.floor(G.res.caps)}</b> caps.${market ? "" : " A market gives better prices."}</p><div class="trade">${rows}</div><p id="trMsg" class="msg"></p>`);
+    for (const b of document.querySelectorAll("[data-tr]")) b.onclick = () => { const why = A.trade(G, b.dataset.tr, +b.dataset.q); if (why) $("trMsg").textContent = why; else tradeDialog(); };
+  }
+
+  $("btnRad").onclick = () => { ui.radMode = !ui.radMode; };
+
+  $("btnMenu").onclick = () => {
+    modal(`<header class="row"><h2>${esc(world.name)}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
+      <p>Day ${Math.floor(G.day) + 1} · ${A.TIERS[G.tier].name} · ${G.pop} people · ${G.deaths} lost</p>
+      <div class="col"><button id="mSave">Save now</button><button id="mLog">Message log</button><button id="mHelp">How to play</button><button id="mQuit">Save and quit to title</button><button id="mNew">Abandon and start again</button></div>`);
+    $("mSave").onclick = () => { save(); toast("Saved.", "good"); show("modal", false); };
+    $("mLog").onclick = () => modal(`<header class="row"><h2>Messages</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header><div class="log">${G.log.map(l => `<p class="${l.kind}"><small>Day ${Math.floor(l.d) + 1}</small>${esc(l.text)}</p>`).join("")}</div>`);
+    $("mHelp").onclick = help;
+    $("mQuit").onclick = () => { save(); show("modal", false); title(); };
+    $("mNew").onclick = () => modal(`<h2>Abandon ${esc(world.name)}?</h2><p>Your saved game will be deleted.</p><div class="row"><button data-close="modal">Keep playing</button><button class="primary" id="mYes">Abandon</button></div>`) || ($("mYes").onclick = () => { try { localStorage.removeItem(SAVE); } catch {} show("modal", false); title(); });
+  };
+
+  function help() {
+    modal(`<div class="help"><header class="row"><h2>How to play</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
+      <p>The bombs fell long ago. You lead a handful of survivors into the ruins of a real city. Grow from a <b>Camp</b> to a <b>Settlement</b>, <b>Village</b>, <b>Town</b>, <b>City</b> and finally a <b>Nation</b>.</p>
+      <h3>Keep people alive</h3><p>Each settler eats and drinks a little every day. Rain catchers give clean water; pumps by rivers give a lot of dirty water that makes people sick until you build a purifier. Gardens grow food best on old farmland.</p>
+      <h3>Gather</h3><p>Scavenger posts strip nearby ruins for scrap; woodcutters cut dead trees. Both run out, so move on or plant a tree nursery. Building on ruins or trees salvages them. The Clear land tool salvages tiles by hand.</p>
+      <h3>Workers</h3><p>Settlers fill jobs in buildings, food first. Anyone without a job builds. If nothing gets built, you need more people or fewer jobs; pause buildings you don't need.</p>
+      <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Green glow on the map is radiation; don't live in it.</p>
+      <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>
+      <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);
+  }
+
+  // ---------- input ----------
+  const cv = $("map");
+  const ptrs = new Map();
+  let drag = null, pinch = null;
+  const tileAt = (e) => { const r = cv.getBoundingClientRect(); return R.toTile(e.clientX - r.left, e.clientY - r.top); };
+  cv.addEventListener("pointerdown", e => {
+    cv.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: R.cam.z, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, camx: R.cam.x, camy: R.cam.y };
+      drag = null; ui.line = null; return;
+    }
+    const t = tileAt(e);
+    drag = { sx: e.clientX, sy: e.clientY, camx: R.cam.x, camy: R.cam.y, moved: false, t0: t };
+    if (G && ui.place && B[ui.place].line) { drag.paint = true; ui.line = [{ x: Math.floor(t.x), y: Math.floor(t.y) }]; ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); }
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!ptrs.has(e.pointerId)) {
+      if (G && ui.place && !B[ui.place].line && e.pointerType === "mouse") { const t = tileAt(e), s = B[ui.place].size; ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); }
+      return;
+    }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      R.cam.z = pinch.z * d / pinch.d;
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      R.cam.x = pinch.camx - (cx - pinch.cx) / R.scale(); R.cam.y = pinch.camy - (cy - pinch.cy) / R.scale();
+      R.clampCam(); return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.hypot(dx, dy) > 8) drag.moved = true;
+    if (drag.paint) {
+      const t = tileAt(e), a = drag.t0, ax = Math.floor(a.x), ay = Math.floor(a.y), bx = Math.floor(t.x), by = Math.floor(t.y);
+      // straight line along the longer axis
+      const line = [];
+      if (Math.abs(bx - ax) >= Math.abs(by - ay)) for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) line.push({ x, y: ay });
+      else for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) line.push({ x: ax, y });
+      ui.line = line.slice(0, 60); ui.hx = bx; ui.hy = by;
+      return;
+    }
+    if (drag.moved) { R.cam.x = drag.camx - dx / R.scale(); R.cam.y = drag.camy - dy / R.scale(); R.clampCam(); }
+  });
+  const up = e => {
+    ptrs.delete(e.pointerId);
+    if (pinch) { if (ptrs.size < 2) pinch = null; drag = null; return; }
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.paint) {
+      let ok = 0, why = "";
+      for (const p of ui.line || []) { const w = A.build(G, ui.place, p.x, p.y); if (w) why = w; else ok++; }
+      if (!ok && why) toast(why, "warn");
+      ui.line = null; return;
+    }
+    if (d.moved) return;
+    tap(tileAt(e));
+  };
+  cv.addEventListener("pointerup", up);
+  cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); drag = null; pinch = null; ui.line = null; });
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), before = R.toTile(e.clientX - r.left, e.clientY - r.top);
+    R.cam.z *= Math.exp(-e.deltaY * 0.0015); R.clampCam();
+    const after = R.toTile(e.clientX - r.left, e.clientY - r.top);
+    R.cam.x += before.x - after.x; R.cam.y += before.y - after.y; R.clampCam();
+  }, { passive: false });
+
+  function tap(t) {
+    if (ui.pick) {
+      ui.pick = { x: Math.max(1, Math.min(world.w - 3, Math.floor(t.x - 0.5))), y: Math.max(1, Math.min(world.h - 3, Math.floor(t.y - 0.5))) };
+      pickInfo(); return;
+    }
+    if (!G) return;
+    if (ui.place) {
+      const s = B[ui.place].size, x = Math.floor(t.x - s / 2 + 0.5), y = Math.floor(t.y - s / 2 + 0.5);
+      ui.hx = x; ui.hy = y;
+      const why = A.build(G, ui.place, x, y);
+      if (why) toast(why, "warn");
+      return;
+    }
+    const o = A.bldAt(G, Math.floor(t.x), Math.floor(t.y));
+    ui.sel = o && o.k !== "road" ? o : null;
+    if (ui.sel) { $("info").dataset.h = ""; info(); }
+    else {
+      $("info").hidden = true;
+      const x = Math.floor(t.x), y = Math.floor(t.y);
+      if (x >= 0 && y >= 0 && x < world.w && y < world.h) {
+        const i = y * world.w + x, c = world.cover[i], rad = world.rad[i];
+        const what = A.TERRAIN[c].name + (world.amt[i] ? ` · ${world.amt[i]} ${c === T.RUIN_L || c === T.RUIN_D ? "scrap" : "wood"}` : "") + (rad > 20 ? ` · radiation ${rad > 120 ? "deadly" : rad > 60 ? "high" : "low"}` : "") + (world.road[i] && world.road[i] < 4 ? " · old road" : "");
+        toast(what);
+      }
+    }
+  }
+
+  document.addEventListener("keydown", e => {
+    if (!G || e.target.tagName === "INPUT") return;
+    if (e.key === " ") { e.preventDefault(); setSpeed(G.speed ? 0 : 1); }
+    if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(2); if (e.key === "3") setSpeed(4);
+    if (e.key === "Escape") { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); show("modal", false); }
+  });
+  window.addEventListener("resize", () => { R.resize(); R.clampCam(); });
+
+  // ---------- loop ----------
+  let last = performance.now(), hudT = 0, acc = 0;
+  function loop(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (G && G.speed > 0 && $("modal").hidden) {
+      acc += dt * G.speed / A.DAY_SECONDS;
+      while (acc > 0.01) { A.step(G, 0.01); acc -= 0.01; }
+    } else acc = 0;
+    if (!G && !ui.pick && world) { R.cam.x += dt * 0.6; if (R.cam.x > 130) R.cam.x = 30; }
+    if (world) R.frame(G, ui, G ? dt : dt * 0.3);
+    if (G && (hudT += dt) > 0.25) { hudT = 0; hud(); }
+    if (G && now - lastSave > 30000) save();
+    requestAnimationFrame(loop);
+  }
+
+  // Hooks for the Android app: back button and going to the background
+  A.onPause = () => save();
+  A.onBack = () => {
+    if (!$("modal").hidden) { show("modal", false); return true; }
+    if (ui.place || ui.sel) { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); return true; }
+    if (G) { $("btnMenu").click(); return true; }
+    if (ui.pick) { $("btnPickBack").click(); return true; }
+    if (!$("choose").hidden) { show("choose", false); show("title"); return true; }
+    return false;
+  };
+
+  R.init(cv);
+  title();
+  requestAnimationFrame(loop);
+  // Keep the game across page reloads in hosted previews
+  window.claude?.hot?.snapshot?.(() => (G ? A.serialize(G) : null));
+}
