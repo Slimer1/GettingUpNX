@@ -21,6 +21,8 @@ A post-apocalyptic city builder for Android, in the spirit of SimCity and Timber
 - **Plots and paths.** Every building sits on a paved plot with footpaths around it; plots and paths next to each other join up, and join roads.
 - **Settlers use roads.** People walk real routes between homes, jobs and building sites, and prefer roads and paths when they're on the way.
 - **Visible work.** Woodcutters walk to a tree, chop it and carry the log home; scavengers dig through ruins and haul scrap; builders hammer at sites and clear land with axes and picks; farmers hoe their beds; hunters head into the woods; guards patrol. Trees and ruins shrink as they're worked, and each delivery shows what was really produced.
+- **Upgrades.** Tap a building to upgrade it in place: tent to shack to house, flats to tower block, watchtower to turret ("All" upgrades every one of that kind you can afford). The Campfire grows into a Meeting hall, a Town hall and a City hall, each with more beds, storage, defence and happiness. A Village needs a Meeting hall and a City needs a Town hall.
+- **Looks.** Weathered, detailed buildings with filmic lighting, soft contact shadows, chimney and campfire smoke, and ground that blends between terrain with loose stones and dead grass.
 - **Slow time.** One real second is five game minutes (a day takes about five minutes); the fast buttons run at 3× and 10×.
 - Autosave, speed controls, a market and travelling caravans. Graphics can be set to low in the menu for older phones.
 

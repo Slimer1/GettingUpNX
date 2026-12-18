@@ -123,6 +123,7 @@
     }
     if (o.salv.scrap || o.salv.wood) { gain(G, "scrap", Math.round(o.salv.scrap)); gain(G, "wood", Math.round(o.salv.wood)); }
     if (o.k === "road" || o.k === "clear") { G.blds.splice(G.blds.indexOf(o), 1); return; }
+    if (o.upFrom) { delete o.upFrom; A.say(G, b.seat ? `The ${b.name} is finished. Your people gather under its roof.` : `A ${b.name.toLowerCase()} is finished.`, "good"); }
     if (b.capitol && !G.won) A.say(G, "The Capitol is finished. Declare your nation!", "good");
   }
 
@@ -138,6 +139,28 @@
     return "";
   };
 
+  // ---- upgrades: a building turns into a better one on the same spot
+  A.canUpgrade = (G, o) => {
+    const to = B[o.k].up;
+    if (!to) return "Can't be upgraded";
+    if (o.built < 1) return "Still being built";
+    if (B[to].tier > G.tier) return `Needs ${A.TIERS[B[to].tier].name}`;
+    for (const [r, v] of Object.entries(A.upCost(o.k, to))) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
+    return "";
+  };
+  A.upgrade = (G, o) => {
+    const why = A.canUpgrade(G, o);
+    if (why) return why;
+    const to = B[o.k].up;
+    for (const [r, v] of Object.entries(A.upCost(o.k, to))) G.res[r] -= v;
+    o.upFrom = o.k; o.k = to; o.built = 0; o.work = (B[to].build || 1) * 0.75;
+    o.staff = 0; o.eff = 0; o.made = {}; o.cur = null; o.note = "";
+    G.roadVer++;
+    A.recount(G);
+    return "";
+  };
+  A.seat = G => G.blds.find(o => B[o.k].seat || B[o.upFrom]?.seat);
+
   A.demolish = (G, x, y) => {
     const W = G.world, i = idx(G, x, y), id = G.occ[i];
     if (!id) {
@@ -147,7 +170,13 @@
       return;
     }
     const o = G.blds.find(b => b.id === id);
-    if (!o || o.k === "hub") return;
+    if (!o) return;
+    if (o.upFrom && o.built < 1) { // cancel an upgrade: refund it and put the old building back
+      for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k))) gain(G, r, v);
+      o.k = o.upFrom; delete o.upFrom; o.built = 1; o.work = B[o.k].build || 0.5;
+      G.roadVer++; A.recount(G); return;
+    }
+    if (B[o.k].seat) return;
     const b = B[o.k];
     for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) { G.occ[idx(G, xx, yy)] = 0; W.road[idx(G, xx, yy)] = PATH; G.dirty.push(idx(G, xx, yy)); }
@@ -167,8 +196,8 @@
     const s = G.stats;
     s.cap = 0; s.beds = 0; s.comfort = 0;
     for (const o of G.blds) {
-      if (o.built < 1) continue;
-      const b = B[o.k];
+      if (o.built < 1 && !o.upFrom) continue;
+      const b = B[o.built < 1 ? o.upFrom : o.k]; // a building being upgraded still houses and stores
       s.cap += b.store || 0;
       s.beds += b.house || 0;
       if (b.comfort) s.comfort += b.house * b.comfort;
@@ -462,7 +491,7 @@
     if (G.pop < t.pop) out.push(`${t.pop} people (you have ${G.pop})`);
     if (t.happy && G.happy < t.happy) out.push(`happiness ${t.happy}+`);
     if (t.power && G.stats.power < t.power) out.push(`${t.power} power`);
-    for (const k of t.needs || []) if (!G.blds.some(o => o.k === k && o.built >= 1)) out.push(`a ${B[k].name}`);
+    for (const k of t.needs || []) if (!G.blds.some(o => o.k === k && o.built >= 1)) out.push(B[k].seat ? `a ${B[k].name} (tap your ${B[A.seat(G).upFrom || A.seat(G).k].name} and upgrade it)` : `a ${B[k].name}`);
     return out;
   };
   A.advance = G => {

@@ -186,7 +186,8 @@
     $("cats").innerHTML = A.CATS.map(c => `<button role="tab" data-cat="${c.id}" class="${c.id === ui.cat ? "on" : ""}">${c.name}</button>`).join("");
     for (const b of $("cats").children) b.onclick = () => { ui.cat = b.dataset.cat; buildCats(); buildCards(); };
   }
-  const costText = b => Object.entries(b.cost || {}).map(([r, v]) => `${v} ${r}`).join(", ") || "free";
+  const costStr = c => Object.entries(c || {}).map(([r, v]) => `${v} ${r}`).join(", ") || "free";
+  const costText = b => costStr(b.cost);
   function buildCards() {
     const ks = A.ORDER.filter(k => B[k].cat === ui.cat);
     const TOOL = { road: "═", clear: "⛏", remove: "✕" };
@@ -216,7 +217,8 @@
     const b = B[o.k];
     const stat = (a, v) => `<div class="stat"><span>${a}</span><span>${v}</span></div>`;
     let h = `<h3>${b.name}</h3><p>${b.desc || ""}</p>`;
-    if (o.built < 1) h += `<p>Being built</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
+    if (o.built < 1 && o.upFrom) h += `<p>Upgrading from ${B[o.upFrom].name.toLowerCase()}</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
+    else if (o.built < 1) h += `<p>Being built</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
     else {
       if (o.note) h += `<p class="note">${esc(o.note)}</p>`;
       if (b.jobs) h += stat("Workers", `${o.staff} / ${b.jobs}`);
@@ -231,11 +233,27 @@
       if (b.mine) { let left = 0; const r = b.area; for (let y = o.y - r; y <= o.y + r; y++) for (let x = o.x - r; x <= o.x + r; x++) { if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x - o.x) ** 2 + (y - o.y) ** 2 > r * r) continue; const i = y * world.w + x, c = world.cover[i]; if (b.mine === "scrap" ? (c === T.RUIN_L || c === T.RUIN_D) : (c === T.FOREST || c === T.SCRUB)) left += world.amt[i]; } h += stat(b.mine === "scrap" ? "Scrap left nearby" : "Wood left nearby", left); }
       const rad = world.rad[o.y * world.w + o.x]; if (rad > 20) h += stat("Radiation here", rad > 120 ? "deadly" : rad > 60 ? "high" : "low");
     }
-    h += `<div class="row">${o.k !== "hub" && o.built >= 1 && (b.jobs || b.power) ? `<button id="iToggle">${o.on ? "Pause" : "Resume"}</button>` : ""}${o.k !== "hub" ? `<button id="iRemove">${o.built < 1 ? "Cancel" : "Demolish"}</button>` : ""}<button id="iClose">Close</button></div>`;
+    // upgrade offer
+    const up = o.built >= 1 && b.up, nb = up && B[up];
+    let same = [];
+    if (up) {
+      const why = A.canUpgrade(G, o);
+      same = G.blds.filter(x => x !== o && x.k === o.k && x.built >= 1);
+      const gains = [nb.house && `${b.house || 0} → ${nb.house} beds`, nb.store && `storage ${b.store || 0} → ${nb.store}`, nb.def && `defence ${b.def || 0} → ${nb.def}`, nb.joy && `+${nb.joy} happiness`].filter(Boolean).join(" · ");
+      h += `<div class="upg"><div><b>Upgrade to ${nb.name}</b><small>${gains}</small><small>${costStr(A.upCost(o.k, up))}${why ? ` · <em>${esc(why)}</em>` : ""}</small></div>
+        <button id="iUp" class="primary" ${why ? "disabled" : ""}>Upgrade</button>${same.length && !why ? `<button id="iUpAll">All ${same.length + 1}</button>` : ""}</div>`;
+    }
+    const seat = b.seat || (o.upFrom && B[o.upFrom].seat);
+    h += `<div class="row">${!seat && o.built >= 1 && (b.jobs || b.power) ? `<button id="iToggle">${o.on ? "Pause" : "Resume"}</button>` : ""}${o.upFrom && o.built < 1 ? `<button id="iRemove">Cancel upgrade</button>` : !seat ? `<button id="iRemove">${o.built < 1 ? "Cancel" : "Demolish"}</button>` : ""}<button id="iClose">Close</button></div>`;
     if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
     el.hidden = false;
     const t = $("iToggle"); if (t) t.onclick = () => { o.on = !o.on; info(); };
-    const rm = $("iRemove"); if (rm) rm.onclick = () => { A.demolish(G, o.x, o.y); ui.sel = null; el.hidden = true; };
+    const rm = $("iRemove"); if (rm) rm.onclick = () => { const was = o.upFrom && o.built < 1; A.demolish(G, o.x, o.y); if (was) return info(); ui.sel = null; el.hidden = true; };
+    const ub = $("iUp"); if (ub) ub.onclick = () => { const why = A.upgrade(G, o); if (why) tip(why); else toast(`Builders are turning it into a ${B[o.k].name.toLowerCase()}.`); info(); };
+    const ua = $("iUpAll"); if (ua) ua.onclick = () => {
+      let n = 0; for (const x of [o, ...same]) if (!A.upgrade(G, x)) n++;
+      toast(n ? `${n} upgrade${n > 1 ? "s" : ""} started.` : "Not enough resources.", n ? "" : "warn"); info();
+    };
     $("iClose").onclick = () => { ui.sel = null; el.hidden = true; };
   }
 
@@ -257,7 +275,7 @@
     if (!need.length && A.advance(G)) {
       R.clampCam(); buildCards();
       if (G.won) return victory();
-      modal(`<h2>${esc(world.name)} is now a ${next.name}</h2><p>${next.blurb}</p><p>Your land now reaches ${next.radius} tiles from the fire, and new buildings are open to you.</p><div class="row"><button class="primary" data-close="modal">Carry on</button></div>`);
+      modal(`<h2>${esc(world.name)} is now a ${next.name}</h2><p>${next.blurb}</p><p>Your land now reaches ${next.radius} tiles from the fire, and new buildings are open to you.</p>${(() => { const st = A.seat(G), up = st && st.built >= 1 && B[st.k].up; return up && B[up].tier <= G.tier ? `<p>Your ${B[st.k].name} can now be upgraded to a <b>${B[up].name}</b>. Tap it to start.</p>` : ""; })()}<div class="row"><button class="primary" data-close="modal">Carry on</button></div>`);
       return;
     }
     modal(`<h2>The road to Nation</h2><div class="tiers">${A.TIERS.map((t, i) => `<div class="${i < G.tier ? "done" : i === G.tier ? "now" : ""}"><b>${t.name}</b><span>${i === 0 ? "start" : [t.pop + " people", t.happy && "happiness " + t.happy, t.power && t.power + " power", ...(t.needs || []).map(k => "a " + B[k].name)].filter(Boolean).join(", ")}</span></div>`).join("")}</div>

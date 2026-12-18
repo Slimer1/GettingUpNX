@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.3.0";
+  A.VERSION = "0.4.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -33,9 +33,9 @@ window.ASH = window.ASH || {};
   A.TIERS = [
     { name: "Camp", pop: 0, radius: 9, blurb: "A fire, a few tents and the will to live." },
     { name: "Settlement", pop: 12, radius: 15, blurb: "Shacks, a generator and clean water." },
-    { name: "Village", pop: 35, radius: 24, happy: 50, blurb: "Houses, a market and a reason to stay." },
+    { name: "Village", pop: 35, radius: 24, happy: 50, needs: ["hall"], blurb: "Houses, a market and a reason to stay." },
     { name: "Town", pop: 90, radius: 34, needs: ["clinic", "market"], blurb: "Workshops, schools and walls." },
-    { name: "City", pop: 220, radius: 48, power: 50, blurb: "Towers rise from the rubble." },
+    { name: "City", pop: 220, radius: 48, power: 50, needs: ["townhall"], blurb: "Towers rise from the rubble." },
     { name: "Nation", pop: 500, radius: 80, needs: ["capitol"], blurb: "The wasteland has a government again." },
   ];
 
@@ -53,11 +53,15 @@ window.ASH = window.ASH || {};
     { id: "tool", name: "Tools" },
   ];
   A.B = {
-    hub: { name: "Campfire", cat: "none", size: 2, house: 6, store: 120, jobs: 0, desc: "The heart of your people. Stores goods and shelters the first settlers." },
-    tent: { name: "Tent", cat: "home", size: 1, cost: { wood: 4 }, build: 0.4, house: 2, tier: 0, desc: "Two bedrolls under patched canvas." },
-    shack: { name: "Shack", cat: "home", size: 1, cost: { wood: 6, scrap: 6 }, build: 1, house: 4, tier: 1, desc: "Sheet metal walls, a door that almost shuts." },
+    // The seat of your people. It is never built from the menu: the Campfire is upgraded in place, stage by stage.
+    hub: { name: "Campfire", cat: "none", seat: true, up: "hall", size: 2, house: 6, store: 120, jobs: 0, desc: "The heart of your people. Stores goods and shelters the first settlers." },
+    hall: { name: "Meeting hall", cat: "none", seat: true, up: "townhall", size: 2, cost: { wood: 30, scrap: 20 }, build: 3, house: 10, store: 260, joy: 3, def: 3, tier: 1, desc: "A timber longhouse round the old fire. Holds more goods and settles arguments." },
+    townhall: { name: "Town hall", cat: "none", seat: true, up: "cityhall", size: 2, cost: { wood: 40, scrap: 70, parts: 20 }, build: 6, house: 16, store: 460, joy: 6, def: 8, tier: 3, desc: "Brick, a clock tower and a council. People feel governed again." },
+    cityhall: { name: "City hall", cat: "none", seat: true, size: 2, cost: { scrap: 150, parts: 70, caps: 150 }, build: 10, house: 24, store: 800, joy: 10, def: 15, power: -4, tier: 4, desc: "Stone columns and electric lights. The pride of the city." },
+    tent: { name: "Tent", cat: "home", up: "shack", size: 1, cost: { wood: 4 }, build: 0.4, house: 2, tier: 0, desc: "Two bedrolls under patched canvas. Upgrade it to a shack later." },
+    shack: { name: "Shack", cat: "home", up: "house", size: 1, cost: { wood: 6, scrap: 6 }, build: 1, house: 4, tier: 1, desc: "Sheet metal walls, a door that almost shuts. Upgrades to a house." },
     house: { name: "House", cat: "home", size: 1, cost: { wood: 10, scrap: 8, parts: 2 }, build: 2, house: 7, tier: 2, comfort: 1, desc: "A real roof. Settlers are happier here." },
-    flats: { name: "Block of flats", cat: "home", size: 2, cost: { wood: 20, scrap: 40, parts: 12 }, build: 6, house: 28, tier: 3, comfort: 1, power: -2, desc: "Rebuilt from an old block. Needs a little power." },
+    flats: { name: "Block of flats", cat: "home", up: "tower", size: 2, cost: { wood: 20, scrap: 40, parts: 12 }, build: 6, house: 28, tier: 3, comfort: 1, power: -2, desc: "Rebuilt from an old block. Needs a little power. Upgrades to a tower block." },
     tower: { name: "Tower block", cat: "home", size: 2, cost: { scrap: 90, parts: 40 }, build: 12, house: 70, tier: 4, comfort: 2, power: -6, desc: "Housing for a city. Lifts and lights need power." },
 
     rain: { name: "Rain catcher", cat: "food", size: 1, cost: { wood: 4, scrap: 2 }, build: 0.5, jobs: 0, make: { water: 5 }, clean: true, tier: 0, desc: "Tarps and barrels. Clean water, a little at a time. Dries up in dust storms." },
@@ -86,7 +90,7 @@ window.ASH = window.ASH || {};
     hospital: { name: "Hospital", cat: "serv", size: 2, cost: { scrap: 60, parts: 30 }, build: 8, jobs: 4, make: { meds: 8 }, power: -10, heal: 20, joy: 4, tier: 4, desc: "Cures the sick and keeps the city healthy." },
     capitol: { name: "Capitol", cat: "serv", size: 3, cost: { scrap: 400, parts: 200, wood: 200, caps: 500 }, build: 30, jobs: 10, joy: 15, tier: 4, capitol: true, desc: "Seat of a new nation. Build it to win." },
 
-    watch: { name: "Watchtower", cat: "def", size: 1, cost: { wood: 10, scrap: 4 }, build: 1, jobs: 1, def: 8, tier: 0, desc: "A lookout with a rifle. Defends against raiders." },
+    watch: { name: "Watchtower", cat: "def", up: "turret", size: 1, cost: { wood: 10, scrap: 4 }, build: 1, jobs: 1, def: 8, tier: 0, desc: "A lookout with a rifle. Defends against raiders." },
     wall: { name: "Wall", cat: "def", size: 1, cost: { scrap: 3 }, build: 0.2, def: 0.6, line: true, tier: 1, desc: "Scrap barricade. Drag to build a line." },
     barracks: { name: "Militia barracks", cat: "def", size: 2, cost: { wood: 30, scrap: 40, parts: 10 }, build: 5, jobs: 6, def: 45, use: { food: 3 }, tier: 3, desc: "Trained guards for a town." },
     turret: { name: "Turret", cat: "def", size: 1, cost: { scrap: 30, parts: 20 }, build: 3, def: 25, power: -3, tier: 4, desc: "An automatic gun. Needs power." },
@@ -94,6 +98,13 @@ window.ASH = window.ASH || {};
     road: { name: "Road", cat: "tool", size: 1, cost: { scrap: 1 }, build: 0.05, line: true, tier: 0, desc: "Settlers walk faster on roads. Drag to build." },
     clear: { name: "Clear land", cat: "tool", size: 1, cost: {}, build: 0.3, line: true, rect: true, tool: true, tier: 0, desc: "Ruins, trees and scrub must be cleared before you build. Drag a box; builders salvage it and you keep the scrap and wood." },
     remove: { name: "Demolish", cat: "tool", size: 1, cost: {}, tool: true, line: true, tier: 0, desc: "Pull down a building. You get half its cost back." },
+  };
+
+  // Upgrading pays the new building's price less half of what the old one cost
+  A.upCost = (from, to) => {
+    const out = {}, fc = A.B[from].cost || {};
+    for (const [r, v] of Object.entries(A.B[to].cost || {})) { const c = Math.max(0, v - Math.floor((fc[r] || 0) * 0.5)); if (c) out[r] = c; }
+    return out;
   };
 
   // Which buildings appear in which order in each category
