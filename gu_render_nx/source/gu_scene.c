@@ -16,13 +16,22 @@ static float apart(const float *a, const float *b) { float d[3] = { a[0] - b[0],
 
 // ---- loading ----
 
+static void read_focal(GuShot *s, In v, int deep);
+
+// "Focus Object" is a list: how many (0 or 1), then each one's properties
+static void read_focus_list(GuShot *s, In v, int deep)
+{
+    if (u32(&v) && v.ok) read_focal(s, v, deep);
+}
+
 static void read_focal(GuShot *s, In v, int deep)
 {
     for (uint32_t n = u32(&v); n && v.ok && deep < 4; n--) {
         Text p = text(&v);
         In w = inside(&v);
         if (!v.ok) return;
-        if (is(p, "Focal Point") || is(p, "Offset") || is(p, "Focus Object")) read_focal(s, w, deep + 1);
+        if (is(p, "Focus Object")) read_focus_list(s, w, deep + 1);
+        else if (is(p, "Focal Point") || is(p, "Offset")) read_focal(s, w, deep + 1);
         else if (is(p, "Use Player?")) s->player = yes(w);
         else if (is(p, "Object") && number(w)) s->focus = u32(&w);
         else if (is(p, "X")) s->offset[0] = real(w);
@@ -66,7 +75,7 @@ bool gu_scene_read(GuLogic *g, GuShot *s, const uint8_t *from, const uint8_t *to
             Text p = text(&w);
             In q = inside(&w);
             if (!w.ok) break;
-            if (is(group, "Focus Primary")) read_focal(s, q, 0);
+            if (is(group, "Focus Primary") && is(p, "Focus Object")) read_focus_list(s, q, 0);
             else if (is(p, "Type") && is(group, "Positioning")) {
                 Text t = text(&q);
                 for (size_t i = 0; i < sizeof(KIND) / sizeof(KIND[0]); i++) if (is(t, KIND[i].name)) { s->kind = KIND[i].kind; s->tracks = KIND[i].tracks; known = true; }
