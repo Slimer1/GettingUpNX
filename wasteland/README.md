@@ -20,6 +20,8 @@ A post-apocalyptic city builder for Android, in the spirit of SimCity and Timber
 - **Clear before you build.** Ruins, trees and scrub must be cleared first (Tools, Clear land, drag a box). Builders salvage them for scrap and wood.
 - **Plots and paths.** Every building sits on a paved plot with footpaths around it; plots and paths next to each other join up, and join roads.
 - **Settlers use roads.** People walk real routes between homes, jobs and building sites, and prefer roads and paths when they're on the way.
+- **Visible work.** Woodcutters walk to a tree, chop it and carry the log home; scavengers dig through ruins and haul scrap; builders hammer at sites and clear land with axes and picks; farmers hoe their beds; hunters head into the woods; guards patrol. Trees and ruins shrink as they're worked, and each delivery shows what was really produced.
+- **Slow time.** One real second is five game minutes (a day takes about five minutes); the fast buttons run at 3× and 10×.
 - Autosave, speed controls, a market and travelling caravans. Graphics can be set to low in the menu for older phones.
 
 ## Layout

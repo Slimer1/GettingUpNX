@@ -144,9 +144,9 @@
   const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps"];
   function hud() {
     const s = G.stats, r = s.rates || {};
-    const day = Math.floor(G.day) + 1, hr = Math.floor((G.day % 1) * 24);
+    const day = Math.floor(G.day) + 1, mins = Math.floor((G.day % 1) * 1440), hr = Math.floor(mins / 60), mn = Math.floor(mins % 60 / 5) * 5;
     $("hTier").textContent = A.TIERS[G.tier].name + (G.day < G.ev.stormUntil ? " · rad storm" : "");
-    $("hClock").innerHTML = `Day ${day}<br>${String(hr).padStart(2, "0")}:00`;
+    $("hClock").innerHTML = `Day ${day}<br>${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
     const chip = (col, v, sub, cls = "", lab = "") => `<div class="chip ${cls}" title="${lab}"><i style="background:${col}"></i><span>${v}</span><small class="${sub.c || ""}">${sub.t}</small></div>`;
     const rate = v => ({ t: (v >= 0 ? "+" : "") + (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + "/d", c: v > 0.05 ? "up" : v < -0.05 ? "down" : "" });
     let h = chip("#e8d8b0", `${G.pop}/${s.beds}`, { t: "people" }, G.pop >= s.beds ? "" : "", "People / beds");
@@ -412,7 +412,7 @@
   document.addEventListener("keydown", e => {
     if (!G || e.target.tagName === "INPUT") return;
     if (e.key === " ") { e.preventDefault(); setSpeed(G.speed ? 0 : 1); }
-    if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(2); if (e.key === "3") setSpeed(4);
+    if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(3); if (e.key === "3") setSpeed(10);
     if (e.key === "q" || e.key === "Q") turn(-Math.PI / 4); if (e.key === "e" || e.key === "E") turn(Math.PI / 4);
     if (e.key === "Escape") { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); show("modal", false); }
   });
@@ -424,7 +424,7 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (G && G.speed > 0 && $("modal").hidden) {
       acc += dt * G.speed / A.DAY_SECONDS;
-      while (acc > 0.01) { A.step(G, 0.01); acc -= 0.01; }
+      while (acc > 0.002) { A.step(G, 0.002); acc -= 0.002; }
     } else acc = 0;
     if (!G && !ui.pick && world) R.cam.rot += dt * 0.05;
     if (spin) { const st = Math.sign(spin) * Math.min(Math.abs(spin), dt * 4); R.cam.rot += st; spin -= st; }

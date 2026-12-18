@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.2.0";
+  A.VERSION = "0.3.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -60,13 +60,13 @@ window.ASH = window.ASH || {};
     flats: { name: "Block of flats", cat: "home", size: 2, cost: { wood: 20, scrap: 40, parts: 12 }, build: 6, house: 28, tier: 3, comfort: 1, power: -2, desc: "Rebuilt from an old block. Needs a little power." },
     tower: { name: "Tower block", cat: "home", size: 2, cost: { scrap: 90, parts: 40 }, build: 12, house: 70, tier: 4, comfort: 2, power: -6, desc: "Housing for a city. Lifts and lights need power." },
 
-    rain: { name: "Rain catcher", cat: "food", size: 1, cost: { wood: 4, scrap: 2 }, build: 0.5, jobs: 0, make: { water: 4 }, clean: true, tier: 0, desc: "Tarps and barrels. Clean water, a little at a time. Dries up in dust storms." },
-    pump: { name: "Water pump", cat: "food", size: 1, cost: { wood: 6, scrap: 8 }, build: 1, jobs: 1, make: { water: 12 }, need: "shore", tier: 0, desc: "Pulls water from a river or lake. It is dirty until purified. Place next to water." },
-    garden: { name: "Scrap garden", cat: "food", size: 2, cost: { wood: 8 }, build: 1, jobs: 2, make: { food: 9 }, use: { water: 1.5 }, soil: true, tier: 0, desc: "Mutant gourds in raised beds. Grows best on old farmland, badly on rubble." },
-    hunter: { name: "Hunter's lodge", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 1, jobs: 2, make: { food: 5 }, area: 7, wild: true, tier: 0, desc: "Hunts mole-rats and wild hogs in forest and scrub nearby." },
+    rain: { name: "Rain catcher", cat: "food", size: 1, cost: { wood: 4, scrap: 2 }, build: 0.5, jobs: 0, make: { water: 5 }, clean: true, tier: 0, desc: "Tarps and barrels. Clean water, a little at a time. Dries up in dust storms." },
+    pump: { name: "Water pump", cat: "food", size: 1, cost: { wood: 6, scrap: 8 }, build: 1, jobs: 1, make: { water: 14 }, need: "shore", tier: 0, desc: "Pulls water from a river or lake. It is dirty until purified. Place next to water." },
+    garden: { name: "Scrap garden", cat: "food", size: 2, cost: { wood: 8 }, build: 1, jobs: 2, make: { food: 11 }, use: { water: 1.5 }, soil: true, tier: 0, desc: "Mutant gourds in raised beds. Grows best on old farmland, badly on rubble." },
+    hunter: { name: "Hunter's lodge", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 1, jobs: 2, make: { food: 6 }, area: 7, wild: true, tier: 0, desc: "Hunts mole-rats and wild hogs in forest and scrub nearby." },
     purifier: { name: "Water purifier", cat: "food", size: 1, cost: { scrap: 20, parts: 4 }, build: 2, jobs: 1, power: -4, purify: 40, tier: 1, desc: "Makes up to 40 water a day safe to drink." },
-    farm: { name: "Irrigated farm", cat: "food", size: 3, cost: { wood: 20, scrap: 10, parts: 4 }, build: 3, jobs: 4, make: { food: 30 }, use: { water: 6 }, soil: true, tier: 2, desc: "Big fields with ditches. Best on old farmland." },
-    hydro: { name: "Hydroponics", cat: "food", size: 2, cost: { scrap: 40, parts: 16 }, build: 5, jobs: 3, make: { food: 32 }, use: { water: 5 }, power: -8, tier: 3, desc: "Grows food anywhere, under lamps." },
+    farm: { name: "Irrigated farm", cat: "food", size: 3, cost: { wood: 20, scrap: 10, parts: 4 }, build: 3, jobs: 4, make: { food: 36 }, use: { water: 6 }, soil: true, tier: 2, desc: "Big fields with ditches. Best on old farmland." },
+    hydro: { name: "Hydroponics", cat: "food", size: 2, cost: { scrap: 40, parts: 16 }, build: 5, jobs: 3, make: { food: 38 }, use: { water: 5 }, power: -8, tier: 3, desc: "Grows food anywhere, under lamps." },
 
     scav: { name: "Scavenger post", cat: "ind", size: 1, cost: { wood: 6 }, build: 0.6, jobs: 2, make: { scrap: 8 }, area: 6, mine: "scrap", tier: 0, desc: "Strips ruins nearby for scrap, and some old timber. Ruins run out." },
     lumber: { name: "Woodcutter", cat: "ind", size: 1, cost: { scrap: 4 }, build: 0.6, jobs: 2, make: { wood: 8 }, area: 6, mine: "wood", tier: 0, desc: "Cuts dead trees nearby. Trees run out unless planted." },
@@ -99,7 +99,7 @@ window.ASH = window.ASH || {};
   // Which buildings appear in which order in each category
   A.ORDER = Object.keys(A.B).filter(k => A.B[k] && A.B[k].cat !== "none");
 
-  A.DAY_SECONDS = 24; // real seconds per game day at 1x
+  A.DAY_SECONDS = 288; // real seconds per game day at 1x: one real second is five game minutes
   A.START = { food: 40, water: 40, wood: 40, scrap: 30, parts: 0, meds: 4, caps: 50 };
   A.START_POP = 5;
 })();

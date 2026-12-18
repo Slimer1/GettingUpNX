@@ -293,7 +293,9 @@
     if (R.water) kill(R.water);
     for (const ch of R.chunks || []) for (const m of ch.meshes) { R.scene.remove(m); m.dispose(); }
     for (const k in pools) { R.scene.remove(pools[k].mesh); pools[k].mesh.dispose(); delete pools[k]; }
-    for (const k of ["ghostGroup", "selBox", "ring", "walkMesh", "foot"]) if (R[k]) { R.scene.remove(R[k]); R[k] = null; }
+    for (const k of ["ghostGroup", "selBox", "ring", "walkMesh", "legMesh", "partMesh", "foot"]) if (R[k]) { R.scene.remove(R[k]); R[k] = null; }
+    for (const g of [R.toolMesh, R.carryMesh]) for (const k in g || {}) R.scene.remove(g[k]);
+    R.toolMesh = R.carryMesh = null; R.parts = []; R.popups = [];
     R.walkers = [];
     R.water = R.ground = R.overlay = null;
   };
@@ -519,10 +521,10 @@
 
   // ---------- camera ----------
   const DIST = z => 70 / z;
-  const PITCH = z => 1.08 - Math.min(1, Math.max(0, (z - 0.6) / 5)) * 0.38;
+  const PITCH = z => 1.08 - Math.min(1, Math.max(0, (z - 0.6) / 6)) * 0.45;
   R.clampCam = () => {
     const W = R.W0; if (!W) return;
-    R.cam.z = Math.max(0.55, Math.min(7, R.cam.z));
+    R.cam.z = Math.max(0.55, Math.min(12, R.cam.z));
     R.cam.x = Math.max(0, Math.min(W.w, R.cam.x)); R.cam.y = Math.max(0, Math.min(W.h, R.cam.y));
   };
   let camY = 0;
@@ -578,67 +580,264 @@
     MAT.glow.color.setRGB(glow, glow, glow);
   }
 
-  // ---------- settlers ----------
-  const walkGeo = merge([["c", 0xffffff, 0, 0, 0, 0.11, 0.2, 0.11], ["s", 0xe8cfa8, 0, 0.2, 0, 0.11, 0.11, 0.11]]);
+  // ---------- settlers at work ----------
+  // Every visible person has a job: workers walk out to the tree or ruin their building is working, chop or dig,
+  // and carry the load home; builders go from site to site; farmers tend their beds; guards patrol; the rest commute.
+  // The goods they "deliver" are what the simulation really produced since the last delivery.
+  const walkGeo = merge([["c", 0xffffff, 0, 0.1, 0, 0.15, 0.2, 0.13], ["c", 0xffffff, -0.085, 0.13, 0, 0.04, 0.15, 0.04], ["c", 0xffffff, 0.085, 0.13, 0, 0.04, 0.15, 0.04]]);
+  const legGeo = merge([["c", 0x3e352a, -0.035, 0, 0, 0.05, 0.12, 0.05], ["c", 0x3e352a, 0.035, 0, 0, 0.05, 0.12, 0.05], ["s", 0xd9b994, 0, 0.29, 0, 0.13, 0.13, 0.13], ["c", 0x5a4a38, 0, 0.36, 0, 0.15, 0.03, 0.15]]);
   const walkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const WCOL = [0xd6c4a0, 0x8a6a4a, 0xb05a3a, 0x6c7a5a, 0x5a6a80, 0x9a8a70].map(c => new THREE.Color(c));
-  function updateWalkers(G, dt) {
-    const homes = G.blds.filter(o => o.built >= 1 && B[o.k].house);
-    const works = G.blds.filter(o => o.built >= 1 && o.staff > 0);
-    const sites = G.blds.filter(o => o.built < 1);
-    const want = Math.min(90, Math.floor(G.pop * 0.6));
-    const trip = (w, from, to) => {
-      w.from = from; w.to = to;
-      const pts = A.route(G, from, to) || [{ x: from.x + from.s / 2, y: from.y + from.s / 2 }, { x: to.x + to.s / 2, y: to.y + to.s / 2 }];
-      w.pts = pts; w.k = 0; w.x = pts[0].x; w.y = pts[0].y;
-    };
-    let budget = 6; // routes per frame
-    while (R.walkers.length < want && homes.length && budget-- > 0) {
-      const h = homes[Math.random() * homes.length | 0];
-      const dest = sites.length && Math.random() < 0.4 ? sites[Math.random() * sites.length | 0] : works.length ? works[Math.random() * works.length | 0] : homes[Math.random() * homes.length | 0];
-      const w = { home: h, wait: Math.random() * 2, c: WCOL[Math.random() * WCOL.length | 0], back: false, phase: Math.random() * 6 };
-      trip(w, h, dest); R.walkers.push(w);
-    }
-    if (R.walkers.length > want) R.walkers.length = want;
-    const W = R.W0;
-    for (const w of R.walkers) {
-      if (!G.blds.includes(w.to) || !G.blds.includes(w.home)) { w.dead = true; continue; }
-      if (w.wait > 0) { w.wait -= dt * G.speed; continue; }
-      const p = w.pts[w.k + 1];
-      if (!p) {
-        w.wait = 1 + Math.random() * 3;
-        if (budget-- <= 0) { w.wait = 0.2; continue; }
-        if (w.back) { const dest = sites.length && Math.random() < 0.4 ? sites[Math.random() * sites.length | 0] : works.length ? works[Math.random() * works.length | 0] : w.home; trip(w, w.home, dest); }
-        else trip(w, w.to, w.home);
-        w.back = !w.back; continue;
-      }
-      const ti = (w.y | 0) * W.w + (w.x | 0), onRoad = W.road[ti] > 0 || G.occ[ti] > 0;
-      const sp = (onRoad ? 2.6 : 1.2) * dt * G.speed;
-      const dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy);
-      if (d <= sp) { w.x = p.x; w.y = p.y; w.k++; } else { w.x += dx / d * sp; w.y += dy / d * sp; w.dir = Math.atan2(dx, dy); }
-      w.phase += dt * G.speed * 10;
-    }
-    R.walkers = R.walkers.filter(w => !w.dead);
+  // tools are drawn pointing up from the hand (pivot at 0,0,0)
+  const TOOLS = {
+    axe: merge([["c", 0x6b4a2a, 0, 0, 0, 0.02, 0.22, 0.02], ["b", 0x9a9a9a, 0.03, 0.17, 0, 0.06, 0.05, 0.015]]),
+    pick: merge([["c", 0x6b4a2a, 0, 0, 0, 0.02, 0.22, 0.02], ["b", 0x8a8a8a, 0, 0.2, 0, 0.14, 0.025, 0.02]]),
+    hammer: merge([["c", 0x6b4a2a, 0, 0, 0, 0.018, 0.16, 0.018], ["b", 0x777777, 0, 0.15, 0, 0.07, 0.035, 0.035]]),
+    hoe: merge([["c", 0x6b4a2a, 0, 0, 0, 0.018, 0.26, 0.018], ["b", 0x888888, 0.025, 0.25, 0, 0.06, 0.015, 0.03]]),
+    rifle: merge([["b", 0x3a2e22, 0, 0, 0, 0.025, 0.24, 0.03], ["b", 0x555555, 0, 0.18, 0, 0.015, 0.12, 0.015]]),
+    wrench: merge([["b", 0x8a8a8a, 0, 0, 0, 0.02, 0.14, 0.02], ["b", 0x8a8a8a, 0, 0.13, 0, 0.05, 0.03, 0.02]]),
+  };
+  const CARRY = {
+    wood: merge([["c", 0x8a6238, 0, 0, 0, 0.05, 0.26, 0.05, 0, 0, Math.PI / 2], ["c", 0x9b7146, 0, 0.04, 0.03, 0.045, 0.22, 0.045, 0, 0, Math.PI / 2]]),
+    scrap: merge([["b", 0x8a8378, 0, 0, 0, 0.12, 0.08, 0.1], ["b", 0xa4532a, 0.02, 0.07, 0, 0.06, 0.04, 0.08, 0.4]]),
+    food: merge([["c", 0x9b7146, 0, 0, 0, 0.13, 0.07, 0.13], ["s", 0x88a650, -0.02, 0.05, 0, 0.06, 0.05, 0.06], ["s", 0xc9a24a, 0.03, 0.05, 0.02, 0.06, 0.05, 0.06]]),
+    meat: merge([["b", 0x8a3a2a, 0, 0, 0, 0.16, 0.06, 0.07]]),
+    water: merge([["c", 0x4e7684, 0, 0, 0, 0.08, 0.11, 0.08]]),
+  };
+  for (const k in TOOLS) TOOLS[k].scale(1.5, 1.5, 1.5);
+  for (const k in CARRY) CARRY[k].scale(1.4, 1.4, 1.4);
+  const toolMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const partGeo = new THREE.BoxGeometry(0.035, 0.035, 0.035);
+  const partMat = new THREE.MeshBasicMaterial({ vertexColors: false });
+  const KIND = {
+    scav: { mode: "mine", tool: "pick", carry: "scrap", res: ["scrap", "wood"], fx: 0x9a948a },
+    lumber: { mode: "mine", tool: "axe", carry: "wood", res: ["wood"], fx: 0x8a6238 },
+    hunter: { mode: "roam", tool: "rifle", carry: "meat", res: ["food"], wild: true },
+    garden: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
+    farm: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
+    nursery: { mode: "field", tool: "hoe", fx: 0x6b5532 },
+    hydro: { mode: "field", tool: "wrench", carry: "food", res: ["food"] },
+    pump: { mode: "post", tool: "wrench", carry: "water", res: ["water"] },
+    purifier: { mode: "post", tool: "wrench" },
+    watch: { mode: "patrol", tool: "rifle" }, barracks: { mode: "patrol", tool: "rifle" },
+  };
+  const PER_BLD = 3, MAX_AGENTS = 140;
+  const tileObj = (x, y) => ({ x: Math.floor(x), y: Math.floor(y), s: 1, id: "t" + (Math.floor(y) * 1000 + Math.floor(x)) });
+  const ctr = o => ({ x: o.x + o.s / 2, y: o.y + o.s / 2 });
+  let routeBudget = 0;
+  function go(G, a, from, to) {
+    // set a route; returns false if we're out of route budget this frame
+    if (routeBudget-- <= 0) return false;
+    const pts = A.route(G, from, to) || [ctr(from), ctr(to)];
+    a.pts = pts; a.k = 0; a.walking = true;
+    return true;
   }
-  function drawWalkers() {
-    const n = R.walkers.length;
-    if (!R.walkMesh || R.walkMesh.count < n) {
-      if (R.walkMesh) { R.scene.remove(R.walkMesh); R.walkMesh.dispose(); }
-      R.walkMesh = new THREE.InstancedMesh(walkGeo, walkMat, 100); R.walkMesh.castShadow = true; R.walkMesh.frustumCulled = false;
+  function pickNear(G, o, test, r) {
+    const W = R.W0, cx = o.x + o.s / 2, cy = o.y + o.s / 2;
+    for (let tries = 0; tries < 24; tries++) {
+      const x = Math.floor(cx + (Math.random() * 2 - 1) * r), y = Math.floor(cy + (Math.random() * 2 - 1) * r);
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h || !A.inLand(G, x, y)) continue;
+      if (test(y * W.w + x, x, y)) return tileObj(x, y);
+    }
+    return null;
+  }
+  R.popups = [];
+  const popup = (x, y, made, list) => {
+    if (!made) return;
+    const parts = [];
+    for (const r of list) { const v = Math.floor(made[r] || 0); if (v > 0) { parts.push(`+${v} ${r}`); made[r] -= v; } }
+    if (parts.length) R.popups.push({ x, y, text: parts.join("  "), t: 0 });
+  };
+  R.parts = [];
+  const burst = (x, y, h, color, n = 4) => { for (let i = 0; i < n && R.parts.length < 260; i++) R.parts.push({ x, y: h + 0.15, z: y, vx: (Math.random() - 0.5) * 1.4, vy: 0.8 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 1.4, t: 0, c: color }); };
+
+  function updateWalkers(G, dt) {
+    const W = R.W0, gdt = dt * G.speed;
+    routeBudget = 10;
+    const homes = G.blds.filter(o => o.built >= 1 && B[o.k].house);
+    if (!homes.length) { R.walkers = []; return; }
+    const hub = G.blds.find(o => o.k === "hub") || homes[0];
+    // who should be out and about
+    const want = new Map();
+    let total = 0;
+    const sites = G.blds.filter(o => o.built < 1);
+    const nb = Math.min(sites.length * 3, G.stats.builders || 0, 30);
+    for (let i = 0; i < nb && total < MAX_AGENTS; i++, total++) want.set("b" + i, { role: "build" });
+    for (const o of G.blds) {
+      if (o.built < 1 || !o.staff || total >= MAX_AGENTS) continue;
+      for (let i = 0; i < Math.min(o.staff, PER_BLD) && total < MAX_AGENTS; i++, total++) want.set("w" + o.id + ":" + i, { role: "work", bld: o });
+    }
+    const idle = Math.min(12, Math.max(0, Math.floor((G.stats.idle || 0) + G.pop * 0.05)));
+    for (let i = 0; i < idle && total < MAX_AGENTS; i++, total++) want.set("c" + i, { role: "commute" });
+    const have = new Map(R.walkers.map(a => [a.key, a]));
+    R.walkers = R.walkers.filter(a => want.has(a.key) && (!a.bld || G.blds.includes(a.bld)));
+    for (const [key, spec] of want) {
+      if (have.has(key) && R.walkers.includes(have.get(key))) continue;
+      const home = homes[(key.length * 7 + key.charCodeAt(key.length - 1) * 13) % homes.length];
+      const start = spec.bld || home;
+      const c = ctr(start);
+      R.walkers.push({ key, ...spec, home, x: c.x, y: c.y, pts: null, k: 0, state: "start", t: Math.random() * 2, c: WCOL[(key.charCodeAt(1) + key.length) % WCOL.length], phase: Math.random() * 6, dir: 0, swing: 0, swingHit: () => false });
+    }
+
+    for (const a of R.walkers) {
+      a.swing = 0;
+      // walking
+      if (a.walking) {
+        const p = a.pts[a.k + 1];
+        if (!p) { a.walking = false; a.arrived = true; }
+        else {
+          const ti = (a.y | 0) * W.w + (a.x | 0), onRoad = W.road[ti] > 0 || G.occ[ti] > 0;
+          const sp = (onRoad ? 2.4 : 1.25) * gdt * (a.carry ? 0.85 : 1);
+          const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy);
+          if (d <= sp) { a.x = p.x; a.y = p.y; a.k++; } else { a.x += dx / d * sp; a.y += dy / d * sp; a.dir = Math.atan2(dx, dy); }
+          a.phase += gdt * 10;
+          continue;
+        }
+      }
+      a.t -= gdt;
+      if (a.role === "build") stepBuilder(G, a, sites, hub);
+      else if (a.role === "work") stepWorker(G, a, hub);
+      else stepCommuter(G, a, homes, hub);
+    }
+  }
+  const at = (a, t) => { a.arrived = false; return t; };
+  function face(a, x, y) { a.dir = Math.atan2(x - a.x, y - a.y); }
+
+  function stepBuilder(G, a, sites, hub) {
+    const s = a.site && G.blds.includes(a.site) && a.site.built < 1 ? a.site : null;
+    if (!s) {
+      if (!sites.length) return;
+      const best = sites[Math.min(sites.length - 1, Math.floor(+a.key.slice(1) / 3))];
+      a.site = best; a.state = "go";
+      if (!go(G, a, tileObj(a.x, a.y), best)) a.site = null;
+      a.tool = best && best.k === "clear" ? (A.needsClear(R.W0.cover[best.y * R.W0.w + best.x]) && R.W0.cover[best.y * R.W0.w + best.x] !== T.RUIN_L && R.W0.cover[best.y * R.W0.w + best.x] !== T.RUIN_D ? "axe" : "pick") : "hammer";
+      return;
+    }
+    // at the site: work round its edge
+    if (a.arrived || a.state === "go") { a.state = "work"; a.arrived = false; const ang = Math.random() * 6.28; a.wx = s.x + s.s / 2 + Math.cos(ang) * (s.s / 2 + 0.15); a.wy = s.y + s.s / 2 + Math.sin(ang) * (s.s / 2 + 0.15); a.x = a.wx; a.y = a.wy; }
+    face(a, s.x + s.s / 2, s.y + s.s / 2);
+    a.phase += 0; a.swing = 1;
+    if (a.swingHit()) burst(s.x + s.s / 2 + (Math.random() - 0.5) * 0.3, s.y + s.s / 2 + (Math.random() - 0.5) * 0.3, R.heightAt(s.x + 0.5, s.y + 0.5), s.k === "clear" ? (a.tool === "axe" ? 0x8a6238 : 0x9a948a) : 0xffd070, 3);
+  }
+
+  function stepWorker(G, a, hub) {
+    const o = a.bld, kind = KIND[o.k] || { mode: "post", tool: "wrench" }, W = R.W0;
+    a.tool = kind.tool;
+    if (!o.staff || o.eff <= 0) { // nothing to do: wait by the door
+      if (a.state !== "idle") { a.state = "idle"; a.carry = null; const c = ctr(o); if (Math.hypot(a.x - c.x, a.y - c.y) > o.s) { if (!go(G, a, tileObj(a.x, a.y), o)) a.state = "x"; } }
+      return;
+    }
+    if (kind.mode === "mine" || kind.mode === "roam") {
+      if (a.state === "start" || a.state === "idle" || a.state === "x") {
+        // head out to the tile the building is working (or any wild tile for hunters)
+        let tgt = null;
+        if (kind.mode === "mine" && o.cur != null && W.amt[o.cur] > 0) tgt = tileObj(o.cur % W.w, o.cur / W.w);
+        if (kind.mode === "roam") tgt = pickNear(G, o, i => [T.FOREST, T.SCRUB, T.MARSH].includes(W.cover[i]), B[o.k].area || 6);
+        if (!tgt) { a.state = "idle"; return; }
+        if (!go(G, a, o, tgt)) return;
+        a.tgt = tgt; a.state = "out"; a.carry = null; return;
+      }
+      if (a.state === "out" && a.arrived) { a.arrived = false; a.state = "work"; a.t = kind.mode === "roam" ? 40 + Math.random() * 30 : 50 + Math.random() * 30; a.ox = (Math.random() - 0.5) * 0.5; a.oy = (Math.random() - 0.5) * 0.5; a.x = a.tgt.x + 0.5 + a.ox; a.y = a.tgt.y + 0.5 + a.oy; }
+      if (a.state === "work") {
+        face(a, a.tgt.x + 0.5, a.tgt.y + 0.5);
+        if (kind.mode === "mine") { a.swing = 1; if (a.swingHit()) burst(a.tgt.x + 0.5, a.tgt.y + 0.5, R.heightAt(a.tgt.x + 0.5, a.tgt.y + 0.5), kind.fx, 3); }
+        else if (Math.random() < 0.01) { a.x = a.tgt.x + 0.5 + (Math.random() - 0.5) * 0.8; a.y = a.tgt.y + 0.5 + (Math.random() - 0.5) * 0.8; }
+        if (a.t <= 0) { if (go(G, a, a.tgt, o)) { a.state = "home"; a.carry = kind.carry; } }
+        return;
+      }
+      if (a.state === "home" && a.arrived) { a.arrived = false; const c = ctr(o); popup(c.x, c.y, o.made, kind.res); a.carry = null; a.state = "rest"; a.t = 4 + Math.random() * 6; return; }
+      if (a.state === "rest" && a.t <= 0) a.state = "idle";
+      return;
+    }
+    if (kind.mode === "patrol") {
+      if (a.state === "start" || a.state === "idle" || (a.state === "watch" && a.t <= 0)) {
+        const tgt = pickNear(G, o, i => !G.occ[i] && W.cover[i] !== T.WATER, 8);
+        if (tgt && go(G, a, tileObj(a.x, a.y), tgt)) { a.state = "walk"; } return;
+      }
+      if (a.state === "walk" && a.arrived) { a.arrived = false; a.state = "watch"; a.t = 15 + Math.random() * 20; a.dir += Math.random() * 3; }
+      return;
+    }
+    // field and post workers: work at spots on or beside the building, bring the harvest in now and then
+    if (a.state === "start" || a.state === "idle" || (a.state === "work" && a.t <= 0)) {
+      const c = ctr(o);
+      if (a.state === "work" && kind.carry && Math.random() < 0.35) popup(c.x, c.y, o.made, kind.res);
+      const r = kind.mode === "field" ? o.s / 2 - 0.15 : o.s / 2 + 0.2;
+      const ang = Math.random() * 6.28, rr = kind.mode === "field" ? Math.random() * r : r, nx = c.x + Math.cos(ang) * rr, ny = c.y + Math.sin(ang) * rr;
+      if (a.state === "start") { a.x = nx; a.y = ny; }
+      else { a.pts = [{ x: a.x, y: a.y }, { x: nx, y: ny }]; a.k = 0; a.walking = true; } // stroll to the next bed or valve
+      a.state = "work"; a.t = 12 + Math.random() * 18;
+      if (kind.mode === "post") a.faceTo = c; else a.faceTo = null;
+    }
+    if (a.state === "work") { a.arrived = false; if (a.faceTo) face(a, a.faceTo.x, a.faceTo.y); a.swing = kind.mode === "field" ? 0.6 : 0.4; if (kind.fx && a.swingHit()) burst(a.x + Math.sin(a.dir) * 0.15, a.y + Math.cos(a.dir) * 0.15, R.heightAt(a.x, a.y), kind.fx, 2); }
+  }
+
+  function stepCommuter(G, a, homes, hub) {
+    if (a.state === "start" || (a.state === "stay" && a.t <= 0)) {
+      const spots = G.blds.filter(o => o.built >= 1 && (o.k === "hub" || o.k === "bar" || o.k === "market" || o.k === "store" || B[o.k].house));
+      const to = spots[Math.random() * spots.length | 0];
+      if (to && go(G, a, tileObj(a.x, a.y), to)) a.state = "walk";
+      return;
+    }
+    if (a.state === "walk" && a.arrived) { a.arrived = false; a.state = "stay"; a.t = 10 + Math.random() * 25; }
+  }
+
+  function drawWalkers(dt) {
+    const n = Math.min(MAX_AGENTS, R.walkers.length);
+    if (!R.walkMesh) {
+      R.walkMesh = new THREE.InstancedMesh(walkGeo, walkMat, MAX_AGENTS); R.walkMesh.castShadow = true; R.walkMesh.frustumCulled = false;
+      R.legMesh = new THREE.InstancedMesh(legGeo, toolMat, MAX_AGENTS); R.legMesh.castShadow = true; R.legMesh.frustumCulled = false; R.scene.add(R.legMesh);
+      R.toolMesh = {}; for (const k in TOOLS) { const m = new THREE.InstancedMesh(TOOLS[k], toolMat, MAX_AGENTS); m.frustumCulled = false; m.castShadow = true; R.toolMesh[k] = m; R.scene.add(m); }
+      R.carryMesh = {}; for (const k in CARRY) { const m = new THREE.InstancedMesh(CARRY[k], toolMat, MAX_AGENTS); m.frustumCulled = false; m.castShadow = true; R.carryMesh[k] = m; R.scene.add(m); }
+      R.partMesh = new THREE.InstancedMesh(partGeo, partMat, 260); R.partMesh.frustumCulled = false; R.scene.add(R.partMesh);
       R.scene.add(R.walkMesh);
     }
-    const m = new M4(), q = new Q();
+    const m = new M4(), q = new Q(), up = new V3(0, 1, 0), tc = {}, cc = {};
+    for (const k in TOOLS) tc[k] = 0; for (const k in CARRY) cc[k] = 0;
     let k = 0;
-    for (const w of R.walkers) {
-      if (w.wait > 0 && (w.k === 0 || !w.pts[w.k + 1])) continue; // indoors
-      const bob = Math.abs(Math.sin(w.phase)) * 0.03;
-      m.compose(new V3(w.x, R.heightAt(w.x, w.y) + bob, w.y), q.setFromAxisAngle(new V3(0, 1, 0), w.dir || 0), new V3(1, 1, 1));
-      R.walkMesh.setMatrixAt(k, m); R.walkMesh.setColorAt(k, w.c); k++;
-      if (k >= 100) break;
+    for (const a of R.walkers) {
+      if (k >= n) break;
+      if (!a.walking && (a.state === "rest" || a.state === "x")) continue; // indoors
+      if (a.role === "commute" && a.state === "stay") continue;
+      const gy = R.heightAt(a.x, a.y), bob = a.walking ? Math.abs(Math.sin(a.phase)) * 0.03 : 0;
+      q.setFromAxisAngle(up, a.dir || 0);
+      m.compose(new V3(a.x, gy + bob, a.y), q, new V3(1, 1, 1));
+      R.walkMesh.setMatrixAt(k, m); R.walkMesh.setColorAt(k, a.c); R.legMesh.setMatrixAt(k, m); k++;
+      // tool in hand: swings while working, held upright on the shoulder while walking
+      const tool = a.carry ? null : a.tool;
+      if (tool && TOOLS[tool]) {
+        const sw = a.swing ? Math.max(0, Math.sin(a.swingPh || 0)) * 1.8 * a.swing : 0.3;
+        const hand = new M4().compose(new V3(a.x + Math.sin(a.dir) * 0.08 + Math.cos(a.dir) * 0.09, gy + 0.18 + bob, a.y + Math.cos(a.dir) * 0.08 - Math.sin(a.dir) * 0.09), q, new V3(1, 1, 1));
+        hand.multiply(new M4().makeRotationX(sw - 0.2));
+        R.toolMesh[tool].setMatrixAt(tc[tool]++, hand);
+      }
+      if (a.carry && CARRY[a.carry]) {
+        m.compose(new V3(a.x, gy + 0.46 + bob, a.y), q, new V3(1, 1, 1));
+        R.carryMesh[a.carry].setMatrixAt(cc[a.carry]++, m);
+      }
     }
-    R.walkMesh.count = k;
-    R.walkMesh.instanceMatrix.needsUpdate = true;
-    if (R.walkMesh.instanceColor) R.walkMesh.instanceColor.needsUpdate = true;
+    R.walkMesh.count = k; R.walkMesh.instanceMatrix.needsUpdate = true; R.legMesh.count = k; R.legMesh.instanceMatrix.needsUpdate = true; if (R.walkMesh.instanceColor) R.walkMesh.instanceColor.needsUpdate = true;
+    for (const t in tc) { R.toolMesh[t].count = tc[t]; R.toolMesh[t].instanceMatrix.needsUpdate = true; }
+    for (const t in cc) { R.carryMesh[t].count = cc[t]; R.carryMesh[t].instanceMatrix.needsUpdate = true; }
+    // flying chips, dust and sparks
+    let j = 0; const col2 = new THREE.Color();
+    R.parts = R.parts.filter(p => (p.t += dt) < 0.7);
+    for (const p of R.parts) {
+      p.vy -= 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const s = 1 - p.t / 0.7;
+      m.compose(new V3(p.x, p.y, p.z), q.identity(), new V3(s, s, s));
+      R.partMesh.setMatrixAt(j, m); R.partMesh.setColorAt(j, col2.set(p.c)); j++;
+    }
+    R.partMesh.count = j; R.partMesh.instanceMatrix.needsUpdate = true; if (R.partMesh.instanceColor) R.partMesh.instanceColor.needsUpdate = true;
+  }
+  // advance tool swings; a "hit" is the moment the tool comes down
+  function swingAll(dt, G) {
+    if (!G.speed) { for (const a of R.walkers) a.swingHit = () => false; return; }
+    for (const a of R.walkers) {
+      const before = a.swingPh || 0;
+      a.swingPh = before + (a.swing ? dt * (5 + Math.min(G.speed, 4)) : 0);
+      const hit = a.swing && Math.floor(before / (Math.PI * 2)) !== Math.floor(a.swingPh / (Math.PI * 2));
+      a.swingHit = () => hit;
+    }
   }
 
   // ---------- buildings ----------
@@ -748,6 +947,18 @@
         g.fillStyle = "rgba(245,230,195,0.92)"; g.fillText(t, q.x, q.y);
       }
     }
+    if (G && R.popups.length) {
+      g.font = "700 15px 'Barlow Condensed', sans-serif"; g.textAlign = "center";
+      R.popups = R.popups.filter(p => (p.t += R.lastDt) < 2.6);
+      for (const p of R.popups) {
+        const q = R.toScreen(p.x, p.y, 1.2 + p.t * 0.5);
+        if (q.behind) continue;
+        g.globalAlpha = Math.min(1, (2.6 - p.t) * 1.5);
+        g.fillStyle = "rgba(10,8,6,0.8)"; g.fillText(p.text, q.x + 1, q.y + 1);
+        g.fillStyle = "#f3e2a8"; g.fillText(p.text, q.x, q.y);
+      }
+      g.globalAlpha = 1;
+    }
     if (G && G.day < G.ev.stormUntil) {
       g.strokeStyle = "rgba(210,230,140,0.4)"; g.lineWidth = 1;
       for (let k = 0; k < 70; k++) { const x = (k * 97 + R.t * 420) % R.W, y = (k * 53 + R.t * 170 * (1 + k % 3)) % R.H; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 14, y + 5); g.stroke(); }
@@ -757,7 +968,7 @@
   // ---------- frame ----------
   R.frame = (G, ui, dt) => {
     if (!R.W0) return;
-    R.t += dt;
+    R.t += dt; R.lastDt = dt;
     if (G) { clearJobs(G); R.flushDirty(G); if (G.radDirty) { G.radDirty = false; R.radVer = (R.radVer || 0) + 1; } }
     else if (R.texDirty) { R.tex.needsUpdate = true; R.texDirty = false; }
     R.paintOverlay(G, ui.radMode);
@@ -765,11 +976,11 @@
     lighting(G);
     if (G) {
       drawBuildings(G);
-      updateWalkers(G, dt); drawWalkers();
+      swingAll(dt, G); updateWalkers(G, dt); drawWalkers(G.speed ? dt : 0);
       drawPlacement(G, ui); drawSelection(G, ui);
     } else {
       for (const k in pools) pools[k].mesh.count = 0;
-      if (R.walkMesh) R.walkMesh.count = 0;
+      if (R.walkMesh) { R.walkMesh.count = 0; R.legMesh.count = 0; for (const k in R.toolMesh) R.toolMesh[k].count = 0; for (const k in R.carryMesh) R.carryMesh[k].count = 0; R.partMesh.count = 0; }
       if (R.flame) R.flame.visible = R.flame2.visible = false;
       R.fire.intensity = 0;
       if (R.selBox) R.selBox.visible = false;

@@ -98,7 +98,7 @@
       if (k === "clear") {
         if (c === T.RUIN_L || c === T.RUIN_D) o.salv.scrap += W.amt[i];
         if (c === T.FOREST || c === T.SCRUB) o.salv.wood += W.amt[i];
-        o.work = 0.1 + W.amt[i] / 90; // a heap of rubble takes longer than a bush
+        o.work = 0.05 + W.amt[i] / 300; // a heap of rubble takes longer than a bush
       }
       if (k !== "road" && k !== "clear") { G.occ[i] = o.id; if (W.road[i] === PATH) W.road[i] = 0; G.dirty.push(i); }
     }
@@ -194,11 +194,12 @@
   }
   function take(G, i, amount) {
     const W = G.world;
-    const t = Math.min(W.amt[i], amount);
+    const t = Math.min(W.amt[i], amount), before = W.amt[i];
     W.amtF = W.amtF || new Float32Array(W.amt.length);
     W.amtF[i] += t;
     if (W.amtF[i] >= 1) { const whole = Math.floor(W.amtF[i]); W.amt[i] = Math.max(0, W.amt[i] - whole); W.amtF[i] -= whole; }
     if (W.amt[i] === 0) { W.cover[i] = T.DIRT; G.dirty.push(i); }
+    else if (Math.floor(before / 6) !== Math.floor(W.amt[i] / 6)) G.dirty.push(i); // ruins and trees visibly shrink as they're worked
     return t;
   }
 
@@ -276,9 +277,13 @@
         const got = want > 0 ? harvest(G, o, b.mine === "scrap" ? [T.RUIN_L, T.RUIN_D] : [T.FOREST, T.SCRUB], want) : 0;
         if (want > 0 && got === 0) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
         f = want > 0 ? f * got / want : 0;
-        if (b.mine === "scrap" && got) { gain(G, "wood", got * 0.3); rates.wood += b.make.scrap * f * 0.3; }
+        if (b.mine === "scrap" && got) { gain(G, "wood", got * 0.3); rates.wood += b.make.scrap * f * 0.3; o.made ||= {}; o.made.wood = (o.made.wood || 0) + got * 0.3; }
       }
-      if (b.make) for (const [r, v] of Object.entries(b.make)) { gain(G, r, v * f * dt); rates[r] += v * f; }
+      if (b.make) for (const [r, v] of Object.entries(b.make)) {
+        gain(G, r, v * f * dt); rates[r] += v * f;
+        // what this building made since its workers last "delivered" it (shown as +N when they bring it home)
+        o.made ||= {}; o.made[r] = (o.made[r] || 0) + v * f * dt;
+      }
       if (b.purify) purify += b.purify * f;
       if (o.k === "rain") rainClean += b.make.water * f;
       if (b.heal) healCap += b.heal * f;
