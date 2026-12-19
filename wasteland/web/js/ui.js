@@ -140,6 +140,31 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
+  // ---------- icons (24x24 SVG, drawn in the resource's colour) ----------
+  const ICONS = {
+    food: '<path d="M4 11c0-4 3.6-6 8-6s8 2 8 6c0 1.2-.8 1.8-1.6 2V18a1 1 0 0 1-1 1H6.6a1 1 0 0 1-1-1v-5C4.8 12.8 4 12.2 4 11z"/><path d="M9 8.5l1.2 2M12.5 8l1 2.2M16 8.6l.8 2" stroke="#1b1610" stroke-width="1.3" stroke-linecap="round" fill="none"/>',
+    water: '<path d="M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11z"/><path d="M9.2 14.5a3 3 0 0 0 2.4 2.7" stroke="#e8f6ff" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".7"/>',
+    wood: '<rect x="3" y="8" width="15" height="8" rx="1.5"/><ellipse cx="18" cy="12" rx="3.2" ry="4"/><ellipse cx="18" cy="12" rx="1.6" ry="2" fill="#1b1610" opacity=".35"/><path d="M6 10.5h7M8 13.5h7" stroke="#1b1610" stroke-width="1" opacity=".4"/>',
+    scrap: '<path d="M3 17l3-8 5 2 2-5 6 3 2 8-6 2-5-1z"/><circle cx="9" cy="14" r="1.2" fill="#1b1610" opacity=".5"/><circle cx="15" cy="12" r="1.2" fill="#1b1610" opacity=".5"/>',
+    parts: '<path d="M10.3 2.5h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8-2.6-.5v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z"/><circle cx="12" cy="12" r="3.2" fill="#1b1610"/>',
+    meds: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M9 6V4h6v2" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 9v7M8.5 12.5h7" stroke="#fff" stroke-width="2.4"/>',
+    caps: '<path d="M12 2l1.6 1.8 2.3-.8.6 2.4 2.4.6-.8 2.3L20 10l-1.8 1.6.8 2.3-2.4.6-.6 2.4-2.3-.8L12 18l-1.6-1.8-2.3.8-.6-2.4-2.4-.6.8-2.3L4 10l1.8-1.6-.8-2.3 2.4-.6.6-2.4 2.3.8z" transform="translate(0 2)"/><circle cx="12" cy="12" r="4" fill="#1b1610" opacity=".3"/>',
+    people: '<circle cx="9" cy="7.5" r="3.2"/><path d="M3 20c0-4 2.7-6.5 6-6.5s6 2.5 6 6.5z"/><circle cx="17" cy="8.5" r="2.6" opacity=".75"/><path d="M14.5 13.6c.8-.4 1.6-.6 2.5-.6 2.6 0 4.5 2.2 4.5 6h-5" opacity=".75"/>',
+    jobless: '<circle cx="10" cy="7" r="3.3"/><path d="M4 21c0-4.4 2.7-7.2 6-7.2s6 2.8 6 7.2z"/><path d="M16.5 4.5a2.7 2.7 0 1 1 3.6 2.6c-.8.3-1.1.8-1.1 1.6v.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="19" cy="12" r="1.1"/>',
+    happy: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="#1b1610"/><circle cx="15" cy="10" r="1.3" fill="#1b1610"/><path d="M8 14c1.2 2 6.8 2 8 0" stroke="#1b1610" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    sad: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.3" fill="#1b1610"/><circle cx="15" cy="10" r="1.3" fill="#1b1610"/><path d="M8 16.5c1.2-2 6.8-2 8 0" stroke="#1b1610" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    sick: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10" stroke="#1b1610" stroke-width="3"/>',
+    power: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6z"/>',
+    defence: '<path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M12 5v14" stroke="#1b1610" stroke-width="1.2" opacity=".4"/>',
+    dirty: '<path d="M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11z"/><circle cx="12" cy="14" r="1.4" fill="#1b1610"/><path d="M12 14l-2.6-3M12 14l2.6-3M12 14v3.6" stroke="#1b1610" stroke-width="1.4"/>',
+    build: '<path d="M13 3l6 6-2.2 2.2-2-2L8 16l-2-2 6.8-6.8-1.9-1.9z"/><path d="M7.5 15.5l-4 4 1.5 1.5 4-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+    job: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5.5h6V8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 13h18" stroke="#1b1610" stroke-width="1.2" opacity=".5"/>',
+    storage: '<path d="M3 8l9-4 9 4v11H3z"/><rect x="7" y="11" width="10" height="8" fill="#1b1610" opacity=".35"/><path d="M7 13.5h10M7 16h10" stroke="#1b1610" stroke-width="1" opacity=".5"/>',
+  };
+  const icon = (k, col) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:${col}" fill="currentColor">${ICONS[k] || ""}</svg>`;
+  const resCol = r => (A.RES.find(x => x.id === r) || {}).col || "#ccc";
+  A.icon = icon;
+
   // ---------- HUD ----------
   const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps"];
   function hud() {
@@ -147,20 +172,22 @@
     const day = Math.floor(G.day) + 1, mins = Math.floor((G.day % 1) * 1440), hr = Math.floor(mins / 60), mn = Math.floor(mins % 60 / 5) * 5;
     $("hTier").textContent = A.TIERS[G.tier].name + (G.day < G.ev.stormUntil ? " · rad storm" : "");
     $("hClock").innerHTML = `Day ${day}<br>${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
-    const chip = (col, v, sub, cls = "", lab = "") => `<div class="chip ${cls}" title="${lab}"><i style="background:${col}"></i><span>${v}</span><small class="${sub.c || ""}">${sub.t}</small></div>`;
+    const chip = (col, v, sub, cls = "", lab = "", ic = "", key = "") => `<div class="chip ${cls}" title="${lab}"${key ? ` data-chip="${key}" role="button" tabindex="0"` : ""}>${icon(ic, col)}<span>${v}</span><small class="${sub.c || ""}">${sub.t}</small></div>`;
     const rate = v => ({ t: (v >= 0 ? "+" : "") + (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + "/d", c: v > 0.05 ? "up" : v < -0.05 ? "down" : "" });
-    let h = chip("#e8d8b0", `${G.pop}/${s.beds}`, { t: "people" }, G.pop >= s.beds ? "" : "", "People / beds");
-    h += chip(G.happy > 60 ? "#9cc65a" : G.happy > 35 ? "#e8b64a" : "#e0563e", Math.round(G.happy) + "%", { t: "happy" }, G.happy < 30 ? "alert" : "", "Happiness");
-    if (G.sick >= 1) h += chip("#d0504a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick");
+    const w = A.workforce(G);
+    let h = chip("#e8d8b0", `${G.pop}/${s.beds}`, { t: "people" }, "", "People / beds (tap for details)", "people", "pop");
+    h += chip(w.jobless ? "#e8b64a" : "#9cc65a", w.jobless, { t: w.open > 0 ? `${w.open} jobs open` : w.jobless ? "no job" : "all working" }, w.idle > 0 && w.idle >= G.pop * 0.25 ? "warn" : "", "Settlers without a job (tap for details)", "jobless", "pop");
+    h += chip(G.happy > 60 ? "#9cc65a" : G.happy > 35 ? "#e8b64a" : "#e0563e", Math.round(G.happy) + "%", { t: "happy" }, G.happy < 30 ? "alert" : "", "Happiness", G.happy >= 40 ? "happy" : "sad");
+    if (G.sick >= 1) h += chip("#e0605a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick", "sick");
     for (const k of RES_SHOW) {
       const v = G.res[k], low = (k === "food" || k === "water") && v < G.pop * 1.5;
-      h += chip(A.RES.find(x => x.id === k).col, Math.floor(v), k === "caps" ? { t: "caps" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name);
+      h += chip(resCol(k), Math.floor(v), k === "caps" ? { t: "caps" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name, k);
     }
-    h += chip("#f0d060", `${Math.round(s.power)}/${Math.round(s.powerUse)}`, { t: "power" }, s.powerUse > s.power + 0.5 ? "alert" : "", "Power made / used");
-    h += chip("#8aa0b0", Math.round(s.def), { t: "defence" }, s.def < A.raidStrength(G, G.ev.raid) ? "alert" : "", "Defence");
-    h += chip("#c6e04a", (s.dirty > 0.05 ? Math.round(s.dirty * 100) + "%" : "clean"), { t: "water" }, s.dirty > 0.4 ? "alert" : "", "Share of drinking water that is dirty");
-    h += chip("#a8a39a", G.stats.cap, { t: "storage" }, "", "Storage per resource");
-    $("hRes").innerHTML = h;
+    h += chip("#f0d060", `${Math.round(s.power)}/${Math.round(s.powerUse)}`, { t: "power" }, s.powerUse > s.power + 0.5 ? "alert" : "", "Power made / used", "power");
+    h += chip("#8aa0b0", Math.round(s.def), { t: "defence" }, s.def < A.raidStrength(G, G.ev.raid) ? "alert" : "", "Defence", "defence");
+    h += chip(s.dirty > 0.05 ? "#9cb04a" : "#5fa3b8", (s.dirty > 0.05 ? Math.round(s.dirty * 100) + "%" : "clean"), { t: "dirty water" }, s.dirty > 0.4 ? "alert" : "", "Share of drinking water that is dirty", "dirty");
+    h += chip("#b8a888", G.stats.cap, { t: "storage" }, "", "Storage per resource", "storage");
+    if ($("hRes").dataset.h !== h) { $("hRes").innerHTML = h; $("hRes").dataset.h = h; }
     const need = A.tierNeeds(G), next = A.TIERS[G.tier + 1];
     const tb = $("btnTier");
     if (next && !G.won) { tb.hidden = false; tb.textContent = need.length ? `Next: ${next.name}` : `Become a ${next.name}!`; tb.classList.toggle("ready", !need.length); }
@@ -186,7 +213,7 @@
     $("cats").innerHTML = A.CATS.map(c => `<button role="tab" data-cat="${c.id}" class="${c.id === ui.cat ? "on" : ""}">${c.name}</button>`).join("");
     for (const b of $("cats").children) b.onclick = () => { ui.cat = b.dataset.cat; buildCats(); buildCards(); };
   }
-  const costStr = c => Object.entries(c || {}).map(([r, v]) => `${v} ${r}`).join(", ") || "free";
+  const costStr = c => Object.entries(c || {}).map(([r, v]) => `<span class="cost">${icon(r, resCol(r))}${v}</span>`).join(" ") || "free";
   const costText = b => costStr(b.cost);
   function buildCards() {
     const ks = A.ORDER.filter(k => B[k].cat === ui.cat);
@@ -206,7 +233,7 @@
     $("placeBar").hidden = !k;
     if (!k) return;
     const b = B[k];
-    $("placeText").textContent = `${b.name}: ${b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
+    $("placeText").innerHTML = `${b.name}: ${b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
   }
   $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); };
 
@@ -257,6 +284,17 @@
     $("iClose").onclick = () => { ui.sel = null; el.hidden = true; };
   }
 
+  // tap the people or jobless chip: who is doing what
+  $("hRes").addEventListener("click", e => {
+    if (!e.target.closest("[data-chip=pop]") || !G) return;
+    const w = A.workforce(G);
+    const row = (ic, col, label, v) => `<div class="stat"><span>${icon(ic, col)} ${label}</span><span>${v}</span></div>`;
+    modal(`<header class="row"><h2>Your people</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
+      <div class="sheetlike">${row("people", "#e8d8b0", "Settlers", `${G.pop} (beds for ${G.stats.beds})`)}${row("parts", "#d9682b", "Working in buildings", w.working)}${row("build", "#c8b080", "Building and clearing", w.building)}${row("jobless", "#e8b64a", "Idle, nothing to do", w.idle)}${G.sick >= 1 ? row("sick", "#e0605a", "Too sick to work", Math.round(G.sick)) : ""}${row("job", w.open ? "#e0563e" : "#9cc65a", "Jobs left empty", w.open)}</div>
+      <p>${w.open ? "Some buildings are short of workers. Food and water jobs are filled first; pause buildings you don't need, or build homes to bring in more people." : w.idle ? "Everyone who wants a job has one and nothing is being built. Build something new to put the idle settlers to work." : "Settlers without a job in a building work as builders."}</p>
+      <div class="row"><button data-close="modal">OK</button></div>`);
+  });
+
   // toasts
   let toastT = 0;
   function toast(text, kind = "") {
@@ -288,7 +326,7 @@
   $("btnTrade").onclick = tradeDialog;
   function tradeDialog() {
     const market = G.blds.some(o => o.k === "market" && o.built >= 1);
-    const rows = Object.keys(A.PRICE).map(r => `<span>${A.RES.find(x => x.id === r).name} <small>(${Math.floor(G.res[r])})</small></span>
+    const rows = Object.keys(A.PRICE).map(r => `<span>${icon(r, resCol(r))} ${A.RES.find(x => x.id === r).name} <small>(${Math.floor(G.res[r])})</small></span>
       <button data-tr="${r}" data-q="10">Buy 10 · ${Math.ceil(A.PRICE[r] * 10 * (market ? 1 : 1.3))}c</button>
       <button data-tr="${r}" data-q="-10">Sell 10 · ${Math.floor(A.PRICE[r] * 10 * (market ? 0.6 : 0.45))}c</button><span></span>`).join("");
     modal(`<header class="row"><h2>${G.day < G.ev.caravanUntil && !market ? "Trade caravan" : "Market"}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header><p>You have <b>${Math.floor(G.res.caps)}</b> caps.${market ? "" : " A market gives better prices."}</p><div class="trade">${rows}</div><p id="trMsg" class="msg"></p>`);

@@ -483,6 +483,12 @@
     return "";
   };
 
+  // Who is doing what. jobless = able settlers with no job in a building (they build, or sit idle)
+  A.workforce = G => {
+    const s = G.stats, able = Math.max(0, Math.floor(G.pop - G.sick)), working = s.workers || 0;
+    return { able, working, building: s.builders || 0, idle: s.idle || 0, jobless: Math.max(0, able - working), open: Math.max(0, (s.jobs || 0) - working) };
+  };
+
   // What's missing before the next tier. Empty list = ready.
   A.tierNeeds = G => {
     const t = A.TIERS[G.tier + 1];

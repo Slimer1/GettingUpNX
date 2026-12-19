@@ -7,8 +7,8 @@ android {
         applicationId "net.ashland.game"
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName "0.4.0"
+        versionCode 5
+        versionName "0.4.1"
     }
     // The game itself is the web folder next to this one: no copy to keep in step.
     sourceSets { main { assets.srcDirs = ["../../web"] } }

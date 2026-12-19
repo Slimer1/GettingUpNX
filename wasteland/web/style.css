@@ -76,7 +76,14 @@ details .row { margin: 8px 0; }
 .res { display: flex; gap: 5px; overflow-x: auto; margin-top: 5px; scrollbar-width: none; padding-bottom: 2px; }
 .res::-webkit-scrollbar { display: none; }
 .chip { flex: none; display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: center; background: rgba(27, 22, 16, 0.9); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px 3px 6px; font-size: 16px; font-weight: 600; line-height: 1.1; }
-.chip i { grid-row: span 2; width: 10px; height: 10px; border-radius: 2px; display: block; }
+.chip .ico { grid-row: span 2; width: 22px; height: 22px; display: block; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)); }
+.chip[data-chip] { cursor: pointer; }
+.chip.warn { border-color: var(--warn); }
+.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+.cost { white-space: nowrap; margin-right: 4px; }
+.cost .ico { width: 18px; height: 18px; margin-right: 1px; vertical-align: -3px; }
+.sheetlike .stat { display: flex; justify-content: space-between; border-top: 1px solid rgba(91, 73, 52, 0.5); padding: 6px 0; font-size: 17px; }
+.sheetlike .stat .ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 4px; }
 .chip small { font-size: 12px; font-weight: 500; color: var(--dim); }
 .chip small.up { color: var(--good); }
 .chip small.down { color: var(--bad); }
