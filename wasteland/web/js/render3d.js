@@ -621,15 +621,17 @@
   };
 
   // ---------- world ----------
+  const SUB = gfx === "high" ? 3 : 2;   // ground mesh vertices along each tile edge
+  const RPX = gfx === "high" ? 16 : 12; // road canvas pixels per tile
+  const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   R.setWorld = W => {
     R.clearWorld();
     R.W0 = W;
-    const { w, h } = W;
+    const { w, h } = W, N = w * h, isW = i => W.cover[i] === T.WATER;
+    R.splat = !!R.renderer.capabilities.isWebGL2;
     // heights in tile units: the real elevation, exaggerated, plus rolling hills that rise away from water
     const relief = Math.max(1, (W.emax - W.emin) / (W.tile || 50));
     const exag = Math.min(3, Math.max(0.8, 7 / relief));
-    const N = w * h, isW = i => W.cover[i] === T.WATER;
-    // distance (tiles) from each tile to water, and from each water tile to land
     const bfs = (seed, pass) => { const d = new Float32Array(N).fill(1e9), q = [];
       for (let i = 0; i < N; i++) if (seed(i)) { d[i] = 0; q.push(i); }
       for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % w, y = (i / w) | 0;
@@ -640,10 +642,9 @@
     const fbm = (x, y) => { let v = 0, a = 1, f = 1 / 38, n = 0; for (let o = 0; o < 4; o++) { v += vn1(x, y, f, 600 + o) * a; n += a; a *= 0.45; f *= 2.1; } return v / n; };
     let th = new Float32Array(N);
     for (let i = 0; i < N; i++) {
-      const x = i % w, y = (i / w) | 0;
+      const x = i % w, y = (i / w) | 0, dry = toWater[i] > 1e8;
       const land = Math.min(1, Math.max(0, (toWater[i] - 1) / 7)), lf = land * land * (3 - 2 * land);
-      const hill = Math.max(0, fbm(x, y) - 0.33) * 7 * (toWater[i] > 1e8 ? 1 : lf) + (toWater[i] > 1e8 ? 0 : Math.min(toWater[i], 8) * 0.08);
-      th[i] = W.elev[i] / 255 * relief * exag + hill;
+      th[i] = W.elev[i] / 255 * relief * exag + Math.max(0, fbm(x, y) - 0.33) * 7 * (dry ? 1 : lf) + (dry ? 0 : Math.min(toWater[i], 8) * 0.08);
     }
     for (let pass = 0; pass < 2; pass++) {
       const o = new Float32Array(N);
@@ -654,40 +655,87 @@
       }
       th = o;
     }
+    // drainage: which way each body of water runs, its outlet and its sources
+    const dr = drainage(W, th);
+    // the water surface on each water tile follows the land but never rises downstream; lakes and ponds are level
+    const S = new Float32Array(N).fill(NaN), order = [];
+    for (let i = 0; i < N; i++) if (isW(i)) order.push(i);
+    order.sort((a, b) => dr.dist[a] - dr.dist[b]);
+    const lowC = []; for (const i of order) { const c = dr.comp[i]; if (dr.still[c]) lowC[c] = Math.min(lowC[c] ?? 1e9, th[i]); }
+    for (const i of order) {
+      const c = dr.comp[i]; if (dr.still[c]) { S[i] = lowC[c]; continue; }
+      const x = i % w, y = (i / w) | 0; let best = -1e9;
+      for (const [dx, dy] of N8) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (S[j] === S[j] && dr.comp[j] === c && dr.dist[j] < dr.dist[i]) best = Math.max(best, S[j]); }
+      S[i] = best > -1e8 ? Math.min(best + 0.06, Math.max(best + 0.003, th[i])) : th[i];
+    }
+    // banks stand clear of the water next to them
+    const sNear = new Float32Array(N).fill(NaN), q = [];
+    for (const i of order) { sNear[i] = S[i]; q.push(i); }
+    for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % w, y = (i / w) | 0; if (toWater[i] >= 3) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (sNear[j] === sNear[j]) continue; sNear[j] = sNear[i]; q.push(j); } }
+    for (let i = 0; i < N; i++) if (!isW(i) && toWater[i] <= 3 && sNear[i] === sNear[i]) th[i] = Math.max(th[i], sNear[i] + 0.08 + 0.1 * (toWater[i] - 1));
+    const bedDepth = i => 0.22 + 0.1 * Math.min(toLand[i], 4);
     R.th = th;
-    // vertex grid: water level where water touches, river bed below it, banks just under the surface at the shore
+    // coarse vertex grid (tile corners): water level where water touches, the bed below it, banks just under the surface at the shore
     const vw = w + 1, vh = h + 1, vy = new Float32Array(vw * vh), wl = new Float32Array(vw * vh).fill(NaN);
     for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
-      let s = 0, n = 0, ws = 0, wn = 0;
-      for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { const i = yy * w + xx; s += th[i]; n++; if (isW(i)) { ws += th[i]; wn++; } } }
+      let s = 0, n = 0, ws = 0, wn = 0, bd = 0;
+      for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { const i = yy * w + xx; s += th[i]; n++; if (isW(i)) { ws += S[i]; wn++; bd += bedDepth(i); } } }
       const v = y * vw + x;
-      if (wn) { wl[v] = ws / wn - 0.1; vy[v] = wn === n ? wl[v] - 0.38 : Math.min(s / n, wl[v] - 0.05); }
+      if (wn) { wl[v] = ws / wn; vy[v] = wn === n ? wl[v] - bd / wn : Math.min(s / n, wl[v] - 0.04); }
       else vy[v] = s / n;
     }
     R.vy = vy; R.wl = wl; R.flat = new Set();
 
-    // ground texture
-    const c = document.createElement("canvas"); c.width = w * PX; c.height = h * PX;
-    R.terr = c; R.tg = c.getContext("2d");
-    for (let i = 0; i < w * h; i++) paintTile(i);
+    // fine grid: smooth curves between the tile corners, with a little surface detail on dry ground
+    const fw = w * SUB + 1, fh = h * SUB + 1, fy = new Float32Array(fw * fh), fwet = new Uint8Array(fw * fh);
+    const V = (x, y) => vy[Math.max(0, Math.min(vh - 1, y)) * vw + Math.max(0, Math.min(vw - 1, x))];
+    const cr = (p0, p1, p2, p3, t) => p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+    for (let Y = 0; Y < fh; Y++) for (let X = 0; X < fw; X++) {
+      const x0 = Math.min(w - 1, Math.floor(X / SUB)), y0 = Math.min(h - 1, Math.floor(Y / SUB)), tx = X / SUB - x0, ty = Y / SUB - y0;
+      const rows = [-1, 0, 1, 2].map(k => cr(V(x0 - 1, y0 + k), V(x0, y0 + k), V(x0 + 1, y0 + k), V(x0 + 2, y0 + k), tx));
+      let v = cr(rows[0], rows[1], rows[2], rows[3], ty);
+      const c4 = [V(x0, y0), V(x0 + 1, y0), V(x0, y0 + 1), V(x0 + 1, y0 + 1)];
+      v = Math.max(Math.min(...c4), Math.min(Math.max(...c4), v));
+      const wet = [[x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1]].some(([a, b]) => wl[b * vw + a] === wl[b * vw + a]);
+      const ti = y0 * w + x0;
+      if (!wet) v += (vn1(X / SUB, Y / SUB, 1.6, 700) - 0.5) * 0.07 * Math.min(1, (toWater[ti] - 1) / 2);
+      fy[Y * fw + X] = v; fwet[Y * fw + X] = wet ? 1 : 0;
+    }
+    R.fy = fy; R.fwet = fwet; R.fw = fw; R.fh = fh;
+
+    // ground mesh
+    const tint = groundTint(W, vy);
+    const pos = new Float32Array(fw * fh * 3), uv = new Float32Array(fw * fh * 2), col = new Float32Array(fw * fh * 3);
+    for (let Y = 0; Y < fh; Y++) for (let X = 0; X < fw; X++) {
+      const i = Y * fw + X, gx = X / SUB, gy = Y / SUB; pos[i * 3] = gx; pos[i * 3 + 1] = fy[i]; pos[i * 3 + 2] = gy; uv[i * 2] = gx / w; uv[i * 2 + 1] = 1 - gy / h;
+      const x0 = Math.min(w - 1, Math.floor(gx)), y0 = Math.min(h - 1, Math.floor(gy)), tx = gx - x0, ty = gy - y0;
+      for (let c = 0; c < 3; c++) { const a = tint[(y0 * vw + x0) * 3 + c], b = tint[(y0 * vw + x0 + 1) * 3 + c], cc = tint[((y0 + 1) * vw + x0) * 3 + c], d = tint[((y0 + 1) * vw + x0 + 1) * 3 + c]; col[i * 3 + c] = a + (b - a) * tx + (cc - a) * ty + (a - b - cc + d) * tx * ty; }
+    }
+    const idx = new Uint32Array((fw - 1) * (fh - 1) * 6);
+    for (let Y = 0, k = 0; Y < fh - 1; Y++) for (let X = 0; X < fw - 1; X++) { const a = Y * fw + X, b = a + 1, cc = a + fw, d = cc + 1; idx.set([a, cc, b, b, cc, d], k); k += 6; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+
+    // ground surface: painted layers blended per tile (WebGL2), or the old painted canvas
+    const c = document.createElement("canvas");
+    if (R.splat) {
+      c.width = w * RPX; c.height = h * RPX; R.tg = c.getContext("2d"); R.tg.setTransform(RPX / PX, 0, 0, RPX / PX, 0, 0);
+      const cov = new Uint8Array(N); cov.set(W.cover);
+      R.coverTex = new THREE.DataTexture(cov, w, h, THREE.RedFormat, THREE.UnsignedByteType); R.coverTex.unpackAlignment = 1; R.coverTex.needsUpdate = true;
+    } else { c.width = w * PX; c.height = h * PX; R.tg = c.getContext("2d"); }
+    R.terr = c;
+    for (let i = 0; i < N; i++) paintTile(i);
     R.tex = new THREE.CanvasTexture(c);
     R.tex.colorSpace = THREE.SRGBColorSpace;
     R.tex.anisotropy = R.renderer.capabilities.getMaxAnisotropy();
     R.tex.magFilter = THREE.LinearFilter; R.tex.minFilter = THREE.LinearMipmapLinearFilter;
-
-    // ground mesh
-    const pos = new Float32Array(vw * vh * 3), uv = new Float32Array(vw * vh * 2);
-    for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) { const i = y * vw + x; pos.set([x, vy[i], y], i * 3); uv.set([x / w, 1 - y / h], i * 2); }
-    const idx = new Uint32Array(w * h * 6);
-    for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = y * vw + x, b = a + 1, cc = a + vw, d = cc + 1; idx.set([a, cc, b, b, cc, d], k); k += 6; }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
-    geo.setAttribute("color", new THREE.BufferAttribute(groundTint(W, vy, geo.attributes.normal.array), 3));
-    R.ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: R.tex, vertexColors: true }));
-    R.skirt = makeSkirt(W, vy, wl); R.scene.add(R.skirt);
+    const mat = R.splat ? A.TK.groundMaterial({ standard: gfx === "high", cover: R.coverTex, roads: R.tex, w, h, scale: 0.5 }) : new THREE.MeshLambertMaterial({ map: R.tex, vertexColors: true });
+    R.ground = new THREE.Mesh(geo, mat);
     R.ground.receiveShadow = true;
     R.scene.add(R.ground);
+    R.skirt = makeSkirt(W, fy, fw, fh, wl); R.scene.add(R.skirt);
 
     // overlay: radiation glow and the edge of your land
     R.ovc = document.createElement("canvas"); R.ovc.width = w * 4; R.ovc.height = h * 4;
@@ -697,9 +745,8 @@
     R.scene.add(R.overlay);
     R.ovKey = "";
 
-    // water: one continuous surface that follows the land, with a current that runs down each river
-    R.water = makeWater(W, th, wl, toLand);
-    if (R.water) R.scene.add(R.water);
+    // water: simulated
+    makeWater(W, th, S, dr, toWater, bedDepth);
 
     // ruins and trees in chunks
     R.chunks = [];
@@ -708,81 +755,17 @@
     R.texDirty = false; R.texT = 0;
   };
 
-
-  // Tint the ground by height (damp, darker hollows; pale dusty heights), slope (bare rock) and closeness to water
-  function groundTint(W, vy, nrm) {
-    const vw = W.w + 1, vh = W.h + 1, n = vw * vh, col = new Float32Array(n * 3);
-    let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { if (vy[i] < lo) lo = vy[i]; if (vy[i] > hi) hi = vy[i]; }
-    const span = Math.max(0.5, hi - lo);
-    const stops = [[0, [0.5, 0.6, 0.52]], [0.25, [0.72, 0.8, 0.68]], [0.5, [0.92, 0.92, 0.84]], [0.75, [1.08, 1.0, 0.88]], [1, [1.22, 1.14, 1.04]]];
-    for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
-      const i = y * vw + x, t = (vy[i] - lo) / span;
-      let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
-      const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-      let r = c0[0] + (c1[0] - c0[0]) * f, g = c0[1] + (c1[1] - c0[1]) * f, b = c0[2] + (c1[2] - c0[2]) * f;
-      // hollows darker, ridges lighter
-      let s = 0, m = 0; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < vw && yy < vh) { s += vy[yy * vw + xx]; m++; } }
-      const cv = Math.max(-0.12, Math.min(0.12, (vy[i] - s / m) * 1.4)); r += cv; g += cv; b += cv;
-      // steep ground turns to bare reddish rock
-      const st = Math.min(1, Math.max(0, (1 - nrm[i * 3 + 1]) * 5));
-      r = r * (1 - st * 0.25) + 0.82 * st * 0.25; g = g * (1 - st * 0.3) + 0.7 * st * 0.3; b = b * (1 - st * 0.3) + 0.62 * st * 0.3;
-      // baked hill shading from the north-west, so slopes read even under a flat midday sun
-      const nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2], hs = Math.max(0.5, Math.min(1.3, 1 + (nx * -0.55 + ny * 0.7 + nz * -0.45 - 0.7) * 3.2));
-      r *= hs; g *= hs; b *= hs;
-      // damp banks
-      const tx = Math.min(W.w - 1, x), ty = Math.min(W.h - 1, y), dw = R.toWater[ty * W.w + tx];
-      if (dw > 0 && dw < 3) { const d = (3 - dw) / 3 * 0.18; r -= d; g -= d * 0.8; b -= d * 0.9; }
-      col.set([r, g, b], i * 3);
-    }
-    return col;
-  }
-
-  // Earth walls round the edge of the map, so the land reads as a solid cut-away block
-  function makeSkirt(W, vy, wl) {
-    const vw = W.w + 1, pos = [], colr = [], idx = [], base = -3.2;
-    const bands = [[0, 0x5a4632], [0.22, 0x6e5a40], [0.5, 0x8a7656], [1.0, 0x7a6a56], [1.15, 0x9a8a70], [1.8, 0x6a5e52], [2.4, 0x5a524a], [9, 0x48423c]];
-    const cA = new THREE.Color(), cB = new THREE.Color(), water = new THREE.Color(0x35585a);
-    const edge = (pts, out) => { // pts: list of [x, z, vertex index] along an edge; out: outward normal sign handled by winding
-      const start = pos.length / 3, rows = bands.length + 1;
-      for (const [x, z, v] of pts) {
-        const top = vy[v], w = wl[v], hasW = w === w && w > top, wob = Math.sin(x * 0.9 + z * 0.7) * 0.06 + Math.sin(x * 0.31 - z * 0.23) * 0.12;
-        const ys = [hasW ? w : top, ...bands.slice(1).map(([d]) => Math.max(base, top - d + wob)), base];
-        for (let r = 0; r < rows; r++) {
-          pos.push(x, Math.min(ys[r], r ? ys[r - 1] : ys[r]), z);
-          if (r === 0 && hasW) cA.copy(water); else cA.setHex(bands[Math.min(bands.length - 1, Math.max(0, r - 1))][1]);
-          const sh = (r === 0 && hasW) ? 1 : 1.5 - r * 0.07; colr.push(cA.r * sh, cA.g * sh, cA.b * sh);
-        }
-      }
-      for (let k = 0; k < pts.length - 1; k++) for (let r = 0; r < rows - 1; r++) {
-        const a = start + k * rows + r, b = a + 1, c = a + rows, d = c + 1;
-        if (out) idx.push(a, b, c, c, b, d); else idx.push(a, c, b, c, d, b);
-      }
-    };
-    const N = [], S = [], E = [], Wt = [];
-    for (let x = 0; x <= W.w; x++) { N.push([x, 0, x]); S.push([x, W.h, W.h * vw + x]); }
-    for (let y = 0; y <= W.h; y++) { Wt.push([0, y, y * vw]); E.push([W.w, y, y * vw + W.w]); }
-    edge(N, true); edge(S, false); edge(Wt, false); edge(E, true);
-    // a dark underside so the block never looks hollow
-    const u = pos.length / 3; pos.push(0, base, 0, W.w, base, 0, 0, base, W.h, W.w, base, W.h); for (let k = 0; k < 4; k++) colr.push(0.2, 0.18, 0.16); idx.push(u, u + 1, u + 2, u + 1, u + 3, u + 2);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    m.receiveShadow = true;
-    return m;
-  }
-
-  // Running water. Each body of water drains toward its lowest point on the map edge; rivers run fast,
-  // wide water drifts slowly. A small shader scrolls ripples and foam along that current.
-  function makeWater(W, th, wl, toLand) {
-    const w = W.w, h = W.h, vw = w + 1, N = w * h, isW = i => W.cover[i] === T.WATER;
-    // join pieces of water split by bridges or diagonal gaps: grow the water mask by two tiles and group that
+  // Each body of water drains toward its lowest point on the map edge. Pieces split by bridges or diagonal gaps are joined
+  // by growing the water mask two tiles before grouping. Returns the group of each tile, the distance to the outlet along
+  // the water, which groups have no outlet (lakes), and the outlet and source tiles on the map edge.
+  function drainage(W, th) {
+    const w = W.w, h = W.h, N = w * h, isW = i => W.cover[i] === T.WATER;
     let wet = new Uint8Array(N); for (let i = 0; i < N; i++) wet[i] = isW(i) ? 1 : 0;
     for (let pass = 0; pass < 2; pass++) { const o = wet.slice();
       for (let i = 0; i < N; i++) { if (wet[i]) continue; const x = i % w, y = (i / w) | 0;
-        for (let dy = -1; dy <= 1 && !o[i]; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && wet[yy * w + xx]) { o[i] = 1; break; } } }
+        for (const [dx, dy] of N8) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && wet[yy * w + xx]) { o[i] = 1; break; } } }
       wet = o; }
-    const comp = new Int32Array(N).fill(-1), dist = new Float32Array(N).fill(1e9), still = [];
-    const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+    const comp = new Int32Array(N).fill(-1), dist = new Float32Array(N).fill(1e9), still = [], outlet = new Uint8Array(N), source = new Uint8Array(N);
     let nc = 0;
     for (let i0 = 0; i0 < N; i0++) {
       if (!isW(i0) || comp[i0] >= 0) continue;
@@ -795,79 +778,153 @@
       let lowI = pool[0]; for (const i of pool) if (th[i] < th[lowI]) lowI = i;
       const lx = lowI % w, ly = (lowI / w) | 0;
       const seeds = pool.filter(i => Math.hypot(i % w - lx, ((i / w) | 0) - ly) < 10);
-      const q = []; for (const i of seeds) { dist[i] = 0; q.push(i); }
+      const q = []; for (const i of seeds) { dist[i] = 0; q.push(i); if (border.length) outlet[i] = 1; }
       for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % w, y = (i / w) | 0;
         for (const [dx, dy] of N8) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx, nd = dist[i] + (dx && dy ? 1.414 : 1) * (isW(j) ? 1 : 3); if (comp[j] !== nc || dist[j] <= nd) continue; dist[j] = nd; q.push(j); } }
       if (!border.length) still[nc] = true;
+      else {
+        let ns = 0; for (const i of border) if (!outlet[i] && dist[i] > 6) { source[i] = 1; ns++; }
+        // a river that rises inside the map: a spring at its far end
+        if (!ns) { let far = 0; for (const i of water) far = Math.max(far, dist[i]); if (far > 8) for (const i of water) if (dist[i] >= far - 2) source[i] = 1; }
+      }
       nc++;
     }
-    if (!nc) return null;
-    // current per tile: down the distance field, smoothed
-    let fx = new Float32Array(N), fy = new Float32Array(N);
-    const D = (x, y, i) => (x < 0 || y < 0 || x >= w || y >= h || comp[y * w + x] !== comp[i]) ? dist[i] : dist[y * w + x];
-    for (let i = 0; i < N; i++) { if (!isW(i)) continue; const x = i % w, y = (i / w) | 0; let gx = D(x - 1, y, i) - D(x + 1, y, i), gy = D(x, y - 1, i) - D(x, y + 1, i); const l = Math.hypot(gx, gy) || 1; fx[i] = gx / l; fy[i] = gy / l; }
-    for (let pass = 0; pass < 4; pass++) { const ox = new Float32Array(N), oy = new Float32Array(N);
-      for (let i = 0; i < N; i++) { if (!isW(i)) continue; const x = i % w, y = (i / w) | 0; let sx = fx[i] * 2, sy = fy[i] * 2;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (comp[j] === comp[i]) { sx += fx[j]; sy += fy[j]; } }
-        const l = Math.hypot(sx, sy) || 1; ox[i] = sx / l; oy[i] = sy / l; }
-      fx = ox; fy = oy; }
-    // vertices: shared grid over the water tiles
-    const vid = new Int32Array(vw * (h + 1)).fill(-1), pos = [], flow = [], shore = [], idx = [];
-    const vert = (x, y) => { const v = y * vw + x; if (vid[v] >= 0) return vid[v];
-      let sx = 0, sy = 0, sp = 0, n = 0, land = false, dl = 99;
-      for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const i = yy * w + xx;
-        if (!isW(i)) { land = true; continue; }
-        const speed = Math.min(0.85, Math.max(0.08, 3 / (toLand[i] + 2.5))) * (still[comp[i]] ? 0.25 : 1);
-        sx += fx[i]; sy += fy[i]; sp += speed; n++; dl = Math.min(dl, toLand[i]); }
-      const l = Math.hypot(sx, sy) || 1;
-      vid[v] = pos.length / 3; pos.push(x, wl[v], y); flow.push(sx / l, sy / l, sp / Math.max(1, n));
-      shore.push(land ? 1 : Math.max(0, 1 - (dl - 1) / 2));
-      return vid[v]; };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!isW(y * w + x)) continue;
-      const a = vert(x, y), b = vert(x + 1, y), c = vert(x, y + 1), d = vert(x + 1, y + 1); idx.push(a, c, b, b, c, d); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("flow", new THREE.Float32BufferAttribute(flow, 3)); g.setAttribute("shore", new THREE.Float32BufferAttribute(shore, 1));
-    g.setIndex(idx); g.computeVertexNormals();
-    const mat = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x6a7060, shininess: 70, transparent: true, opacity: 0.9 });
-    const U = R.waterU = { uTime: { value: 0 } };
-    mat.extensions = { derivatives: true };
-    mat.onBeforeCompile = sh => {
-      sh.uniforms.uTime = U.uTime;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 flow; attribute float shore; varying vec3 vFlow; varying float vShore; varying vec2 vWp; uniform float uTime;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFlow = flow; vShore = shore; vWp = position.xz;\ntransformed.y += (sin(position.x * 1.9 + uTime * 1.4) + sin(position.z * 2.3 - uTime * 1.1)) * 0.012 * (1.0 - shore);");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vFlow; varying float vShore; varying vec2 vWp; uniform float uTime;
-float wh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
-float wpat(vec2 p, vec2 d) { vec2 q = p * 6.0; vec2 e = d * 0.6; return (wn(q) + wn(q + e) + wn(q + 2.0 * e)) * 0.2 + (wn(q * 2.7 + 7.1) + wn(q * 2.7 + 7.1 + e * 2.0)) * 0.2; }
-float wfield(vec2 p, vec2 d, float sp, float ph0, float ph1, float bl) { vec2 f = d * sp * 2.2; return mix(wpat(p - f * ph0, d), wpat(p - f * ph1 + 0.37, d), bl); }`)
-        .replace("#include <color_fragment>", `#include <color_fragment>
-vec2 wd = normalize(vFlow.xy + vec2(1e-4)); float wsp = vFlow.z; float wt = uTime * 0.45;
-float ph0 = fract(wt), ph1 = fract(wt + 0.5), wbl = abs(1.0 - 2.0 * ph0);
-float wv = wfield(vWp, wd, wsp, ph0, ph1, wbl);
-vec2 dpx = dFdx(vWp), dpy = dFdy(vWp); float dvx = dFdx(wv), dvy = dFdy(wv), wdet = dpx.x * dpy.y - dpx.y * dpy.x;
-vec2 wg = abs(wdet) > 1e-9 ? vec2(dvx * dpy.y - dvy * dpx.y, dpx.x * dvy - dpy.x * dvx) / wdet : vec2(0.0);
-wg = clamp(wg, -3.0, 3.0);
-vec3 wDeep = vec3(0.025, 0.055, 0.058), wShal = vec3(0.1, 0.13, 0.08);
-diffuseColor.rgb = mix(wDeep, wShal, vShore * 0.85) * (0.9 + wv * 0.16);
-float foam = smoothstep(0.68, 0.86, wv) * (wsp * 0.55) * (0.4 + vShore * 0.8) + smoothstep(0.9, 1.0, vShore) * smoothstep(0.55, 0.8, wn(vWp * 7.0 + wd * uTime * 0.6)) * 0.3;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.48, 0.42), clamp(foam, 0.0, 0.7));
-diffuseColor.a *= mix(1.0, 0.72, vShore);`)
-        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y * 0.025)), 0.0)).xyz);`);
+    return { comp, dist, still, outlet, source };
+  }
+
+  // Tint the ground by height (damp, darker hollows; pale dusty heights), slope, hill shading and closeness to water
+  function groundTint(W, vy) {
+    const vw = W.w + 1, vh = W.h + 1, n = vw * vh, col = new Float32Array(n * 3);
+    let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { if (vy[i] < lo) lo = vy[i]; if (vy[i] > hi) hi = vy[i]; }
+    const span = Math.max(0.5, hi - lo), V = (x, y) => vy[Math.max(0, Math.min(vh - 1, y)) * vw + Math.max(0, Math.min(vw - 1, x))];
+    const stops = R.splat ? [[0, [0.74, 0.8, 0.74]], [0.3, [0.88, 0.92, 0.86]], [0.6, [1.0, 0.99, 0.95]], [1, [1.12, 1.07, 1.0]]]
+      : [[0, [0.5, 0.6, 0.52]], [0.25, [0.72, 0.8, 0.68]], [0.5, [0.92, 0.92, 0.84]], [0.75, [1.08, 1.0, 0.88]], [1, [1.22, 1.14, 1.04]]];
+    for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
+      const i = y * vw + x, t = (vy[i] - lo) / span;
+      let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+      const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+      let r = c0[0] + (c1[0] - c0[0]) * f, g = c0[1] + (c1[1] - c0[1]) * f, b = c0[2] + (c1[2] - c0[2]) * f;
+      const cv = Math.max(-0.1, Math.min(0.1, (vy[i] - (V(x + 2, y) + V(x - 2, y) + V(x, y + 2) + V(x, y - 2)) / 4) * 1.2)); r += cv; g += cv; b += cv;
+      let nx = -(V(x + 1, y) - V(x - 1, y)) / 2, nz = -(V(x, y + 1) - V(x, y - 1)) / 2, ny = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+      const hs = Math.max(0.6, Math.min(1.25, 1 + (nx * -0.55 + ny * 0.7 + nz * -0.45 - 0.7) * (R.splat ? 2.4 : 3.2)));
+      r *= hs; g *= hs; b *= hs;
+      const tx = Math.min(W.w - 1, x), ty = Math.min(W.h - 1, y), dw = R.toWater[ty * W.w + tx];
+      if (dw > 0 && dw < 3) { const d = (3 - dw) / 3 * 0.16; r -= d; g -= d * 0.8; b -= d * 0.9; }
+      col.set([r, g, b], i * 3);
+    }
+    return col;
+  }
+
+  // Earth walls round the edge of the map, so the land reads as a solid cut-away block
+  function makeSkirt(W, fy, fw, fh, wl) {
+    const vw = W.w + 1, pos = [], colr = [], idx = [], base = -3.2, sub = (fw - 1) / W.w;
+    const bands = [[0, 0x5a4632], [0.22, 0x6e5a40], [0.5, 0x8a7656], [1.0, 0x7a6a56], [1.15, 0x9a8a70], [1.8, 0x6a5e52], [2.4, 0x5a524a], [9, 0x48423c]];
+    const cA = new THREE.Color(), water = new THREE.Color(0x35585a);
+    const edge = (pts, out) => {
+      const start = pos.length / 3, rows = bands.length + 1;
+      for (const [x, z, v, cv] of pts) {
+        const top = fy[v], wv = wl[cv], hasW = wv === wv && wv > top, wob = Math.sin(x * 0.9 + z * 0.7) * 0.06 + Math.sin(x * 0.31 - z * 0.23) * 0.12;
+        const ys = [hasW ? wv : top, ...bands.slice(1).map(([d]) => Math.max(base, top - d + wob)), base];
+        for (let r = 0; r < rows; r++) {
+          pos.push(x, Math.min(ys[r], r ? ys[r - 1] : ys[r]), z);
+          if (r === 0 && hasW) cA.copy(water); else cA.setHex(bands[Math.min(bands.length - 1, Math.max(0, r - 1))][1]);
+          const sh = (r === 0 && hasW) ? 1 : 1.5 - r * 0.07; colr.push(cA.r * sh, cA.g * sh, cA.b * sh);
+        }
+      }
+      for (let k = 0; k < pts.length - 1; k++) for (let r = 0; r < rows - 1; r++) {
+        const a = start + k * rows + r, b = a + 1, c = a + rows, d = c + 1;
+        if (out) idx.push(a, b, c, c, b, d); else idx.push(a, c, b, c, d, b);
+      }
     };
-    const m = new THREE.Mesh(g, mat);
-    m.receiveShadow = true; m.renderOrder = 1;
+    const Nn = [], Ss = [], E = [], Wt = [];
+    for (let X = 0; X < fw; X++) { const x = X / sub, cx = Math.round(x); Nn.push([x, 0, X, cx]); Ss.push([x, W.h, (fh - 1) * fw + X, W.h * vw + cx]); }
+    for (let Y = 0; Y < fh; Y++) { const y = Y / sub, cy = Math.round(y); Wt.push([0, y, Y * fw, cy * vw]); E.push([W.w, y, Y * fw + fw - 1, cy * vw + W.w]); }
+    edge(Nn, true); edge(Ss, false); edge(Wt, false); edge(E, true);
+    const u = pos.length / 3; pos.push(0, base, 0, W.w, base, 0, 0, base, W.h, W.w, base, W.h); for (let k = 0; k < 4; k++) colr.push(0.2, 0.18, 0.16); idx.push(u, u + 1, u + 2, u + 1, u + 3, u + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    m.receiveShadow = true;
     return m;
   }
+
+  // Simulated water. Cells near water take part; sources upstream and outlets on the map edge are held at their level.
+  // The surface mesh has a vertex at each tile corner and is lifted to the simulated water height every tick.
+  function makeWater(W, th, S, dr, toWater, bedDepth) {
+    const w = W.w, h = W.h, N = w * h, isW = i => W.cover[i] === T.WATER;
+    const b = new Float32Array(N), d = new Float32Array(N), fixed = new Float32Array(N).fill(NaN), act = new Uint8Array(N);
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      act[i] = toWater[i] <= 3 ? 1 : 0;
+      if (isW(i)) { any = true; b[i] = S[i] - bedDepth(i); d[i] = S[i] - b[i]; if (dr.outlet[i] || dr.source[i]) fixed[i] = S[i]; }
+      else b[i] = th[i];
+    }
+    if (!any) return;
+    const sim = new A.TK.WaterSim(w, h, b, d, fixed, act);
+    sim.outlet = dr.outlet;
+    for (let k = 0; k < 300; k++) sim.step(0.05);
+    sim.d0 = Float32Array.from(sim.d);
+    // mesh over the corners of active cells
+    const vw = w + 1, vid = new Int32Array(vw * (h + 1)).fill(-1), cells = [], pos = [], idx = [];
+    const vert = (x, y) => { const v = y * vw + x; if (vid[v] >= 0) return vid[v]; vid[v] = pos.length / 3; pos.push(x, 0, y);
+      for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const xx = x + dx, yy = y + dy; cells.push(xx >= 0 && yy >= 0 && xx < w && yy < h && act[yy * w + xx] ? yy * w + xx : -1); }
+      return vid[v]; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!act[y * w + x]) continue; const a = vert(x, y), bb = vert(x + 1, y), c = vert(x, y + 1), dd = vert(x + 1, y + 1); idx.push(a, c, bb, bb, c, dd); }
+    const nv = pos.length / 3, g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("flow", new THREE.Float32BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("wet", new THREE.Float32BufferAttribute(new Float32Array(nv * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(idx);
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(nv * 3).map((_, k) => k % 3 === 1 ? 1 : 0), 3));
+    const mat = A.TK.waterMaterial();
+    R.waterU = mat.userData.U;
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true; m.renderOrder = 1; m.frustumCulled = false;
+    R.water = m; R.scene.add(m);
+    R.waterSim = sim; R.waterCells = Int32Array.from(cells); R.waterAcc = 0; R.sinkT = 0;
+    updateWaterMesh();
+  }
+  function updateWaterMesh() {
+    const sim = R.waterSim, cells = R.waterCells, g = R.water.geometry, P = g.attributes.position.array, F = g.attributes.flow.array, Wt = g.attributes.wet.array;
+    const { b, d, vx, vy } = sim, nv = P.length / 3;
+    for (let v = 0; v < nv; v++) {
+      let s = 0, n = 0, dep = 0, ux = 0, uy = 0, lo = 1e9;
+      for (let k = 0; k < 4; k++) { const i = cells[v * 4 + k]; if (i < 0) continue; if (b[i] < lo) lo = b[i]; if (d[i] > 0.012) { s += b[i] + d[i]; dep += d[i]; ux += vx[i]; uy += vy[i]; n++; } }
+      if (n) { P[v * 3 + 1] = s / n; dep /= n; ux /= n; uy /= n; } else { P[v * 3 + 1] = lo - 0.3; dep = 0; }
+      const sp = Math.hypot(ux, uy);
+      F[v * 3] = sp > 1e-4 ? ux / sp : 0; F[v * 3 + 1] = sp > 1e-4 ? uy / sp : 0; F[v * 3 + 2] = Math.min(0.95, Math.max(0.05, sp * 1.4));
+      Wt[v * 2] = dep; Wt[v * 2 + 1] = Math.min(1, Math.max(0, (sp - 1.2) * 0.4 + (dep < 0.08 && sp > 0.2 ? 0.3 : 0)));
+    }
+    g.attributes.position.needsUpdate = true; g.attributes.flow.needsUpdate = true; g.attributes.wet.needsUpdate = true;
+  }
+  // Advance the water at a fixed rate; storms raise the rivers and rain on the land; working pumps draw water off
+  R.stepWater = (dt, G) => {
+    const sim = R.waterSim; if (!sim) return;
+    const storm = G && G.ev && G.day < G.ev.stormUntil;
+    sim.boost += ((storm ? 0.32 : 0) - sim.boost) * Math.min(1, dt * 0.08);
+    sim.rain = storm ? 0.0006 : 0;
+    if (G && (R.sinkT -= dt) <= 0) {
+      R.sinkT = 2; sim.sinks = [];
+      for (const o of G.blds) { const bd = B[o.k]; if (!bd || bd.need !== "shore" || o.built < 1) continue;
+        let best = -1, bdist = 9; for (let y = o.y - 2; y < o.y + o.s + 2; y++) for (let x = o.x - 2; x < o.x + o.s + 2; x++) { if (x < 0 || y < 0 || x >= sim.w || y >= sim.h) continue; const i = y * sim.w + x; if (sim.d[i] > 0.1) { const dd = Math.hypot(x - o.x - o.s / 2, y - o.y - o.s / 2); if (dd < bdist) { bdist = dd; best = i; } } }
+        if (best >= 0) sim.sinks.push({ i: best, rate: (bd.make && bd.make.water || 10) * 0.004 }); }
+    }
+    R.waterAcc += Math.min(0.25, dt);
+    let ticked = false;
+    while (R.waterAcc >= 1 / 30) { R.waterAcc -= 1 / 30; sim.step(0.05); sim.step(0.05); ticked = true; }
+    if (ticked) updateWaterMesh();
+    if (R.waterU && R.scene.fog) R.waterU.uSky.value.copy(R.scene.fog.color);
+  };
 
   R.clearWorld = () => {
     if (!R.scene) return;
     const kill = o => { if (!o) return; R.scene.remove(o); o.geometry?.dispose?.(); };
     if (R.ground) { kill(R.ground); R.ground.material.dispose(); R.tex.dispose(); }
+    if (R.coverTex) { R.coverTex.dispose(); R.coverTex = null; }
     if (R.overlay) { R.scene.remove(R.overlay); R.overlay.material.dispose(); R.ovTex.dispose(); }
     if (R.water) { kill(R.water); R.water.material.dispose(); }
     if (R.skirt) { kill(R.skirt); R.skirt.material.dispose(); R.skirt = null; }
+    R.waterSim = null;
     for (const ch of R.chunks || []) for (const m of ch.meshes) { R.scene.remove(m); m.dispose(); }
     for (const k in pools) { R.scene.remove(pools[k].mesh); pools[k].mesh.dispose(); delete pools[k]; }
     smoke.length = 0;
@@ -878,19 +935,20 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
     R.water = R.ground = R.overlay = null;
   };
 
-  // Level the ground under a building (and ease the ring round it), like digging a pad. Water edges are left alone.
+  // Level the ground under a building (and ease the ground round it), like digging a pad. Water edges are left alone.
   R.flat = new Set();
   R.flatten = (x, y, sz) => {
-    const W = R.W0, vw = W.w + 1, vy = R.vy, wl = R.wl, pos = R.ground.geometry.attributes.position;
+    const W = R.W0, fw = R.fw, fh = R.fh, fy = R.fy, wet = R.fwet, pos = R.ground.geometry.attributes.position;
+    const X0 = x * SUB, Y0 = y * SUB, X1 = (x + sz) * SUB, Y1 = (y + sz) * SUB, ring = Math.ceil(SUB * 1.5);
     let sum = 0, n = 0;
-    for (let yy = y; yy <= y + sz; yy++) for (let xx = x; xx <= x + sz; xx++) { const v = yy * vw + xx; if (xx > W.w || yy > W.h || wl[v] === wl[v]) continue; sum += vy[v]; n++; }
+    for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) { if (X >= fw || Y >= fh) continue; const v = Y * fw + X; if (wet[v]) continue; sum += fy[v]; n++; }
     if (!n) return;
     const avg = sum / n;
-    for (let yy = y - 1; yy <= y + sz + 1; yy++) for (let xx = x - 1; xx <= x + sz + 1; xx++) {
-      if (xx < 0 || yy < 0 || xx > W.w || yy > W.h) continue; const v = yy * vw + xx; if (wl[v] === wl[v]) continue;
-      const inner = xx >= x && yy >= y && xx <= x + sz && yy <= y + sz;
-      vy[v] = inner ? avg : (vy[v] + avg) / 2; pos.setY(v, vy[v]);
-      (R.flatChunks ||= new Set()).add(Math.floor(Math.min(W.w - 1, xx) / CHUNK) + Math.floor(Math.min(W.h - 1, yy) / CHUNK) * Math.ceil(W.w / CHUNK));
+    for (let Y = Y0 - ring; Y <= Y1 + ring; Y++) for (let X = X0 - ring; X <= X1 + ring; X++) {
+      if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; const v = Y * fw + X; if (wet[v]) continue;
+      const dx = Math.max(X0 - X, 0, X - X1), dy = Math.max(Y0 - Y, 0, Y - Y1), t = Math.min(1, Math.hypot(dx, dy) / ring), k = t * t * (3 - 2 * t);
+      fy[v] = avg + (fy[v] - avg) * k; pos.setY(v, fy[v]);
+      (R.flatChunks ||= new Set()).add(Math.floor(Math.min(W.w - 1, X / SUB) / CHUNK) + Math.floor(Math.min(W.h - 1, Y / SUB) / CHUNK) * Math.ceil(W.w / CHUNK));
     }
     pos.needsUpdate = true; R.groundDirty = true;
   };
@@ -902,19 +960,19 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
     if (any && R.flatChunks) { for (const c of R.flatChunks) if (R.chunks[c]) buildChunk(R.chunks[c]); R.flatChunks.clear(); }
   }
 
-  // Ground height at a point (tile units), bilinear over the vertex grid
+  // Ground height at a point (tile units), bilinear over the fine grid
   R.heightAt = (x, y) => {
-    const W = R.W0; if (!W) return 0;
-    const vw = W.w + 1;
-    x = Math.max(0, Math.min(W.w - 0.001, x)); y = Math.max(0, Math.min(W.h - 0.001, y));
-    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, v = R.vy;
-    const a = v[y0 * vw + x0], b = v[y0 * vw + x0 + 1], c = v[(y0 + 1) * vw + x0], d = v[(y0 + 1) * vw + x0 + 1];
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    const W = R.W0; if (!W || !R.fy) return 0;
+    const fw = R.fw, gx = Math.max(0, Math.min(W.w * SUB - 0.001, x * SUB)), gy = Math.max(0, Math.min(W.h * SUB - 0.001, y * SUB));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fyy = gy - y0, v = R.fy;
+    const a = v[y0 * fw + x0], b = v[y0 * fw + x0 + 1], c = v[(y0 + 1) * fw + x0], d = v[(y0 + 1) * fw + x0 + 1];
+    return a + (b - a) * fx + (c - a) * fyy + (a - b - c + d) * fx * fyy;
   };
-  // Base height for a building: the highest corner of its plot; lowest corner for its foundation
+
+  // Base height for a building: the highest point of its plot; lowest point for its foundation
   const plotY = (x, y, s) => {
-    const vw = R.W0.w + 1; let hi = -1e9, lo = 1e9;
-    for (let yy = y; yy <= y + s; yy++) for (let xx = x; xx <= x + s; xx++) { const v = R.vy[Math.min(R.W0.h, yy) * vw + Math.min(R.W0.w, xx)]; if (v > hi) hi = v; if (v < lo) lo = v; }
+    const fw = R.fw, fh = R.fh; let hi = -1e9, lo = 1e9;
+    for (let Y = y * SUB; Y <= (y + s) * SUB; Y++) for (let X = x * SUB; X <= (x + s) * SUB; X++) { const v = R.fy[Math.min(fh - 1, Y) * fw + Math.min(fw - 1, X)]; if (v > hi) hi = v; if (v < lo) lo = v; }
     return { hi, lo };
   };
 
@@ -938,6 +996,7 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
   function paintTile(i) {
     const W = R.W0, g = R.tg, x = i % W.w, y = (i / W.w) | 0, X = x * PX, Y = y * PX;
     const c = W.cover[i], t = A.TERRAIN[c], n = H(x, y, 1);
+    if (R.splat) { g.clearRect(X, Y, PX, PX); if (c !== T.WATER) paintPaved(W, g, i, x, y, X, Y, n); return; }
     const base = GROUND[c] || t.col;
     g.fillStyle = rgb(base, 0.96 + n * 0.08); g.fillRect(X, Y, PX, PX);
     // soft edges: neighbouring ground bleeds a ragged strip into this tile
@@ -970,7 +1029,9 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
     }
     if (c === T.FARM) { g.fillStyle = "rgba(80,70,34,0.35)"; for (let k = 1; k < PX; k += 3) g.fillRect(X, Y + k, PX, 1); }
     if (c === T.WATER) return;
-
+    paintPaved(W, g, i, x, y, X, Y, n);
+  }
+  function paintPaved(W, g, i, x, y, X, Y, n) {
     const own = paved(W, x, y);
     if (!own) return;
     const occ = own === 9, rd = W.road[i];
@@ -1126,6 +1187,7 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
   R.flushDirty = G => {
     const W = R.W0;
     if (G.dirty.length) {
+      if (R.coverTex) { const cd = R.coverTex.image.data; for (const i of G.dirty) if (i >= 0 && i < cd.length) cd[i] = W.cover[i]; R.coverTex.needsUpdate = true; }
       const seen = new Set(), chunks = new Set();
       for (const i of G.dirty) for (const d of [0, 1, -1, W.w, -W.w]) {
         const j = i + d; if (j < 0 || j >= W.cover.length || seen.has(j)) continue;
@@ -1690,6 +1752,7 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x * 0.025, 1.0, -wg.y *
     if (!R.W0) return;
     R.t += dt; R.lastDt = dt;
     if (R.waterU) R.waterU.uTime.value = R.t % 1000;
+    R.stepWater(dt, G);
     if (G) { clearJobs(G); R.flushDirty(G); if (G.radDirty) { G.radDirty = false; R.radVer = (R.radVer || 0) + 1; } }
     else if (R.texDirty) { R.tex.needsUpdate = true; R.texDirty = false; }
     R.paintOverlay(G, ui.radMode);
