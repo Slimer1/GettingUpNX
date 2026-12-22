@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const SAVE = "ashland.save.v1";
-  const ui = A.ui = { cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: false };
+  const ui = A.ui = { rot: 0, cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: false };
   let G = null, world = null, lastSave = 0;
 
   const store = {
@@ -243,7 +243,7 @@
     $("nudge").hidden = !fine();
     let why = "";
     if (fine() && ui.hx != null) why = A.canPlace(G, k, ui.hx, ui.hy);
-    const hint = b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : ui.locked ? "drag or nudge it, then Build" : "tap where it should go";
+    const hint = b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : ui.locked ? "drag, nudge or turn ↻ it, then Build" : "tap where it should go";
     $("placeText").innerHTML = `<b>${b.name}</b> ${costText(b)}<br><small>${hint}</small>${why ? ` · <em>${esc(why)}</em>` : ""}`;
     $("btnPlaceBuild").disabled = !!why && !why.startsWith("Clear");
     $("btnPlaceBuild").textContent = why.startsWith("Clear") ? "Clear it" : "Build";
@@ -260,11 +260,13 @@
     ui.hx += dx; ui.hy += dy; ui.locked = true; placeBar();
   }
   for (const btn of document.querySelectorAll("[data-nudge]")) btn.onclick = () => nudge(btn.dataset.nudge);
+  const turnGhost = (d = 1) => { if (!fine()) return; ui.rot = (ui.rot + d + 4) & 3; placeBar(); };
+  $("btnPlaceTurn").onclick = () => turnGhost(1);
   $("btnPlaceBuild").onclick = () => buildHere();
   function buildHere() {
     if (!fine() || ui.hx == null) return;
     const k = ui.place, s = B[k].size, x = ui.hx, y = ui.hy;
-    const why = A.build(G, k, x, y);
+    const why = A.build(G, k, x, y, ui.rot);
     if (why && why.startsWith("Clear")) {
       // mark the plot for clearing; the player builds once it's done
       let n = 0;
@@ -310,10 +312,11 @@
         <button id="iUp" class="primary" ${why ? "disabled" : ""}>Upgrade</button>${same.length && !why ? `<button id="iUpAll">All ${same.length + 1}</button>` : ""}</div>`;
     }
     const seat = b.seat || (o.upFrom && B[o.upFrom].seat);
-    h += `<div class="row">${!seat && o.built >= 1 && (b.jobs || b.power) ? `<button id="iToggle">${o.on ? "Pause" : "Resume"}</button>` : ""}${o.upFrom && o.built < 1 ? `<button id="iRemove">Cancel upgrade</button>` : !seat ? `<button id="iRemove">${o.built < 1 ? "Cancel" : "Demolish"}</button>` : ""}<button id="iClose">Close</button></div>`;
+    h += `<div class="row">${!b.line ? `<button id="iTurn" aria-label="Turn the building">↻ Turn</button>` : ""}${!seat && o.built >= 1 && (b.jobs || b.power) ? `<button id="iToggle">${o.on ? "Pause" : "Resume"}</button>` : ""}${o.upFrom && o.built < 1 ? `<button id="iRemove">Cancel upgrade</button>` : !seat ? `<button id="iRemove">${o.built < 1 ? "Cancel" : "Demolish"}</button>` : ""}<button id="iClose">Close</button></div>`;
     if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
     el.hidden = false;
     const t = $("iToggle"); if (t) t.onclick = () => { o.on = !o.on; info(); };
+    const tu = $("iTurn"); if (tu) tu.onclick = () => A.turn(G, o, 1);
     const rm = $("iRemove"); if (rm) rm.onclick = () => { const was = o.upFrom && o.built < 1; A.demolish(G, o.x, o.y); if (was) return info(); ui.sel = null; el.hidden = true; };
     const ub = $("iUp"); if (ub) ub.onclick = () => { const why = A.upgrade(G, o); if (why) tip(why); else toast(`Builders are turning it into a ${B[o.k].name.toLowerCase()}.`); info(); };
     const ua = $("iUpAll"); if (ua) ua.onclick = () => {
@@ -520,6 +523,8 @@
     if (e.key === " ") { e.preventDefault(); setSpeed(G.speed ? 0 : 1); }
     if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(3); if (e.key === "3") setSpeed(10);
     if (e.key === "q" || e.key === "Q") turn(-Math.PI / 4); if (e.key === "e" || e.key === "E") turn(Math.PI / 4);
+    if ((e.key === "r" || e.key === "R") && ui.place) { turnGhost(e.shiftKey ? -1 : 1); return; }
+    if ((e.key === "r" || e.key === "R") && ui.sel) { A.turn(G, ui.sel, e.shiftKey ? -1 : 1); return; }
     if (fine() && ui.hx != null) {
       const k = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d" }[e.key];
       if (k) { e.preventDefault(); nudge(k); return; }

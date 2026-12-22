@@ -90,9 +90,9 @@
     return "";
   };
 
-  function place(G, k, x, y, done = false) {
+  function place(G, k, x, y, done = false, rot = 0) {
     const b = B[k], W = G.world, s = b.size;
-    const o = { id: G.nextId++, k, x, y, s, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 }, work: b.build || 0.5 };
+    const o = { id: G.nextId++, k, x, y, s, rot: b.line ? 0 : rot & 3, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 }, work: b.build || 0.5 };
     for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
       if (k === "clear") {
@@ -129,12 +129,12 @@
 
   const gain = (G, r, v) => { if (!v) return; G.res[r] = r === "caps" || r === "research" ? (G.res[r] || 0) + v : Math.min(G.stats.cap, G.res[r] + v); };
 
-  A.build = (G, k, x, y) => {
+  A.build = (G, k, x, y, rot = 0) => {
     const why = A.canPlace(G, k, x, y);
     if (why) return why;
     if (k === "remove") { A.demolish(G, x, y); return ""; }
     for (const [r, v] of Object.entries(B[k].cost || {})) G.res[r] -= v;
-    place(G, k, x, y);
+    place(G, k, x, y, false, rot);
     A.recount(G);
     return "";
   };
@@ -159,6 +159,8 @@
     A.recount(G);
     return "";
   };
+  // turn a building a quarter turn (it's only a look: footprints are square)
+  A.turn = (G, o, d = 1) => { if (!o || B[o.k].line || o.k === "road" || o.k === "clear") return; o.rot = ((o.rot || 0) + d + 4) & 3; };
   A.seat = G => G.blds.find(o => B[o.k].seat || B[o.upFrom]?.seat);
 
   A.demolish = (G, x, y) => {
