@@ -24,6 +24,9 @@ A post-apocalyptic city builder for Android, in the spirit of SimCity and Timber
 - **Upgrades.** Tap a building to upgrade it in place: tent to shack to house, flats to tower block, watchtower to turret ("All" upgrades every one of that kind you can afford). The Campfire grows into a Meeting hall, a Town hall and a City hall, each with more beds, storage, defence and happiness. A Village needs a Meeting hall and a City needs a Town hall.
 - **Looks.** Weathered, detailed buildings with filmic lighting, soft contact shadows, chimney and campfire smoke, and ground that blends between terrain with loose stones and dead grass.
 - **Clear HUD.** Every resource has its own icon (bread, water drop, log, scrap, gear, med kit, bottle cap, lightning, shield). A jobless counter shows settlers without a job and any empty jobs; tap it, or the people counter, for who is working, building, idle or sick.
+- **Careful placement.** Tap to put a building's outline down, then drag it, nudge it with the arrow buttons (or arrow keys), or tap somewhere else. Tap the outline again, press Build or Enter to build it.
+- **More water.** Dug wells give clean water anywhere the ground isn't irradiated; moisture condensers pull clean water from the air on power; the Waterworks turns a river or lake into lots of clean water.
+- **Research.** Archives and Research labs make research points. Spend them in Research on technologies: better tools, crop rotation, charcoal filters, carpentry, field medicine, shelving, fortification, engine tuning, trade routes, drip irrigation, literacy, decontamination, prefab housing and cold fusion.
 - **Slow time.** One real second is five game minutes (a day takes about five minutes); the fast buttons run at 3× and 10×.
 - Autosave, speed controls, a market and travelling caravans. Graphics can be set to low in the menu for older phones.
 

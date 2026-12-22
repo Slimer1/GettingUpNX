@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.4.1";
+  A.VERSION = "0.5.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -27,6 +27,7 @@ window.ASH = window.ASH || {};
     { id: "parts", name: "Parts", col: "#d9682b" },
     { id: "meds", name: "Meds", col: "#d0504a" },
     { id: "caps", name: "Caps", col: "#e0c060" },
+    { id: "research", name: "Research", col: "#8fd0e0" },
   ];
 
   // Settlement tiers. pop = population needed; radius = claimed land in tiles.
@@ -68,8 +69,11 @@ window.ASH = window.ASH || {};
     pump: { name: "Water pump", cat: "food", size: 1, cost: { wood: 6, scrap: 8 }, build: 1, jobs: 1, make: { water: 14 }, need: "shore", tier: 0, desc: "Pulls water from a river or lake. It is dirty until purified. Place next to water." },
     garden: { name: "Scrap garden", cat: "food", size: 2, cost: { wood: 8 }, build: 1, jobs: 2, make: { food: 11 }, use: { water: 1.5 }, soil: true, tier: 0, desc: "Mutant gourds in raised beds. Grows best on old farmland, badly on rubble." },
     hunter: { name: "Hunter's lodge", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 1, jobs: 2, make: { food: 6 }, area: 7, wild: true, tier: 0, desc: "Hunts mole-rats and wild hogs in forest and scrub nearby." },
+    well: { name: "Dug well", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 0.8, jobs: 1, make: { water: 8 }, clean: true, ground: true, tier: 0, desc: "A shaft down to the water table, with a bucket and windlass. Clean water, but radiation in the ground spoils it." },
+    condenser: { name: "Moisture condenser", cat: "food", size: 1, cost: { scrap: 24, parts: 8 }, build: 2, jobs: 0, make: { water: 12 }, power: -3, clean: true, tier: 2, desc: "Pulls clean water out of the air, day and night, even in storms. Needs power." },
     purifier: { name: "Water purifier", cat: "food", size: 1, cost: { scrap: 20, parts: 4 }, build: 2, jobs: 1, power: -4, purify: 40, tier: 1, desc: "Makes up to 40 water a day safe to drink." },
     farm: { name: "Irrigated farm", cat: "food", size: 3, cost: { wood: 20, scrap: 10, parts: 4 }, build: 3, jobs: 4, make: { food: 36 }, use: { water: 6 }, soil: true, tier: 2, desc: "Big fields with ditches. Best on old farmland." },
+    waterworks: { name: "Waterworks", cat: "food", size: 2, cost: { scrap: 60, parts: 24, wood: 20 }, build: 6, jobs: 3, make: { water: 60 }, power: -10, clean: true, need: "shore", tier: 3, desc: "Settling tanks, sand filters and pumps. Lots of clean water from a river or lake. Place next to water." },
     hydro: { name: "Hydroponics", cat: "food", size: 2, cost: { scrap: 40, parts: 16 }, build: 5, jobs: 3, make: { food: 38 }, use: { water: 5 }, power: -8, tier: 3, desc: "Grows food anywhere, under lamps." },
 
     scav: { name: "Scavenger post", cat: "ind", size: 1, cost: { wood: 6 }, build: 0.6, jobs: 2, make: { scrap: 8 }, area: 6, mine: "scrap", tier: 0, desc: "Strips ruins nearby for scrap, and some old timber. Ruins run out." },
@@ -82,6 +86,8 @@ window.ASH = window.ASH || {};
     depot: { name: "Warehouse", cat: "ind", size: 2, cost: { wood: 30, scrap: 30, parts: 6 }, build: 3, store: 600, tier: 2, desc: "A big store for a growing town." },
     reactor: { name: "Fusion reactor", cat: "ind", size: 3, cost: { scrap: 200, parts: 120 }, build: 20, jobs: 6, power: 120, use: { parts: 1 }, tier: 4, desc: "Old-world power, rebuilt. Huge output." },
 
+    archive: { name: "Archive", cat: "serv", size: 1, cost: { wood: 12, scrap: 10 }, build: 1.5, jobs: 1, make: { research: 1.5 }, tier: 1, desc: "Old books, maps and dead terminals dug from the ruins. Makes research points." },
+    lab: { name: "Research lab", cat: "serv", size: 2, cost: { scrap: 50, parts: 20 }, build: 5, jobs: 3, make: { research: 7 }, use: { parts: 0.5 }, power: -6, tier: 3, desc: "Scientists, a working computer and a radio dish. Makes a lot of research." },
     clinic: { name: "Clinic", cat: "serv", size: 1, cost: { wood: 10, scrap: 16, parts: 4 }, build: 2, jobs: 2, make: { meds: 3 }, power: -3, heal: 6, tier: 1, desc: "Makes meds and treats the sick." },
     bar: { name: "Saloon", cat: "serv", size: 1, cost: { wood: 14, scrap: 8 }, build: 1.5, jobs: 1, use: { food: 2 }, joy: 8, tier: 1, desc: "Moonshine and music. Settlers are happier." },
     market: { name: "Market", cat: "serv", size: 2, cost: { wood: 20, scrap: 12 }, build: 2, jobs: 2, trade: true, joy: 4, tier: 2, desc: "Makes caps from trade, and lets you buy and sell." },
@@ -100,10 +106,28 @@ window.ASH = window.ASH || {};
     remove: { name: "Demolish", cat: "tool", size: 1, cost: {}, tool: true, line: true, tier: 0, desc: "Pull down a building. You get half its cost back." },
   };
 
+  // Technologies bought with research points. tier = settlement tier needed; need = tech needed first
+  A.TECH = [
+    { id: "tools", name: "Better tools", cost: 15, tier: 0, desc: "Scavengers and woodcutters gather 20% more." },
+    { id: "crops", name: "Crop rotation", cost: 20, tier: 1, desc: "Gardens, farms and hunters make 20% more food." },
+    { id: "filters", name: "Charcoal filters", cost: 25, tier: 1, desc: "Purifiers clean 50% more water, and a quarter of pump water is safe to drink." },
+    { id: "carpentry", name: "Carpentry", cost: 25, tier: 1, desc: "Builders work 25% faster." },
+    { id: "medicine", name: "Field medicine", cost: 30, tier: 1, desc: "Clinics heal 50% more and settlers fall sick 25% less." },
+    { id: "shelving", name: "Shelving", cost: 30, tier: 2, desc: "Every store holds 25% more." },
+    { id: "walls", name: "Fortification", cost: 40, tier: 2, desc: "All defence is 25% stronger." },
+    { id: "engines", name: "Engine tuning", cost: 45, tier: 2, need: "tools", desc: "Generators, turbines and reactors make 20% more power." },
+    { id: "trade", name: "Trade routes", cost: 50, tier: 2, desc: "Markets make 40% more caps and you get better prices." },
+    { id: "irrigation", name: "Drip irrigation", cost: 60, tier: 3, need: "crops", desc: "Farms and gardens use half as much water, and make 15% more food." },
+    { id: "schooling", name: "Literacy", cost: 70, tier: 3, desc: "Schools give twice the bonus." },
+    { id: "decon", name: "Decontamination", cost: 90, tier: 3, need: "medicine", desc: "Rad scrubbers work three times as fast and radiation makes people sick half as often." },
+    { id: "prefab", name: "Prefab housing", cost: 100, tier: 4, need: "carpentry", desc: "Upgrades cost 30% less." },
+    { id: "fusion", name: "Cold fusion", cost: 160, tier: 4, need: "engines", desc: "Reactors need no parts and make 50% more power." },
+  ];
+
   // Upgrading pays the new building's price less half of what the old one cost
-  A.upCost = (from, to) => {
-    const out = {}, fc = A.B[from].cost || {};
-    for (const [r, v] of Object.entries(A.B[to].cost || {})) { const c = Math.max(0, v - Math.floor((fc[r] || 0) * 0.5)); if (c) out[r] = c; }
+  A.upCost = (from, to, G) => {
+    const out = {}, fc = A.B[from].cost || {}, k = G && G.tech && G.tech.includes("prefab") ? 0.7 : 1;
+    for (const [r, v] of Object.entries(A.B[to].cost || {})) { const c = Math.ceil(Math.max(0, v - Math.floor((fc[r] || 0) * 0.5)) * k); if (c) out[r] = c; }
     return out;
   };
 
@@ -111,6 +135,6 @@ window.ASH = window.ASH || {};
   A.ORDER = Object.keys(A.B).filter(k => A.B[k] && A.B[k].cat !== "none");
 
   A.DAY_SECONDS = 288; // real seconds per game day at 1x: one real second is five game minutes
-  A.START = { food: 40, water: 40, wood: 40, scrap: 30, parts: 0, meds: 4, caps: 50 };
+  A.START = { food: 40, water: 40, wood: 40, scrap: 30, parts: 0, meds: 4, caps: 50, research: 0 };
   A.START_POP = 5;
 })();

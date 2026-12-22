@@ -157,6 +157,7 @@
     power: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6z"/>',
     defence: '<path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M12 5v14" stroke="#1b1610" stroke-width="1.2" opacity=".4"/>',
     dirty: '<path d="M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11z"/><circle cx="12" cy="14" r="1.4" fill="#1b1610"/><path d="M12 14l-2.6-3M12 14l2.6-3M12 14v3.6" stroke="#1b1610" stroke-width="1.4"/>',
+    research: '<path d="M9 3h6v2h-1v4.6l5.4 8.6A2 2 0 0 1 17.7 21H6.3a2 2 0 0 1-1.7-2.8L10 9.6V5H9z"/><path d="M7.2 16h9.6" stroke="#1b1610" stroke-width="1.2" opacity=".45"/><circle cx="10.5" cy="18" r="1" fill="#1b1610" opacity=".5"/><circle cx="13.5" cy="17.5" r=".8" fill="#1b1610" opacity=".5"/>',
     build: '<path d="M13 3l6 6-2.2 2.2-2-2L8 16l-2-2 6.8-6.8-1.9-1.9z"/><path d="M7.5 15.5l-4 4 1.5 1.5 4-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
     job: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5.5h6V8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 13h18" stroke="#1b1610" stroke-width="1.2" opacity=".5"/>',
     storage: '<path d="M3 8l9-4 9 4v11H3z"/><rect x="7" y="11" width="10" height="8" fill="#1b1610" opacity=".35"/><path d="M7 13.5h10M7 16h10" stroke="#1b1610" stroke-width="1" opacity=".5"/>',
@@ -166,7 +167,7 @@
   A.icon = icon;
 
   // ---------- HUD ----------
-  const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps"];
+  const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps", "research"];
   function hud() {
     const s = G.stats, r = s.rates || {};
     const day = Math.floor(G.day) + 1, mins = Math.floor((G.day % 1) * 1440), hr = Math.floor(mins / 60), mn = Math.floor(mins % 60 / 5) * 5;
@@ -180,8 +181,9 @@
     h += chip(G.happy > 60 ? "#9cc65a" : G.happy > 35 ? "#e8b64a" : "#e0563e", Math.round(G.happy) + "%", { t: "happy" }, G.happy < 30 ? "alert" : "", "Happiness", G.happy >= 40 ? "happy" : "sad");
     if (G.sick >= 1) h += chip("#e0605a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick", "sick");
     for (const k of RES_SHOW) {
-      const v = G.res[k], low = (k === "food" || k === "water") && v < G.pop * 1.5;
-      h += chip(resCol(k), Math.floor(v), k === "caps" ? { t: "caps" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name, k);
+      if (k === "research" && !G.res.research && !(s.rates || {}).research && !G.tech.length) continue;
+      const v = G.res[k] || 0, low = (k === "food" || k === "water") && v < G.pop * 1.5;
+      h += chip(resCol(k), Math.floor(v), k === "caps" ? { t: "caps" } : k === "research" ? { t: `+${(r.research || 0).toFixed(1)}/d`, c: r.research > 0 ? "up" : "" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name, k);
     }
     h += chip("#f0d060", `${Math.round(s.power)}/${Math.round(s.powerUse)}`, { t: "power" }, s.powerUse > s.power + 0.5 ? "alert" : "", "Power made / used", "power");
     h += chip("#8aa0b0", Math.round(s.def), { t: "defence" }, s.def < A.raidStrength(G, G.ev.raid) ? "alert" : "", "Defence", "defence");
@@ -193,6 +195,8 @@
     if (next && !G.won) { tb.hidden = false; tb.textContent = need.length ? `Next: ${next.name}` : `Become a ${next.name}!`; tb.classList.toggle("ready", !need.length); }
     else tb.hidden = !G.won ? true : false, tb.textContent = "Nation founded";
     $("btnTrade").hidden = !A.canTrade(G);
+    $("btnTech").hidden = G.tier < 1 && !G.res.research;
+    $("btnTech").classList.toggle("ready", A.TECH.some(t => !A.canResearch(G, t.id)));
     $("btnTrade").textContent = G.day < G.ev.caravanUntil ? "Caravan: trade" : "Market";
     $("btnRad").classList.toggle("on", ui.radMode);
     // affordability on cards
@@ -224,18 +228,53 @@
   function selectTool(k) {
     const b = B[k];
     if (b.tier > G.tier) { toast(`${b.name} unlocks when you become a ${A.TIERS[b.tier].name}.`, "warn"); return; }
-    ui.place = ui.place === k ? null : k; ui.sel = null; ui.line = null; ui.hx = null; $("info").hidden = true;
+    ui.place = ui.place === k ? null : k; ui.sel = null; ui.line = null; ui.hx = null; ui.locked = false; $("info").hidden = true;
     if (ui.place) { ui.hx = Math.round(R.cam.x - b.size / 2); ui.hy = Math.round(R.cam.y - b.size / 2); }
     placeBar(); buildCards();
   }
+  // Placing a building is two steps: tap to put the outline down, then drag it, nudge it with the arrows,
+  // or tap somewhere else, and confirm with Build (or by tapping the outline again).
+  const fine = () => ui.place && !B[ui.place].line;
   function placeBar() {
     const k = ui.place;
     $("placeBar").hidden = !k;
     if (!k) return;
     const b = B[k];
-    $("placeText").innerHTML = `${b.name}: ${b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : "tap the map to place"} · ${costText(b)}`;
+    $("nudge").hidden = !fine();
+    let why = "";
+    if (fine() && ui.hx != null) why = A.canPlace(G, k, ui.hx, ui.hy);
+    const hint = b.rect ? "drag a box over ruins or trees" : b.line ? "drag over the map to paint it" : ui.locked ? "drag or nudge it, then Build" : "tap where it should go";
+    $("placeText").innerHTML = `<b>${b.name}</b> ${costText(b)}<br><small>${hint}</small>${why ? ` · <em>${esc(why)}</em>` : ""}`;
+    $("btnPlaceBuild").disabled = !!why && !why.startsWith("Clear");
+    $("btnPlaceBuild").textContent = why.startsWith("Clear") ? "Clear it" : "Build";
   }
   $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); };
+  // screen directions to tile steps, for the current camera angle
+  function screenStep(dir) {
+    const rot = R.cam.rot, v = { u: [-Math.sin(rot), -Math.cos(rot)], d: [Math.sin(rot), Math.cos(rot)], r: [Math.cos(rot), -Math.sin(rot)], l: [-Math.cos(rot), Math.sin(rot)] }[dir];
+    return Math.abs(v[0]) >= Math.abs(v[1]) ? [Math.sign(v[0]), 0] : [0, Math.sign(v[1])];
+  }
+  function nudge(dir) {
+    if (!fine() || ui.hx == null) return;
+    const [dx, dy] = screenStep(dir);
+    ui.hx += dx; ui.hy += dy; ui.locked = true; placeBar();
+  }
+  for (const btn of document.querySelectorAll("[data-nudge]")) btn.onclick = () => nudge(btn.dataset.nudge);
+  $("btnPlaceBuild").onclick = () => buildHere();
+  function buildHere() {
+    if (!fine() || ui.hx == null) return;
+    const k = ui.place, s = B[k].size, x = ui.hx, y = ui.hy;
+    const why = A.build(G, k, x, y);
+    if (why && why.startsWith("Clear")) {
+      // mark the plot for clearing; the player builds once it's done
+      let n = 0;
+      for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) if (!A.build(G, "clear", xx, yy)) n++;
+      toast(n ? `Marked ${n} tile${n > 1 ? "s" : ""} for clearing. Build the ${B[k].name.toLowerCase()} here once it's clear.` : why, "warn");
+    } else if (why) toast(why, "warn");
+    else { ui.locked = false; buildCards(); }
+    placeBar();
+  }
+  const inGhost = t => fine() && ui.hx != null && t.x >= ui.hx - 0.25 && t.x < ui.hx + B[ui.place].size + 0.25 && t.y >= ui.hy - 0.25 && t.y < ui.hy + B[ui.place].size + 0.25;
 
   // info sheet for a building
   function info() {
@@ -267,7 +306,7 @@
       const why = A.canUpgrade(G, o);
       same = G.blds.filter(x => x !== o && x.k === o.k && x.built >= 1);
       const gains = [nb.house && `${b.house || 0} → ${nb.house} beds`, nb.store && `storage ${b.store || 0} → ${nb.store}`, nb.def && `defence ${b.def || 0} → ${nb.def}`, nb.joy && `+${nb.joy} happiness`].filter(Boolean).join(" · ");
-      h += `<div class="upg"><div><b>Upgrade to ${nb.name}</b><small>${gains}</small><small>${costStr(A.upCost(o.k, up))}${why ? ` · <em>${esc(why)}</em>` : ""}</small></div>
+      h += `<div class="upg"><div><b>Upgrade to ${nb.name}</b><small>${gains}</small><small>${costStr(A.upCost(o.k, up, G))}${why ? ` · <em>${esc(why)}</em>` : ""}</small></div>
         <button id="iUp" class="primary" ${why ? "disabled" : ""}>Upgrade</button>${same.length && !why ? `<button id="iUpAll">All ${same.length + 1}</button>` : ""}</div>`;
     }
     const seat = b.seat || (o.upFrom && B[o.upFrom].seat);
@@ -321,6 +360,20 @@
   };
   function victory() {
     modal(`<h2>A nation rises from the ash</h2><p>${esc(world.name)} has a government, an army and a future. In ${Math.ceil(G.day)} days you turned a campfire into a nation of ${G.pop} people.</p><p>You can keep building as long as you like.</p><div class="row"><button class="primary" data-close="modal">Keep building</button></div>`);
+  }
+
+  $("btnTech").onclick = techDialog;
+  function techDialog() {
+    const labs = G.blds.filter(o => B[o.k].make?.research && o.built >= 1).length;
+    const rows = A.TECH.map(t => {
+      const why = A.canResearch(G, t.id), done = why === "Done", locked = why && !done && why !== "Not enough research";
+      return `<div class="tech ${done ? "done" : locked ? "locked" : ""}"><div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${locked ? `<small><em>${esc(why)}</em></small>` : ""}</div>
+        ${done ? "<span>✓</span>" : `<button data-tech="${t.id}" class="${why ? "" : "primary"}" ${why ? "disabled" : ""}>${icon("research", resCol("research"))} ${t.cost}</button>`}</div>`;
+    }).join("");
+    modal(`<header class="row"><h2>Research</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
+      <p>You have <b>${icon("research", resCol("research"))} ${Math.floor(G.res.research || 0)}</b> research points${labs ? `, making ${(G.stats.rates.research || 0).toFixed(1)} a day` : ". Build an Archive (Services) to make some"}.</p>
+      <div class="techs">${rows}</div>`);
+    for (const btn of document.querySelectorAll("[data-tech]")) btn.onclick = () => { const why = A.research(G, btn.dataset.tech); if (why) toast(why, "warn"); else { toast(`Researched ${A.TECH.find(x => x.id === btn.dataset.tech).name}.`); techDialog(); } };
   }
 
   $("btnTrade").onclick = tradeDialog;
@@ -383,10 +436,11 @@
     const t = tileAt(e);
     drag = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, t0: t };
     if (G && ui.place && B[ui.place].line) { drag.paint = true; ui.line = dragTiles(ui.place, t, t); ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); }
+    else if (G && ui.locked && inGhost(t)) { drag.ghost = true; drag.ox = t.x - ui.hx; drag.oy = t.y - ui.hy; }
   });
   cv.addEventListener("pointermove", e => {
     if (!ptrs.has(e.pointerId)) {
-      if (G && ui.place && e.pointerType === "mouse") { const t = tileAt(e), s = B[ui.place].size; ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); if (B[ui.place].line) ui.line = null; }
+      if (G && ui.place && !ui.locked && e.pointerType === "mouse") { const t = tileAt(e), s = B[ui.place].size; ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); if (B[ui.place].line) ui.line = null; }
       return;
     }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -402,6 +456,7 @@
     if (!drag) return;
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
     if (drag.paint) { const t = tileAt(e); ui.line = dragTiles(ui.place, drag.t0, t); ui.hx = Math.floor(t.x); ui.hy = Math.floor(t.y); return; }
+    if (drag.ghost) { if (drag.moved) { const t = tileAt(e), nx = Math.floor(t.x - drag.ox + 0.5), ny = Math.floor(t.y - drag.oy + 0.5); if (nx !== ui.hx || ny !== ui.hy) { ui.hx = nx; ui.hy = ny; placeBar(); } } return; }
     if (drag.moved) { R.panBy(e.clientX - drag.lx, e.clientY - drag.ly); }
     drag.lx = e.clientX; drag.ly = e.clientY;
   });
@@ -418,7 +473,7 @@
       ui.line = null; return;
     }
     if (d.moved) return;
-    tap(tileAt(e));
+    tap(tileAt(e), d.ghost);
   };
   cv.addEventListener("pointerup", up);
   cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); drag = null; pinch = null; ui.line = null; });
@@ -433,22 +488,17 @@
   const turn = d => { spin += d; };
   for (const [id, d] of [["btnRotL", -Math.PI / 4], ["btnRotR", Math.PI / 4]]) $(id).onclick = () => turn(d);
 
-  function tap(t) {
+  function tap(t, onGhost) {
     if (ui.pick) {
       ui.pick = { x: Math.max(1, Math.min(world.w - 3, Math.floor(t.x - 0.5))), y: Math.max(1, Math.min(world.h - 3, Math.floor(t.y - 0.5))) };
       pickInfo(); return;
     }
     if (!G) return;
     if (ui.place) {
-      const s = B[ui.place].size, x = Math.floor(t.x - s / 2 + 0.5), y = Math.floor(t.y - s / 2 + 0.5);
-      ui.hx = x; ui.hy = y;
-      const why = A.build(G, ui.place, x, y);
-      if (why && why.startsWith("Clear")) {
-        // mark the plot for clearing; the player builds once it's done
-        let n = 0;
-        for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) if (!A.build(G, "clear", xx, yy)) n++;
-        toast(n ? `Marked ${n} tile${n > 1 ? "s" : ""} for clearing. Build the ${B[ui.place].name.toLowerCase()} here once it's clear.` : why, "warn");
-      } else if (why) toast(why, "warn");
+      if (ui.locked && (onGhost || inGhost(t))) return buildHere(); // second tap on the outline confirms
+      const s = B[ui.place].size;
+      ui.hx = Math.floor(t.x - s / 2 + 0.5); ui.hy = Math.floor(t.y - s / 2 + 0.5); ui.locked = true;
+      placeBar();
       return;
     }
     const o = A.bldAt(G, Math.floor(t.x), Math.floor(t.y));
@@ -470,6 +520,11 @@
     if (e.key === " ") { e.preventDefault(); setSpeed(G.speed ? 0 : 1); }
     if (e.key === "1") setSpeed(1); if (e.key === "2") setSpeed(3); if (e.key === "3") setSpeed(10);
     if (e.key === "q" || e.key === "Q") turn(-Math.PI / 4); if (e.key === "e" || e.key === "E") turn(Math.PI / 4);
+    if (fine() && ui.hx != null) {
+      const k = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d" }[e.key];
+      if (k) { e.preventDefault(); nudge(k); return; }
+      if (e.key === "Enter") { e.preventDefault(); buildHere(); return; }
+    }
     if (e.key === "Escape") { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); show("modal", false); }
   });
   window.addEventListener("resize", () => { R.resize(); R.clampCam(); });

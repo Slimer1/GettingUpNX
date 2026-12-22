@@ -113,7 +113,7 @@ details .row { margin: 8px 0; }
 .card.on { border-color: var(--warn); background: #43341f; }
 .card.locked { opacity: 0.5; }
 .card.poor span { color: var(--bad); }
-.placebar { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 0 8px 6px; padding: 6px 6px 6px 12px; background: rgba(27, 22, 16, 0.95); border: 1px solid var(--warn); border-radius: 8px; font-size: 16px; }
+.placebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin: 0 8px 6px; padding: 6px 6px 6px 12px; background: rgba(27, 22, 16, 0.95); border: 1px solid var(--warn); border-radius: 8px; font-size: 16px; }
 
 .sheet { position: absolute; right: 8px; bottom: 170px; width: min(360px, calc(100% - 16px)); background: rgba(42, 34, 25, 0.97); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 .sheet h3 { font-size: 22px; }
@@ -158,3 +158,16 @@ details .row { margin: 8px 0; }
   .sheet { bottom: 130px; max-height: calc(100vh - 150px); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .pill.ready { animation: none; } .toast { transition: none; } }
+
+.placebar #placeText { flex: 1 1 180px; }
+.placebar #placeText em { color: var(--bad); font-style: normal; }
+.nudge { display: flex; gap: 4px; }
+.nudge button { min-width: 44px; padding: 0 8px; }
+.techs { display: grid; gap: 8px; max-height: 58vh; overflow: auto; padding-right: 4px; }
+.tech { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(24, 19, 14, 0.6); }
+.tech > div { flex: 1; min-width: 0; }
+.tech b { display: block; font-size: 17px; }
+.tech small { display: block; color: var(--dim); font-size: 14px; line-height: 1.25; }
+.tech.done { border-color: var(--good); opacity: 0.75; }
+.tech.locked { opacity: 0.55; }
+.tech em { color: var(--bad); font-style: normal; }

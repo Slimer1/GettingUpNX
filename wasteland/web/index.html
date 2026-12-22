@@ -70,6 +70,7 @@
     <div class="row actions">
       <button id="btnTier" class="pill" hidden></button>
       <button id="btnTrade" class="pill" hidden>Trade</button>
+      <button id="btnTech" class="pill" hidden>Research</button>
       <button id="btnRad" class="pill">Radiation</button>
       <button id="btnRotL" class="pill" aria-label="Turn left">⟲</button><button id="btnRotR" class="pill" aria-label="Turn right">⟳</button>
     </div>
@@ -81,7 +82,11 @@
   <div class="hudbot">
     <div id="placeBar" class="placebar" hidden>
       <span id="placeText"></span>
-      <button id="btnPlaceDone" class="primary">Done</button>
+      <div id="nudge" class="nudge" role="group" aria-label="Move the building" hidden>
+        <button data-nudge="l" aria-label="Move left">◀</button><button data-nudge="u" aria-label="Move up">▲</button><button data-nudge="d" aria-label="Move down">▼</button><button data-nudge="r" aria-label="Move right">▶</button>
+        <button id="btnPlaceBuild" class="primary">Build</button>
+      </div>
+      <button id="btnPlaceDone">Done</button>
     </div>
     <div class="cats" id="cats" role="tablist"></div>
     <div class="cards" id="cards"></div>

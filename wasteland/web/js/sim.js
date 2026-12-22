@@ -14,7 +14,7 @@
       log: [], ev: { raid: 14 + Math.random() * 4, storm: 13 + Math.random() * 5, caravan: 6 + Math.random() * 3, wander: 4 + Math.random() * 4, stormUntil: 0, caravanUntil: 0, warned: 0 },
       frac: { arrive: 0, die: 0, sick: 0, leave: 0 },
       stats: { cap: 0, beds: 0, jobs: 0, workers: 0, builders: 0, power: 0, powerUse: 0, def: 0, clean: 0, drink: 0, rates: {} },
-      won: false, dirty: [],
+      won: false, dirty: [], tech: [],
     };
     G.stats.cap = B.hub.store;
     G.roadVer = 1;
@@ -127,7 +127,7 @@
     if (b.capitol && !G.won) A.say(G, "The Capitol is finished. Declare your nation!", "good");
   }
 
-  const gain = (G, r, v) => { if (!v) return; G.res[r] = r === "caps" ? G.res[r] + v : Math.min(G.stats.cap, G.res[r] + v); };
+  const gain = (G, r, v) => { if (!v) return; G.res[r] = r === "caps" || r === "research" ? (G.res[r] || 0) + v : Math.min(G.stats.cap, G.res[r] + v); };
 
   A.build = (G, k, x, y) => {
     const why = A.canPlace(G, k, x, y);
@@ -145,14 +145,14 @@
     if (!to) return "Can't be upgraded";
     if (o.built < 1) return "Still being built";
     if (B[to].tier > G.tier) return `Needs ${A.TIERS[B[to].tier].name}`;
-    for (const [r, v] of Object.entries(A.upCost(o.k, to))) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
+    for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
     return "";
   };
   A.upgrade = (G, o) => {
     const why = A.canUpgrade(G, o);
     if (why) return why;
     const to = B[o.k].up;
-    for (const [r, v] of Object.entries(A.upCost(o.k, to))) G.res[r] -= v;
+    for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) G.res[r] -= v;
     o.upFrom = o.k; o.k = to; o.built = 0; o.work = (B[to].build || 1) * 0.75;
     o.staff = 0; o.eff = 0; o.made = {}; o.cur = null; o.note = "";
     G.roadVer++;
@@ -172,7 +172,7 @@
     const o = G.blds.find(b => b.id === id);
     if (!o) return;
     if (o.upFrom && o.built < 1) { // cancel an upgrade: refund it and put the old building back
-      for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k))) gain(G, r, v);
+      for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k, G))) gain(G, r, v);
       o.k = o.upFrom; delete o.upFrom; o.built = 1; o.work = B[o.k].build || 0.5;
       G.roadVer++; A.recount(G); return;
     }
@@ -198,7 +198,7 @@
     for (const o of G.blds) {
       if (o.built < 1 && !o.upFrom) continue;
       const b = B[o.built < 1 ? o.upFrom : o.k]; // a building being upgraded still houses and stores
-      s.cap += b.store || 0;
+      s.cap += (b.store || 0) * (G.tech && G.tech.includes("shelving") ? 1.25 : 1);
       s.beds += b.house || 0;
       if (b.comfort) s.comfort += b.house * b.comfort;
     }
@@ -265,18 +265,19 @@
         let f = b.jobs ? o.staff / b.jobs : 1;
         if (o.k === "windmill") f *= 0.7 + 0.3 * Math.sin(G.day * 1.7 + o.id);
         if (b.use?.wood && res.wood <= 0) f = 0;
-        if (b.use?.parts && res.parts <= 0) f = 0;
-        made += b.power * f;
+        if (b.use?.parts && res.parts <= 0 && !(o.k === "reactor" && G.tech.includes("fusion"))) f = 0;
+        made += b.power * f * (G.tech.includes("engines") ? 1.2 : 1) * (o.k === "reactor" && G.tech.includes("fusion") ? 1.5 : 1);
       }
     }
     s.power = made; s.powerUse = use;
     const pf = use > 0 ? Math.min(1, made / use) : 1;
+    const has = id => G.tech.includes(id);
 
     // --- production
-    const boost = 1 + done.reduce((t, o) => t + (B[o.k].boost && o.staff ? B[o.k].boost * o.staff / B[o.k].jobs : 0), 0);
+    const boost = 1 + done.reduce((t, o) => t + (B[o.k].boost && o.staff ? B[o.k].boost * o.staff / B[o.k].jobs : 0), 0) * (has("schooling") ? 2 : 1);
     const mood = 0.55 + G.happy / 100 * 0.6;
-    const rates = {}; for (const r of [...STORED, "caps"]) rates[r] = 0;
-    let purify = 0, rainClean = 0, healCap = 0, joy = 0, def = 0;
+    const rates = {}; for (const r of [...STORED, "caps", "research"]) rates[r] = 0;
+    let purify = 0, rainClean = 0, healCap = 0, joy = 0, def = 0, pumpWater = 0;
     for (const o of done) {
       const b = B[o.k];
       o.note = "";
@@ -286,7 +287,13 @@
       if (b.power < 0) { f *= pf; if (pf < 1) o.note = "Short of power"; }
       if (b.jobs) f *= mood * boost;
       if (b.soil) f *= footAvg(G, o, i => A.TERRAIN[W.cover[i]].fert * (1 - W.rad[i] / 400)) * (storm ? 0.6 : 1);
-      if (o.k === "pump" || o.k === "rain") f *= storm ? (o.k === "rain" ? 0 : 0.5) : 1;
+      if (o.k === "pump" || o.k === "rain" || o.k === "well") f *= storm ? (o.k === "rain" ? 0 : 0.5) : 1;
+      if (b.ground) { const rad = footAvg(G, o, i => W.rad[i]); f *= Math.max(0, 1 - rad / 160); if (rad > 40) o.note = "Radiation is spoiling the water"; }
+      // technologies
+      if (b.mine && has("tools")) f *= 1.2;
+      if (b.make?.food && has("crops")) f *= 1.2;
+      if (b.make?.food && b.soil && has("irrigation")) f *= 1.15;
+      if (b.trade && has("trade")) f *= 1.4;
       if (b.wild) {
         let n = 0, tot = 0; const r = b.area, cx = o.x + 0.5, cy = o.y + 0.5;
         for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(W.h, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W.w, cx + r); x++) {
@@ -296,11 +303,12 @@
         if (n === 0) o.note = "No wild land near";
       }
       // inputs
+      const useK = r => (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "parts" && o.k === "reactor" && has("fusion") ? 0 : 1);
       if (b.use) for (const [r, v] of Object.entries(b.use)) {
-        const need = v * f * dt;
+        const need = v * useK(r) * f * dt;
         if (need > 0 && res[r] < need) { f *= res[r] / need; o.note = `Out of ${r}`; }
       }
-      if (b.use) for (const [r, v] of Object.entries(b.use)) { res[r] = Math.max(0, res[r] - v * f * dt); rates[r] -= v * f; }
+      if (b.use) for (const [r, v] of Object.entries(b.use)) { res[r] = Math.max(0, res[r] - v * useK(r) * f * dt); rates[r] -= v * useK(r) * f; }
       if (b.mine) {
         const want = b.make[b.mine] * f * dt;
         const got = want > 0 ? harvest(G, o, b.mine === "scrap" ? [T.RUIN_L, T.RUIN_D] : [T.FOREST, T.SCRUB], want) : 0;
@@ -313,14 +321,15 @@
         // what this building made since its workers last "delivered" it (shown as +N when they bring it home)
         o.made ||= {}; o.made[r] = (o.made[r] || 0) + v * f * dt;
       }
-      if (b.purify) purify += b.purify * f;
-      if (o.k === "rain") rainClean += b.make.water * f;
-      if (b.heal) healCap += b.heal * f;
+      if (b.purify) purify += b.purify * f * (has("filters") ? 1.5 : 1);
+      if (b.clean) rainClean += b.make.water * f;
+      if (o.k === "pump") pumpWater += b.make.water * f;
+      if (b.heal) healCap += b.heal * f * (has("medicine") ? 1.5 : 1);
       if (b.joy) joy += b.joy * (b.jobs ? f : 1);
-      if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1));
+      if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1)) * (has("walls") ? 1.25 : 1);
       if (b.trade) { const c = (2 + G.pop * 0.25) * f; gain(G, "caps", c * dt); rates.caps += c; }
       if (b.plant) plant(G, o, f * dt);
-      if (b.scrub) scrubRad(G, o, f * dt);
+      if (b.scrub) scrubRad(G, o, f * dt * (has("decon") ? 3 : 1));
       o.eff = f;
     }
     def += G.pop * 0.2;
@@ -333,7 +342,7 @@
     res.food = Math.max(0, res.food - eat); res.water = Math.max(0, res.water - drink);
     rates.food -= pop * 0.8; rates.water -= pop * 0.8;
     s.rates = rates;
-    s.clean = rainClean + purify; s.drink = pop * 0.8;
+    s.clean = rainClean + purify + (has("filters") ? pumpWater * 0.25 : 0); s.drink = pop * 0.8;
     const dirty = pop > 0 ? Math.max(0, Math.min(1, (s.drink - s.clean) / s.drink)) : 0;
     s.dirty = dirty;
 
@@ -344,7 +353,7 @@
     s.rad = radX;
 
     // --- sickness, healing, death
-    const sickRate = pop * (0.035 * dirty + 0.12 * radX + (storm ? 0.03 : 0));
+    const sickRate = pop * (0.035 * dirty + 0.12 * radX * (has("decon") ? 0.5 : 1) + (storm ? 0.03 : 0)) * (has("medicine") ? 0.75 : 1);
     G.frac.sick += sickRate * dt;
     while (G.frac.sick >= 1 && G.sick < G.pop) { G.frac.sick -= 1; G.sick++; }
     if (G.sick > 0) {
@@ -386,7 +395,7 @@
     }
 
     // --- construction
-    let crew = s.builders * mood;
+    let crew = s.builders * mood * (has("carpentry") ? 1.25 : 1);
     for (const o of pending) {
       if (crew <= 0) break;
       const hands = Math.min(3, crew); crew -= hands;
@@ -471,15 +480,35 @@
     const market = G.blds.some(o => o.k === "market" && o.built >= 1);
     const p = PRICE[r];
     if (qty > 0) { // buy
-      const cost = Math.ceil(p * qty * (market ? 1 : 1.3));
+      const cost = Math.ceil(p * qty * (market ? 1 : 1.3) * (G.tech.includes("trade") ? 0.85 : 1));
       if (G.res.caps < cost) return "Not enough caps";
       if (G.res[r] + qty > G.stats.cap) return "No room to store it";
       G.res.caps -= cost; G.res[r] += qty;
     } else {
       const n = -qty;
       if (G.res[r] < n) return "You don't have that much";
-      G.res[r] -= n; G.res.caps += Math.floor(p * n * (market ? 0.6 : 0.45));
+      G.res[r] -= n; G.res.caps += Math.floor(p * n * (market ? 0.6 : 0.45) * (G.tech.includes("trade") ? 1.2 : 1));
     }
+    return "";
+  };
+
+  // ---- research
+  A.canResearch = (G, id) => {
+    const t = A.TECH.find(x => x.id === id);
+    if (!t) return "Unknown";
+    if (G.tech.includes(id)) return "Done";
+    if (t.tier > G.tier) return `Needs ${A.TIERS[t.tier].name}`;
+    if (t.need && !G.tech.includes(t.need)) return `Needs ${A.TECH.find(x => x.id === t.need).name}`;
+    if ((G.res.research || 0) < t.cost) return "Not enough research";
+    return "";
+  };
+  A.research = (G, id) => {
+    const why = A.canResearch(G, id);
+    if (why) return why;
+    const t = A.TECH.find(x => x.id === id);
+    G.res.research -= t.cost; G.tech.push(id);
+    A.say(G, `Your scholars worked out ${t.name.toLowerCase()}. ${t.desc}`, "good");
+    A.recount(G);
     return "";
   };
 
@@ -516,7 +545,7 @@
     return {
       v: 1, map: preset ? { id: W.id } : W.src, cover: A.b64(W.cover), amt: A.b64(W.amt), road: A.b64(W.road), rad: A.b64(W.rad),
       craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: G.res, pop: G.pop, sick: G.sick, happy: G.happy,
-      deaths: G.deaths, blds: G.blds, nextId: G.nextId, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
+      deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
   };
   A.deserialize = async S => {
@@ -525,9 +554,10 @@
     W.cover = A.unb64(S.cover); W.amt = A.unb64(S.amt); W.road = A.unb64(S.road); W.rad = A.unb64(S.rad); W.craters = S.craters || W.craters;
     const G = { ...A.newGame(W, S.hub.x, S.hub.y) };
     Object.assign(G, { tier: S.tier, day: S.day, speed: S.speed || 1, res: S.res, pop: S.pop, sick: S.sick, happy: S.happy, deaths: S.deaths,
-      blds: S.blds, nextId: S.nextId, log: S.log || [], ev: S.ev, frac: S.frac, won: S.won, occ: new Int32Array(W.w * W.h) });
+      blds: S.blds, nextId: S.nextId, tech: S.tech || [], log: S.log || [], ev: S.ev, frac: S.frac, won: S.won, occ: new Int32Array(W.w * W.h) });
     for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")
       for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[yy * W.w + xx] = o.id;
+    G.res.research ||= 0;
     A.recount(G);
     return G;
   };
