@@ -661,14 +661,31 @@
   $("btnTech").onclick = techDialog;
   function techDialog() {
     const labs = G.blds.filter(o => B[o.k].make?.research && o.built >= 1).length;
-    const rows = A.TECH.map(t => {
+    const grp = ui.techGrp ||= "food";
+    // a line of research shows only its next level; finished lines show once, ticked
+    const shown = [];
+    for (const t of A.TECH) {
+      if (t.grp !== grp) continue;
+      if (t.line) {
+        const lvls = A.TECH.filter(x => x.line === t.line), done = lvls.filter(x => G.tech.includes(x.id)).length;
+        if (t.lvl !== Math.min(done, lvls.length - 1)) continue;
+        shown.push({ t, done, of: lvls.length });
+      } else shown.push({ t });
+    }
+    const avail = g => A.TECH.filter(t => t.grp === g && !A.canResearch(G, t.id)).length;
+    const tabs = A.TECH_GROUPS.map(g => { const n = avail(g.id); return `<button data-tg="${g.id}" class="${g.id === grp ? "primary" : ""}">${g.name}${n ? ` <small>${n}</small>` : ""}</button>`; }).join("");
+    const rows = shown.map(({ t, done: dn, of }) => {
       const why = A.canResearch(G, t.id), done = why === "Done", locked = why && !done && why !== "Not enough research";
-      return `<div class="tech ${done ? "done" : locked ? "locked" : ""}"><div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${locked ? `<small><em>${esc(why)}</em></small>` : ""}</div>
+      const lvl = of ? `<small>Level ${Math.min(dn + (done ? 0 : 1), of)} of ${of}${dn ? ` · ${dn} done` : ""}</small>` : "";
+      return `<div class="tech ${done ? "done" : locked ? "locked" : ""}"><div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${lvl}${locked ? `<small><em>${esc(why)}</em></small>` : ""}</div>
         ${done ? "<span>✓</span>" : `<button data-tech="${t.id}" class="${why ? "" : "primary"}" ${why ? "disabled" : ""}>${icon("research", resCol("research"))} ${t.cost}</button>`}</div>`;
     }).join("");
+    const doneN = G.tech.length;
     modal(`<header class="row"><h2>Research</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
-      <p>You have <b>${icon("research", resCol("research"))} ${Math.floor(G.res.research || 0)}</b> research points${labs ? `, making ${(G.stats.rates.research || 0).toFixed(1)} a day` : ". Build an Archive (Services) to make some"}.</p>
+      <p>You have <b>${icon("research", resCol("research"))} ${Math.floor(G.res.research || 0)}</b> research points${labs ? `, making ${(G.stats.rates.research || 0).toFixed(1)} a day` : ". Build an Archive (Services) to make some"}. ${doneN} of ${A.TECH.length} technologies known.</p>
+      <div class="row wrap techtabs">${tabs}</div>
       <div class="techs">${rows}</div>`);
+    for (const btn of document.querySelectorAll("[data-tg]")) btn.onclick = () => { ui.techGrp = btn.dataset.tg; techDialog(); };
     for (const btn of document.querySelectorAll("[data-tech]")) btn.onclick = () => { const why = A.research(G, btn.dataset.tech); if (why) toast(why, "warn"); else { toast(`Researched ${A.TECH.find(x => x.id === btn.dataset.tech).name}.`); techDialog(); } };
   }
 

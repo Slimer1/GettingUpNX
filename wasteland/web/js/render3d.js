@@ -654,9 +654,195 @@
     scaffold: () => ({ body: [...[[0.06, 0.06], [0.94, 0.06], [0.06, 0.94], [0.94, 0.94]].map(([x, z]) => ["b", 0xe0b060, x, 0, z, 0.04, 1, 0.04]), ...[0.33, 0.66, 0.98].flatMap(y => [["b", 0xc89a50, 0.5, y, 0.06, 0.9, 0.03, 0.03], ["b", 0xc89a50, 0.5, y, 0.94, 0.9, 0.03, 0.03], ["b", 0xc89a50, 0.06, y, 0.5, 0.03, 0.03, 0.9], ["b", 0xc89a50, 0.94, y, 0.5, 0.03, 0.03, 0.9]])], glow: [] }),
     found: () => ({ body: [["b", 0x6e695f, 0.5, 0, 0.5, 1, 1, 1]], glow: [] }),
   };
+  // ---- buildings added in v0.16 ----
+  const M2 = (() => {
+    const hut = (b, x, z, w, d, h, wall, roof, rh = 0.24, ry = 0) => b.push(["b", wall, x, 0, z, w, h, d, ry], ["r", roof, x, h, z, w * 1.08, rh, d * 1.14, ry]);
+    const door = (b, x, z, h = 0.2, w = 0.1, c = 0x2a2016) => b.push(["b", c, x, 0, z, w, h, 0.014]);
+    const win = (g, x, y, z, w = 0.07, h = 0.07, c = C.win) => g.push(["b", c, x, y, z, w, h, 0.012]);
+    const tank = (b, x, z, r, h, c, y = 0) => b.push(["c", c, x, y, z, r, h, r], ["c", 0x3a332c, x, y + h, z, r * 1.03, 0.02, r * 1.03]);
+    const fence = (b, x0, z0, x1, z1, c = 0x5a4632, h = 0.12) => {
+      for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) {
+        const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(L / 0.16)), ry = Math.atan2(-(bz - az), bx - ax);
+        for (let i = 0; i < n; i++) b.push(["b", c, ax + (bx - ax) * i / n, 0, az + (bz - az) * i / n, 0.02, h, 0.02]);
+        b.push(["b", c, (ax + bx) / 2, h * 0.7, (az + bz) / 2, L, 0.015, 0.012, ry]);
+      }
+    };
+    const rows = (b, x0, z0, w, d, n, c, h = 0.06) => { for (let i = 0; i < n; i++) for (let j = 0; j < Math.round(w / 0.09); j++) b.push(["s", i % 2 ? c : 0x6a8a3a, x0 + j * 0.09 + 0.04, 0.01, z0 + (i + 0.5) * d / n, 0.07, h, 0.07]); };
+    const chimney = (b, x, z, y, h = 0.2, c = 0x6e695f) => b.push(["b", c, x, y, z, 0.07, h, 0.07]);
+    const ground = (b, u, c = 0x5a4a38) => b.push(["b", c, u / 2, 0, u / 2, u * 0.96, 0.02, u * 0.96]);
+    return {
+      trailer: () => { const b = [], g = []; b.push(["b", 0x6e695f, 0.3, 0, 0.5, 0.06, 0.06, 0.3], ["b", 0x6e695f, 0.7, 0, 0.5, 0.06, 0.06, 0.3]);
+        b.push(["b", 0xd8d0b8, 0.5, 0.06, 0.5, 0.7, 0.3, 0.34], ["b", 0x9a8a6a, 0.5, 0.36, 0.5, 0.72, 0.04, 0.36], ["b", C.rust, 0.5, 0.18, 0.672, 0.7, 0.03, 0.01], ["c", 0x2a2520, 0.42, 0.04, 0.5, 0.1, 0.03, 0.1, 0, Math.PI / 2]);
+        b.push(["b", 0x7a6a3a, 0.5, 0.34, 0.8, 0.5, 0.012, 0.26, 0, -0.25], ["c", C.metal, 0.28, 0, 0.92, 0.012, 0.3, 0.012], ["c", C.metal, 0.72, 0, 0.92, 0.012, 0.3, 0.012]); door(b, 0.68, 0.672, 0.26, 0.1); b.push(["b", 0x8a6a4a, 0.68, 0, 0.73, 0.14, 0.06, 0.1]);
+        win(g, 0.35, 0.2, 0.674, 0.14, 0.08); return { body: b, glow: g }; },
+      bunk: () => { const b = [], g = []; hut(b, 0.5, 0.5, 0.86, 0.5, 0.36, C.woodL, 0x5a4a38, 0.2); door(b, 0.5, 0.752, 0.24, 0.12);
+        for (let k = 0; k < 4; k++) { win(g, 0.14 + k * 0.24 + (k > 1 ? 0.0 : 0), 0.18, 0.752, 0.08, 0.07); } chimney(b, 0.8, 0.5, 0.4, 0.2); b.push(["b", 0x8a6a4a, 0.2, 0, 0.88, 0.3, 0.06, 0.08]); return { body: b, glow: g }; },
+      cabin: () => { const b = [], g = []; for (let k = 0; k < 6; k++) { b.push(["c", k % 2 ? 0x7a5634 : 0x8a6440, 0.5, 0.03 + k * 0.06, 0.5, 0.06, 0.62, 0.06, 0, 0, Math.PI / 2]); b.push(["c", k % 2 ? 0x8a6440 : 0x7a5634, 0.2, 0.03 + k * 0.06, 0.5, 0.06, 0.44, 0.06, 0, Math.PI / 2, Math.PI / 2]); }
+        b.push(["b", 0x6a4a30, 0.5, 0, 0.5, 0.58, 0.36, 0.42], ["r", 0x4a3a2a, 0.5, 0.36, 0.5, 0.74, 0.24, 0.56], ["b", 0x8a8378, 0.82, 0, 0.5, 0.1, 0.66, 0.12], ["b", C.woodL, 0.5, 0, 0.8, 0.6, 0.04, 0.16], ["c", C.wood, 0.25, 0.04, 0.86, 0.025, 0.3, 0.025], ["c", C.wood, 0.75, 0.04, 0.86, 0.025, 0.3, 0.025], ["b", 0x4a3a2a, 0.5, 0.34, 0.82, 0.66, 0.02, 0.2, 0, -0.2]);
+        door(b, 0.5, 0.712, 0.24, 0.1); win(g, 0.32, 0.17, 0.713); win(g, 0.68, 0.17, 0.713); return { body: b, glow: g }; },
+      terrace: () => { const b = [], g = []; for (let k = 0; k < 4; k++) { const x = 0.26 + k * 0.49; b.push(["b", k % 2 ? C.brick : 0x8a4e34, x, 0, 1, 0.48, 0.9, 0.9], ["r", 0x4a4a50, x, 0.9, 1, 0.5, 0.3, 0.96], ["b", 0x6e695f, x + 0.14, 1.0, 1, 0.08, 0.26, 0.1]); door(b, x - 0.1, 1.452, 0.3, 0.12, [0x2a3a4a, 0x5a2a20, 0x2a2016, 0x3a4a2a][k]);
+        win(g, x + 0.1, 0.2, 1.452, 0.12, 0.14); win(g, x - 0.1, 0.56, 1.452, 0.12, 0.14); win(g, x + 0.1, 0.56, 1.452, 0.12, 0.14); b.push(["b", 0x5a4a38, x, 0, 1.62, 0.44, 0.08, 0.02]); } return { body: b, glow: g }; },
+      dome: () => { const b = [], g = []; ground(b, 2, 0x6e695f); b.push(["s", 0xd0ccc0, 1, -0.5, 1, 1.6, 1.8, 1.6]);
+        for (let k = 0; k < 8; k++) b.push(["b", 0x8a8a80, 1 + Math.cos(k * 0.785) * 0.4, 0.05, 1 + Math.sin(k * 0.785) * 0.4, 0.02, 0.62, 0.02, -k * 0.785, 0, 0.6]);
+        b.push(["b", 0xa8a294, 1, 0, 1.78, 0.3, 0.3, 0.2]); door(b, 1, 1.882, 0.26, 0.14); b.push(["b", 0x5a7a8a, 1.62, 0, 1.6, 0.16, 0.14, 0.16]);
+        for (let k = 0; k < 6; k++) win(g, 1 + Math.cos(k * 1.05 + 0.3) * 0.78, 0.18, 1 + Math.sin(k * 1.05 + 0.3) * 0.78, 0.1, 0.06, 0xc8e8f0); return { body: b, glow: g }; },
+      bunker: () => { const b = [], g = []; ground(b, 2, 0x4a4a38); b.push(["b", 0x5a6040, 1, 0, 1, 1.5, 0.22, 1.3], ["b", 0x4a5030, 1, 0.22, 1, 1.3, 0.08, 1.1]);
+        b.push(["b", C.concD, 1, 0, 1.7, 0.5, 0.36, 0.34], ["b", 0x5a5a58, 1, 0, 1.872, 0.34, 0.3, 0.02], ["c", 0x9a9a90, 1, 0.13, 1.885, 0.14, 0.02, 0.14, 0, Math.PI / 2], ["b", C.gold, 1, 0.22, 1.89, 0.2, 0.02, 0.005]);
+        for (const [x, z] of [[0.5, 0.6], [1.5, 0.6], [1.5, 1.3]]) b.push(["c", C.metal, x, 0.25, z, 0.08, 0.22, 0.08], ["k", C.metalD, x, 0.47, z, 0.14, 0.06, 0.14]);
+        for (let k = 0; k < 5; k++) b.push(["b", 0xa89870, 0.4 + k * 0.3, 0, 1.92, 0.24, 0.1, 0.12]); g.push(["b", 0xff6040, 1.24, 0.3, 1.872, 0.04, 0.04, 0.01]); return { body: b, glow: g }; },
+      manor: () => { const b = [], g = []; ground(b, 2, 0x5a6a3a); b.push(["b", 0xc8c0a8, 1, 0, 0.8, 1.4, 0.9, 0.8], ["r", 0x4a4a50, 1, 0.9, 0.8, 1.5, 0.36, 0.9], ["b", 0xc8c0a8, 1, 0, 1.25, 0.4, 0.9, 0.16], ["r", 0x4a4a50, 1, 0.9, 1.25, 0.16, 0.3, 0.42, Math.PI / 2]);
+        chimney(b, 0.45, 0.8, 1.0, 0.36, C.brick); chimney(b, 1.55, 0.8, 1.0, 0.36, C.brick); door(b, 1, 1.332, 0.34, 0.16, 0x3a2a20);
+        for (const x of [0.5, 0.75, 1.25, 1.5]) { win(g, x, 0.22, 1.202, 0.12, 0.18); win(g, x, 0.6, 1.202, 0.12, 0.18); }
+        b.push(["b", 0x8a8378, 1, 0, 1.6, 0.2, 0.02, 0.5]); for (const x of [0.4, 1.6]) b.push(["s", 0x4a6a2a, x, 0, 1.65, 0.3, 0.3, 0.3]); fence(b, 0.06, 1.3, 1.94, 1.94, 0x3a3a38, 0.1); return { body: b, glow: g }; },
+
+      trapper: () => { const b = [], g = []; hut(b, 0.4, 0.45, 0.46, 0.4, 0.3, 0x6a5030, 0x5a4a30, 0.2); door(b, 0.4, 0.652, 0.22, 0.1);
+        for (let k = 0; k < 3; k++) b.push(["b", 0x9a7a5a, 0.78, 0.05 + k * 0.1, 0.25 + k * 0.15, 0.14, 0.08, 0.01]); b.push(["c", C.wood, 0.7, 0, 0.25, 0.02, 0.4, 0.02], ["c", C.wood, 0.86, 0, 0.55, 0.02, 0.4, 0.02]);
+        for (const [x, z] of [[0.2, 0.85], [0.6, 0.86]]) b.push(["b", 0x6a6a68, x, 0, z, 0.16, 0.1, 0.1], ["b", 0x3a3a38, x, 0.1, z, 0.17, 0.01, 0.11]); return { body: b, glow: g }; },
+      smokehouse: () => { const b = [], g = []; hut(b, 0.4, 0.45, 0.5, 0.5, 0.46, 0x6a6058, 0x3a332c, 0.22); door(b, 0.4, 0.702, 0.3, 0.12, 0x3a2a20); chimney(b, 0.52, 0.42, 0.5, 0.36, 0x5a5048);
+        b.push(["b", C.wood, 0.82, 0, 0.6, 0.2, 0.04, 0.5]); for (let k = 0; k < 4; k++) b.push(["b", 0x8a5a3a, 0.82, 0.04, 0.4 + k * 0.12, 0.16, 0.12, 0.06]);
+        b.push(["c", C.wood, 0.75, 0, 0.88, 0.02, 0.3, 0.02], ["c", C.wood, 0.9, 0, 0.88, 0.02, 0.3, 0.02], ["b", C.wood, 0.82, 0.28, 0.88, 0.2, 0.015, 0.015]); for (let k = 0; k < 3; k++) b.push(["b", 0xa86a3a, 0.76 + k * 0.06, 0.18, 0.88, 0.03, 0.1, 0.02]);
+        return { body: b, glow: [["b", 0xff8030, 0.4, 0.04, 0.704, 0.08, 0.06, 0.01]] }; },
+      piggery: () => { const b = [], g = []; ground(b, 2, 0x4a3a28); fence(b, 0.08, 0.08, 1.92, 1.92); hut(b, 0.45, 0.45, 0.6, 0.5, 0.3, C.woodL, C.rust, 0.18);
+        b.push(["b", 0x6a6a68, 1.3, 0, 1.55, 0.5, 0.08, 0.14], ["b", 0x4e7684, 1.3, 0.06, 1.55, 0.44, 0.02, 0.1]);
+        for (const [x, z, r] of [[1.0, 1.0, 0.3], [1.4, 0.8, 1.6], [0.7, 1.4, 2.6], [1.5, 1.2, 4]]) b.push(["s", 0xd09a8a, x, 0.02, z, 0.24, 0.14, 0.14, r], ["s", 0xc08a7a, x + Math.cos(r) * 0.12, 0.05, z - Math.sin(r) * 0.12, 0.1, 0.09, 0.09]);
+        return { body: b, glow: g }; },
+      goats: () => { const b = [], g = []; ground(b, 2, 0x6a7a40); fence(b, 0.06, 0.06, 1.94, 1.94, 0x6a5a40, 0.1); hut(b, 0.4, 0.35, 0.5, 0.36, 0.26, C.woodL, 0x5a4a38, 0.16);
+        for (const [x, z, r, c] of [[1.0, 0.9, 0.5, 0xe0d8c8], [1.4, 1.3, 2, 0x8a6a4a], [0.7, 1.4, 3.6, 0xd0c8b0], [1.5, 0.6, 5, 0x5a4a3a], [1.1, 1.6, 1.2, 0xe0d8c8]]) {
+          b.push(["b", c, x, 0.08, z, 0.18, 0.09, 0.08, r], ["b", c, x + Math.cos(r) * 0.11, 0.13, z - Math.sin(r) * 0.11, 0.07, 0.07, 0.06, r]);
+          for (const [dx, dz] of [[0.06, 0.03], [-0.06, 0.03], [0.06, -0.03], [-0.06, -0.03]]) b.push(["b", 0x3a3026, x + Math.cos(r) * dx - Math.sin(r) * dz, 0, z - Math.sin(r) * dx - Math.cos(r) * dz, 0.015, 0.08, 0.015]); }
+        b.push(["b", 0xc8a860, 1.6, 0, 0.3, 0.2, 0.14, 0.14]); return { body: b, glow: g }; },
+      bees: () => { const b = [], g = []; ground(b, 1, 0x5a6a30); for (const [x, z] of [[0.25, 0.3], [0.5, 0.3], [0.75, 0.3], [0.3, 0.65], [0.6, 0.65]]) { b.push(["b", 0x5a4632, x, 0, z, 0.14, 0.05, 0.14], ["b", 0xe0d0a0, x, 0.05, z, 0.14, 0.08, 0.14], ["b", 0xd8c890, x, 0.13, z, 0.14, 0.08, 0.14], ["b", 0x8a8378, x, 0.21, z, 0.17, 0.025, 0.17]); }
+        for (let k = 0; k < 14; k++) b.push(["s", [0xe0c040, 0xd06a8a, 0xe0e0e0][k % 3], 0.1 + (k * 0.37) % 0.8, 0, 0.85 + (k % 3) * 0.04, 0.05, 0.06, 0.05]);
+        return { body: b, glow: g, anim: [{ parts: [0, 1, 2, 3].map(k => ["s", 0xe0b030, Math.cos(k * 1.57) * 0.12, 0, Math.sin(k * 1.57) * 0.12, 0.025, 0.02, 0.025]), pivot: [0.45, 0.32, 0.45], axis: "y", speed: 5 }] }; },
+      greenhouse: () => { const b = [], g = []; ground(b, 2, 0x5a4a38); b.push(["b", 0x8a8a80, 1, 0, 1, 1.7, 0.12, 1.4]);
+        for (let k = 0; k <= 6; k++) { const x = 0.17 + k * 0.277; b.push(["b", 0x6a6a68, x, 0.12, 0.3, 0.025, 0.4, 0.025], ["b", 0x6a6a68, x, 0.12, 1.7, 0.025, 0.4, 0.025], ["b", 0x6a6a68, x, 0.52, 1, 0.025, 0.02, 1.4]); }
+        b.push(["b", 0xa8c8c0, 1, 0.12, 1, 1.66, 0.4, 1.36], ["r", 0xb8d8d0, 1, 0.52, 1, 1.72, 0.38, 1.44]); rows(b, 0.25, 0.4, 1.5, 1.2, 4, 0x8ab04a, 0.12);
+        b.push(["b", 0x2a3a2a, 1, 0.12, 1.722, 0.2, 0.3, 0.01]); return { body: b, glow: g }; },
+      paddy: () => { const b = [], g = []; for (let k = 0; k < 3; k++) { const z = 0.35 + k * 0.6; b.push(["b", 0x5a4a30, 1, 0, z, 1.86, 0.06 + k * 0.03, 0.54], ["b", 0x4e7684, 1, 0.06 + k * 0.03, z, 1.76, 0.01, 0.46]);
+          for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) b.push(["b", 0x8ab84a, 0.18 + i * 0.11, 0.06 + k * 0.03, z - 0.17 + j * 0.11, 0.012, 0.09, 0.012, i]); }
+        hut(b, 1.75, 1.75, 0.3, 0.26, 0.2, C.woodL, 0x8a7a50, 0.16); return { body: b, glow: g }; },
+      fishfarm: () => { const b = [], g = []; for (const [x, z] of [[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]]) { b.push(["c", 0x6a6a68, x, 0, z, 0.8, 0.1, 0.8], ["c", 0x3e6a74, x, 0.1, z, 0.72, 0.012, 0.72]); for (let k = 0; k < 3; k++) b.push(["s", 0xc0a060, x - 0.15 + k * 0.15, 0.1, z + (k - 1) * 0.1, 0.06, 0.02, 0.03]); }
+        b.push(["b", C.woodL, 1, 0, 1, 0.16, 0.06, 1.8], ["b", C.woodL, 1, 0, 1, 1.8, 0.06, 0.16]); hut(b, 1, 1, 0.26, 0.26, 0.24, C.wood, C.rust, 0.14);
+        return { body: b, glow: g, anim: [{ parts: [["b", 0x9a9a90, 0, 0, 0, 0.5, 0.02, 0.03], ["b", 0x9a9a90, 0, 0, 0, 0.03, 0.02, 0.5]], pivot: [1.5, 0.12, 1.5], axis: "y", speed: 1.5 }] }; },
+      algae: () => { const b = [], g = []; ground(b, 2, 0x6e695f); for (let k = 0; k < 4; k++) { const x = 0.35 + (k % 2) * 0.8, z = 0.4 + Math.floor(k / 2) * 0.75; b.push(["c", 0xa8c8b0, x, 0, z, 0.5, 0.7, 0.5], ["c", 0x4a8a3a, x, 0.04, z, 0.46, 0.6, 0.46], ["c", C.metal, x, 0.7, z, 0.54, 0.04, 0.54], ["c", C.metal, x, 0.74, z, 0.04, 0.2, 0.04]); }
+        b.push(["b", C.concD, 1.7, 0, 1.0, 0.4, 0.5, 1.2], ["b", C.metal, 1.2, 0.86, 0.8, 1.0, 0.03, 0.03], ["b", C.metal, 1.2, 0.86, 1.15, 1.0, 0.03, 0.03]);
+        return { body: b, glow: [0, 1, 2, 3].map(k => ["c", 0x9aff6a, 0.35 + (k % 2) * 0.8, 0.66, 0.4 + Math.floor(k / 2) * 0.75, 0.3, 0.03, 0.3]) }; },
+      cistern: () => { const b = [], g = []; tank(b, 0.5, 0.5, 0.7, 0.4, 0x7a7a70); b.push(["k", 0x5a5a58, 0.5, 0.42, 0.5, 0.76, 0.14, 0.76], ["c", C.metal, 0.82, 0, 0.5, 0.04, 0.5, 0.04], ["b", C.metal, 0.82, 0.48, 0.65, 0.04, 0.04, 0.3]);
+        b.push(["c", C.metal, 0.3, 0.1, 0.86, 0.03, 0.12, 0.03, 0, Math.PI / 2], ["c", 0x3a5a64, 0.18, 0, 0.9, 0.1, 0.08, 0.1]); return { body: b, glow: g }; },
+      still: () => { const b = [], g = []; ground(b, 1, 0x7a6a4a); for (const [x, z] of [[0.28, 0.3], [0.72, 0.3], [0.28, 0.72], [0.72, 0.72]]) { b.push(["b", 0x3a3a38, x, 0, z, 0.36, 0.06, 0.34], ["r", 0xc8e0e8, x, 0.06, z, 0.36, 0.1, 0.34]); }
+        b.push(["c", 0x4e7684, 0.5, 0, 0.5, 0.12, 0.16, 0.12]); return { body: b, glow: g }; },
+      boiler: () => { const b = [], g = []; b.push(["b", 0x6e695f, 0.4, 0, 0.5, 0.4, 0.14, 0.4], ["c", C.metalD, 0.4, 0.14, 0.5, 0.36, 0.3, 0.36], ["c", 0x3a332c, 0.4, 0.44, 0.5, 0.38, 0.03, 0.38]);
+        tank(b, 0.8, 0.3, 0.2, 0.3, C.rust); tank(b, 0.8, 0.72, 0.2, 0.3, 0x4e7684); b.push(["c", C.metal, 0.6, 0.38, 0.4, 0.025, 0.24, 0.025, 0, 0, Math.PI / 2]); for (let k = 0; k < 4; k++) b.push(["c", C.wood, 0.15, 0.03 + k * 0.05, 0.85, 0.05, 0.24, 0.05, 0, Math.PI / 2, Math.PI / 2]);
+        return { body: b, glow: [["b", 0xff8030, 0.4, 0.03, 0.701, 0.14, 0.08, 0.01]] }; },
+      borehole: () => { const b = [], g = []; b.push(["b", C.concD, 0.5, 0, 0.5, 0.7, 0.06, 0.7]); for (const [x, z] of [[0.3, 0.3], [0.7, 0.3], [0.5, 0.72]]) b.push(["b", C.rust, x, 0.06, z, 0.035, 0.9, 0.035, 0, (0.5 - z) * 0.4, (x - 0.5) * 0.4]);
+        b.push(["c", C.metal, 0.5, 0.06, 0.45, 0.1, 0.24, 0.1], ["b", 0x5a7a8a, 0.78, 0.06, 0.75, 0.2, 0.2, 0.16], ["c", C.metal, 0.6, 0.12, 0.6, 0.03, 0.3, 0.03, 0, 0.8]);
+        return { body: b, glow: [], anim: [{ parts: [["b", 0x3a332c, 0, 0, 0, 0.36, 0.04, 0.05], ["c", 0x6a6a68, 0.17, -0.2, 0, 0.03, 0.2, 0.03]], pivot: [0.5, 0.75, 0.45], axis: "z", speed: 2.5, rock: 0.3 }] }; },
+
+      lumberyard: () => { const b = [], g = []; ground(b, 2, 0x6a5030); hut(b, 0.55, 0.5, 0.9, 0.6, 0.4, C.woodL, C.rust, 0.18);
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 4 - k; j++) b.push(["c", 0x8a6440, 1.4, 0.06 + k * 0.11, 0.5 + j * 0.12 + k * 0.06, 0.11, 0.8, 0.11, 0, 0, Math.PI / 2]);
+        for (let k = 0; k < 5; k++) b.push(["b", 0xc89a60, 0.5, 0.02 + k * 0.04, 1.45, 0.8, 0.035, 0.3]); b.push(["b", 0xd9682b, 1.5, 0, 1.5, 0.3, 0.2, 0.2], ["b", 0x3a3a38, 1.5, 0.2, 1.45, 0.06, 0.3, 0.04]);
+        return { body: b, glow: g, anim: [{ parts: [["c", 0xb0b0b0, 0, -0.01, 0, 0.26, 0.02, 0.26]], pivot: [1.0, 0.3, 0.85], axis: "z", speed: 12 }] }; },
+      salvage: () => { const b = [], g = []; ground(b, 2, 0x5a5048); for (let k = 0; k < 9; k++) b.push(["b", [C.rust, C.metal, 0x6a6a68][k % 3], 0.3 + (k * 0.47) % 1.4, 0, 0.3 + (k * 0.31) % 0.6, 0.2 + (k % 3) * 0.08, 0.1 + (k % 2) * 0.1, 0.16, k]);
+        b.push(["b", 0xd0a030, 1.4, 0, 1.4, 0.4, 0.2, 0.3], ["b", 0x3a3a38, 1.4, 0.2, 1.35, 0.2, 0.16, 0.2], ["b", 0xd0a030, 1.2, 0.3, 1.2, 0.06, 0.06, 0.9, -0.785, 0.5]); b.push(["c", 0x2a2520, 1.25, 0, 1.25, 0.12, 0.08, 0.12, 0, Math.PI / 2]);
+        hut(b, 0.4, 1.5, 0.5, 0.4, 0.3, C.metal, C.rust, 0.14); return { body: b, glow: g }; },
+      sorter: () => { const b = [], g = []; for (let k = 0; k < 6; k++) b.push(["s", [0x7a7268, 0x8a6a4a, 0x6a6a68][k % 3], 0.2 + (k % 3) * 0.12, 0, 0.25 + Math.floor(k / 3) * 0.15, 0.22, 0.14, 0.2]);
+        b.push(["b", 0x6a6a68, 0.6, 0, 0.6, 0.06, 0.3, 0.06], ["b", 0x6a6a68, 0.9, 0, 0.6, 0.06, 0.2, 0.06], ["b", 0x3a3a38, 0.75, 0.25, 0.6, 0.4, 0.03, 0.18, 0, 0, 0.3]);
+        for (const [x, c] of [[0.3, C.metal], [0.55, C.rust], [0.8, 0x5a7a8a]]) b.push(["b", c, x, 0, 0.88, 0.2, 0.14, 0.14]); return { body: b, glow: g }; },
+      smelter: () => { const b = [], g = []; ground(b, 2, 0x4a4038); b.push(["t", C.brick, 0.7, 0, 0.8, 0.7, 0.9, 0.7], ["c", 0x3a332c, 0.7, 0.9, 0.8, 0.5, 0.06, 0.5], ["c", C.brick, 0.7, 0.96, 0.8, 0.2, 0.5, 0.2]);
+        hut(b, 1.45, 0.7, 0.6, 0.7, 0.36, C.metal, C.rust, 0.16); for (let k = 0; k < 4; k++) b.push(["b", 0x9a948a, 1.3 + (k % 2) * 0.2, 0.02 * k, 1.5, 0.18, 0.06, 0.1]);
+        b.push(["b", 0x8a8a80, 0.7, 0, 1.4, 0.4, 0.06, 0.2]); return { body: b, glow: [["b", 0xff7020, 0.7, 0.15, 1.15, 0.2, 0.16, 0.02], ["c", 0xffa040, 0.7, 0.07, 1.4, 0.1, 0.02, 0.1]] }; },
+      foundry: () => { const b = [], g = []; ground(b, 2, 0x5a5048); b.push(["b", C.concD, 0.9, 0, 0.9, 1.5, 0.7, 1.2], ["b", 0x5a5a58, 0.9, 0.7, 0.9, 1.56, 0.08, 1.26]);
+        for (let k = 0; k < 3; k++) b.push(["c", 0x6a6058, 0.4 + k * 0.5, 0.78, 0.6, 0.14, 0.55, 0.14]); b.push(["b", 0x3a3a38, 0.9, 0, 1.51, 0.5, 0.45, 0.02], ["b", 0xd0a030, 1.0, 0.62, 1.2, 1.4, 0.05, 0.05]);
+        for (let k = 0; k < 4; k++) b.push(["b", 0x8a8a80, 1.75, 0.06 * k, 0.4, 0.3, 0.05, 0.2]); return { body: b, glow: [["b", 0xff7020, 0.9, 0.05, 1.525, 0.4, 0.2, 0.01], ["b", 0xffb050, 0.5, 0.45, 1.505, 0.3, 0.06, 0.01]] }; },
+      toolsmith: () => { const b = [], g = []; hut(b, 0.42, 0.42, 0.6, 0.5, 0.36, C.woodL, 0x5a4a38, 0.2); door(b, 0.42, 0.672, 0.24, 0.14);
+        b.push(["b", 0x3a3a38, 0.75, 0, 0.82, 0.14, 0.12, 0.08], ["b", 0x4a4a48, 0.75, 0.12, 0.82, 0.2, 0.05, 0.08], ["b", C.brick, 0.22, 0, 0.86, 0.2, 0.18, 0.16]);
+        for (let k = 0; k < 4; k++) b.push(["b", 0x8a8a80, 0.18 + k * 0.08, 0.2, 0.672, 0.02, 0.12, 0.01]); return { body: b, glow: [["b", 0xff8030, 0.22, 0.12, 0.941, 0.08, 0.04, 0.01]] }; },
+      forester: () => { const b = [], g = []; hut(b, 0.35, 0.35, 0.44, 0.4, 0.3, 0x7a5634, 0x3a4a2a, 0.2); door(b, 0.35, 0.552, 0.22, 0.1);
+        for (let k = 0; k < 8; k++) { const x = 0.15 + (k % 4) * 0.22, z = 0.72 + Math.floor(k / 4) * 0.16; b.push(["c", 0x5a4632, x, 0, z, 0.012, 0.06 + k * 0.01, 0.012], ["k", 0x4a6a2a, x, 0.04 + k * 0.01, z, 0.07, 0.1 + k * 0.01, 0.07]); }
+        b.push(["c", 0x4e7684, 0.8, 0, 0.3, 0.12, 0.1, 0.12]); return { body: b, glow: g }; },
+      silo: () => { const b = [], g = []; tank(b, 0.4, 0.45, 0.46, 1.1, 0xa8a294); b.push(["k", 0x8a8378, 0.4, 1.12, 0.45, 0.5, 0.18, 0.5]); for (let k = 0; k < 5; k++) b.push(["c", 0x8a8378, 0.4, 0.2 * k + 0.1, 0.45, 0.47, 0.012, 0.47]);
+        b.push(["b", C.metal, 0.66, 0, 0.45, 0.02, 1.2, 0.06]); hut(b, 0.78, 0.8, 0.3, 0.26, 0.22, C.woodL, C.rust, 0.12); return { body: b, glow: g }; },
+      vault: () => { const b = [], g = []; ground(b, 2, 0x5a5a48); b.push(["b", C.concD, 1, 0, 1, 1.6, 0.18, 1.6], ["b", 0x5a5a58, 1, 0, 1.82, 0.9, 0.5, 0.2], ["c", 0x9a9480, 1, 0.24, 1.925, 0.42, 0.03, 0.42, 0, Math.PI / 2], ["c", 0x6a6458, 1, 0.24, 1.94, 0.12, 0.02, 0.12, 0, Math.PI / 2]);
+        for (const [x, z] of [[0.4, 0.4], [1.6, 0.4]]) b.push(["c", C.metal, x, 0.18, z, 0.16, 0.3, 0.16], ["c", C.metalD, x, 0.48, z, 0.2, 0.04, 0.2]); b.push(["b", 0xd0a030, 1, 0.5, 1.93, 0.9, 0.04, 0.005]);
+        return { body: b, glow: [["b", 0x8ff0a0, 0.6, 0.3, 1.93, 0.05, 0.05, 0.01]] }; },
+      charcoal: () => { const b = [], g = []; for (const [x, z] of [[0.28, 0.3], [0.65, 0.28]]) b.push(["s", 0x4a5a2a, x, -0.12, z, 0.34, 0.38, 0.34], ["c", 0x3a332c, x, 0.2, z, 0.05, 0.05, 0.05]);
+        b.push(["b", C.metalD, 0.55, 0, 0.75, 0.5, 0.24, 0.24], ["c", C.rust, 0.4, 0.24, 0.75, 0.16, 0.12, 0.16, 0, 0, Math.PI / 2], ["c", 0x5a5048, 0.75, 0.24, 0.75, 0.06, 0.4, 0.06]);
+        return { body: b, glow: [["b", 0xff8030, 0.55, 0.05, 0.871, 0.1, 0.08, 0.01]] }; },
+      biogas: () => { const b = [], g = []; b.push(["s", 0x6a7a4a, 0.42, -0.2, 0.45, 0.66, 0.8, 0.66], ["c", 0x5a5a58, 0.42, 0, 0.45, 0.68, 0.06, 0.68], ["c", C.metal, 0.8, 0, 0.3, 0.025, 0.5, 0.025], ["b", C.metal, 0.62, 0.48, 0.3, 0.36, 0.025, 0.025]);
+        b.push(["b", 0xd9682b, 0.8, 0, 0.78, 0.26, 0.2, 0.18], ["c", 0x3a3a38, 0.86, 0.2, 0.74, 0.03, 0.14, 0.03]); return { body: b, glow: [["c", 0x70c0ff, 0.8, 0.5, 0.3, 0.04, 0.05, 0.04]] }; },
+      watermill: () => { const b = [], g = []; hut(b, 0.35, 0.5, 0.46, 0.5, 0.42, 0x8a8378, 0x5a4a38, 0.22); door(b, 0.35, 0.752, 0.24, 0.1); b.push(["c", C.metal, 0.62, 0.32, 0.5, 0.05, 0.12, 0.05, 0, 0, Math.PI / 2]);
+        return { body: b, glow: [], anim: [{ parts: [["c", C.wood, 0.03, 0, 0, 0.6, 0.06, 0.6, 0, 0, Math.PI / 2], ["c", 0x4a3a2a, 0.05, 0, 0, 0.08, 0.1, 0.08, 0, 0, Math.PI / 2], ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => ["b", C.woodL, 0, Math.sin(k * 0.785) * 0.3 - 0.04, Math.cos(k * 0.785) * 0.3, 0.1, 0.08, 0.02, 0, -k * 0.785])], pivot: [0.8, 0.32, 0.5], axis: "x", speed: 1.4 }] }; },
+      solar: () => { const b = [], g = []; ground(b, 2, 0x7a6a4a); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const x = 0.3 + k * 0.47, z = 0.4 + r * 0.6; b.push(["c", C.metal, x, 0, z, 0.03, 0.18, 0.03], ["b", 0x2a3a5a, x, 0.16, z, 0.42, 0.02, 0.36, 0, -0.5], ["b", 0x8a8a80, x, 0.155, z, 0.44, 0.012, 0.38, 0, -0.5]); }
+        b.push(["b", 0x6a6a68, 1.85, 0, 1.85, 0.16, 0.2, 0.12]); return { body: b, glow: g }; },
+      geothermal: () => { const b = [], g = []; ground(b, 2, 0x6e695f); b.push(["b", C.concD, 0.6, 0, 0.6, 0.9, 0.6, 0.8], ["b", 0x5a5a58, 0.6, 0.6, 0.6, 0.94, 0.05, 0.84]);
+        b.push(["t", 0xb0a898, 1.45, 0, 0.55, 0.7, 1.1, 0.7], ["t", 0xb0a898, 1.45, 0, 1.4, 0.6, 0.9, 0.6]); for (let k = 0; k < 3; k++) b.push(["c", 0xc0c0b0, 0.3 + k * 0.4, 0, 1.55, 0.08, 0.6, 0.08]);
+        b.push(["b", C.metal, 0.75, 0.5, 1.55, 0.9, 0.04, 0.04], ["b", C.metal, 1.0, 0.4, 1.0, 0.04, 0.04, 0.9]); return { body: b, glow: [["b", C.win, 0.6, 0.3, 1.005, 0.5, 0.1, 0.01]] }; },
+      centrifuge: () => { const b = [], g = []; b.push(["b", 0xd0ccc0, 0.45, 0, 0.45, 0.7, 0.45, 0.62], ["b", 0xa8a294, 0.45, 0.45, 0.45, 0.74, 0.04, 0.66], ["b", 0xe0c040, 0.45, 0.3, 0.762, 0.7, 0.04, 0.005]);
+        for (let k = 0; k < 4; k++) b.push(["c", 0x9a9a90, 0.2 + k * 0.17, 0.49, 0.4, 0.08, 0.3, 0.08], ["c", 0x6a6a68, 0.2 + k * 0.17, 0.79, 0.4, 0.09, 0.02, 0.09]); tank(b, 0.85, 0.85, 0.16, 0.2, 0x4a5a3a);
+        return { body: b, glow: [["b", 0xb8e050, 0.3, 0.2, 0.762, 0.12, 0.06, 0.006], ["c", 0xb8e050, 0.85, 0.2, 0.85, 0.1, 0.03, 0.1]] }; },
+      electronics: () => { const b = [], g = []; hut(b, 0.45, 0.42, 0.66, 0.54, 0.38, 0x8a8a80, 0x5a5a58, 0.16); door(b, 0.3, 0.692, 0.24, 0.12);
+        b.push(["c", C.metal, 0.75, 0.5, 0.35, 0.015, 0.4, 0.015], ["k", C.metal, 0.75, 0.9, 0.35, 0.05, 0.06, 0.05]); for (let k = 0; k < 3; k++) b.push(["b", [0x5a5a58, 0x3a3a38, 0x6a6a68][k], 0.2 + k * 0.25, 0, 0.88, 0.18, 0.12, 0.12]);
+        return { body: b, glow: [["b", 0x70e0ff, 0.6, 0.18, 0.692, 0.14, 0.1, 0.01], ["b", 0x8ff0a0, 0.45, 0.13, 0.941, 0.08, 0.04, 0.01]] }; },
+
+      library: () => { const b = [], g = []; ground(b, 2, 0x6e695f); b.push(["b", 0xc8c0a8, 1, 0, 0.9, 1.5, 0.8, 1.1], ["b", 0xa8a294, 1, 0.8, 0.9, 1.56, 0.06, 1.16], ["r", 0x5a5a58, 1, 0.86, 0.9, 1.5, 0.3, 1.1]);
+        for (let k = 0; k < 4; k++) b.push(["c", 0xe0d8c8, 0.55 + k * 0.3, 0, 1.55, 0.08, 0.72, 0.08]); b.push(["b", 0xe0d8c8, 1, 0.72, 1.55, 1.1, 0.08, 0.16], ["b", 0x8a8378, 1, 0, 1.6, 1.2, 0.04, 0.3]); door(b, 1, 1.452, 0.36, 0.2, 0x3a2a20);
+        for (const x of [0.45, 0.7, 1.3, 1.55]) win(g, x, 0.3, 1.452, 0.12, 0.26); return { body: b, glow: g }; },
+      observatory: () => { const b = [], g = []; b.push(["c", 0xd0ccc0, 0.5, 0, 0.5, 0.7, 0.5, 0.7], ["c", 0xa8a294, 0.5, 0.5, 0.5, 0.74, 0.04, 0.74]); door(b, 0.5, 0.852, 0.24, 0.1);
+        return { body: b, glow: [], anim: [{ parts: [["s", 0xc8c8c0, 0, -0.32, 0, 0.68, 0.68, 0.68], ["b", 0x3a3a38, 0, 0.0, 0.2, 0.1, 0.36, 0.2], ["c", 0x6a6a68, 0, 0.12, 0.16, 0.08, 0.4, 0.08, 0, -0.9]], pivot: [0.5, 0.54, 0.5], axis: "y", speed: 0.2 }] }; },
+      university: () => { const b = [], g = []; ground(b, 3, 0x5a6a3a); b.push(["b", C.brick, 1.5, 0, 0.9, 2.4, 1.0, 1.0], ["r", 0x4a4a50, 1.5, 1.0, 0.9, 2.5, 0.36, 1.1], ["b", C.brick, 0.55, 0, 1.9, 0.8, 0.8, 1.0], ["b", C.brick, 2.45, 0, 1.9, 0.8, 0.8, 1.0], ["r", 0x4a4a50, 0.55, 0.8, 1.9, 0.9, 0.3, 1.1], ["r", 0x4a4a50, 2.45, 0.8, 1.9, 0.9, 0.3, 1.1]);
+        b.push(["b", 0xc8c0a8, 1.5, 0, 0.9, 0.5, 1.6, 0.5], ["k", 0x4a4a50, 1.5, 1.6, 0.9, 0.6, 0.5, 0.6], ["c", 0xe0d8c8, 1.5, 1.2, 1.16, 0.22, 0.02, 0.22, 0, Math.PI / 2]); door(b, 1.5, 1.152, 0.4, 0.2, 0x3a2a20);
+        for (let k = 0; k < 6; k++) { win(g, 0.45 + k * 0.42 - (k > 2 ? -0.0 : 0), 0.3, 1.402, 0.12, 0.2); win(g, 0.45 + k * 0.42, 0.68, 1.402, 0.12, 0.2); } b.push(["s", 0x4a6a2a, 1.5, 0, 2.2, 0.5, 0.4, 0.5]); return { body: b, glow: g }; },
+      chapel: () => { const b = [], g = []; b.push(["b", 0xc8c0b0, 0.5, 0, 0.55, 0.42, 0.5, 0.66], ["r", 0x5a4a38, 0.5, 0.5, 0.55, 0.5, 0.3, 0.74, Math.PI / 2], ["b", 0xc8c0b0, 0.5, 0, 0.18, 0.22, 0.9, 0.22], ["k", 0x5a4a38, 0.5, 0.9, 0.18, 0.3, 0.3, 0.3], ["b", 0x3a3a38, 0.5, 1.2, 0.18, 0.02, 0.14, 0.02], ["b", 0x3a3a38, 0.5, 1.28, 0.18, 0.08, 0.02, 0.02]);
+        door(b, 0.5, 0.882, 0.26, 0.12, 0x3a2a20); return { body: b, glow: [["b", 0xffc060, 0.5, 0.55, 0.06, 0.08, 0.12, 0.01], ["b", 0xe0a060, 0.29, 0.25, 0.55, 0.01, 0.16, 0.08], ["b", 0xe0a060, 0.71, 0.25, 0.55, 0.01, 0.16, 0.08]] }; },
+      park: () => { const b = [], g = []; ground(b, 1, 0x5a7a3a); b.push(["b", 0x8a8378, 0.5, 0, 0.5, 0.14, 0.34, 0.08], ["b", 0x6e695f, 0.5, 0, 0.5, 0.26, 0.04, 0.16]);
+        for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; b.push(["s", [0xe0c040, 0xd06a8a, 0xe0e0e0, 0xa070d0][k % 4], 0.5 + Math.cos(a) * 0.3, 0, 0.5 + Math.sin(a) * 0.3, 0.06, 0.07, 0.06]); }
+        for (const [x, z] of [[0.12, 0.12], [0.88, 0.88]]) b.push(["c", 0x5a4632, x, 0, z, 0.03, 0.2, 0.03], ["s", 0x4a6a2a, x, 0.16, z, 0.2, 0.22, 0.2]); b.push(["b", C.wood, 0.5, 0.06, 0.88, 0.3, 0.03, 0.08]); return { body: b, glow: g }; },
+      pit: () => { const b = [], g = []; ground(b, 2, 0x6a5038); b.push(["c", 0x4a3a28, 1, 0, 1, 1.2, 0.02, 1.2]); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; b.push(["b", [C.rust, C.metal, 0x6a6a68][k % 3], 1 + Math.cos(a) * 0.65, 0, 1 + Math.sin(a) * 0.65, 0.36, 0.22, 0.04, -a + Math.PI / 2]); }
+        for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; b.push(["b", C.wood, 1 + Math.cos(a) * 0.86, 0, 1 + Math.sin(a) * 0.86, 0.3, 0.12 + (k % 2) * 0.1, 0.12, -a + Math.PI / 2]); }
+        for (const [x, z] of [[0.3, 0.3], [1.7, 0.3], [0.3, 1.7], [1.7, 1.7]]) b.push(["c", C.wood, x, 0, z, 0.04, 0.6, 0.04]); return { body: b, glow: [[ "s", 0xffc060, 0.3, 0.6, 0.3, 0.06, 0.06, 0.06], ["s", 0xffc060, 1.7, 0.6, 1.7, 0.06, 0.06, 0.06]] }; },
+      theatre: () => { const b = [], g = []; ground(b, 2, 0x6e695f); b.push(["b", 0x9a5a3c, 1, 0, 0.85, 1.6, 0.9, 1.2], ["b", 0xc8c0a8, 1, 0.9, 0.85, 1.66, 0.06, 1.26], ["r", 0x5a2a28, 1, 0.96, 0.85, 1.6, 0.3, 1.2]);
+        b.push(["b", 0xc8c0a8, 1, 0, 1.55, 1.0, 0.55, 0.2], ["b", 0x2a2016, 1, 0, 1.652, 0.5, 0.36, 0.01], ["b", 0x6a2a28, 1, 0.55, 1.6, 1.1, 0.04, 0.3]);
+        return { body: b, glow: [["b", 0xffe0a0, 1, 0.42, 1.655, 0.8, 0.1, 0.01], ...[0, 1, 2, 3, 4].map(k => ["s", 0xffd080, 0.55 + k * 0.22, 0.52, 1.7, 0.04, 0.04, 0.04])] }; },
+      bath: () => { const b = [], g = []; ground(b, 2, 0x8a8378); hut(b, 0.6, 0.6, 1.0, 0.9, 0.5, 0xc8c0b0, 0x4a5a6a, 0.3); chimney(b, 0.9, 0.5, 0.6, 0.4, C.brick); door(b, 0.6, 1.052, 0.3, 0.16);
+        b.push(["c", 0x8a8378, 1.4, 0, 1.4, 0.8, 0.1, 0.8], ["c", 0x6ab0c0, 1.4, 0.08, 1.4, 0.7, 0.01, 0.7]); return { body: b, glow: [["b", C.win, 0.35, 0.22, 1.052, 0.14, 0.12, 0.01], ["b", C.win, 0.85, 0.22, 1.052, 0.14, 0.12, 0.01]] }; },
+      apothecary: () => { const b = [], g = []; hut(b, 0.42, 0.42, 0.56, 0.5, 0.4, 0x8a9a7a, 0x4a3a2a, 0.22); door(b, 0.42, 0.672, 0.26, 0.12, 0x3a4a2a);
+        b.push(["b", C.wood, 0.42, 0.44, 0.69, 0.2, 0.08, 0.02]); rows(b, 0.12, 0.76, 0.76, 0.18, 2, 0x8aa05a, 0.08); for (let k = 0; k < 3; k++) b.push(["c", [0x5a8a5a, 0x8a5a8a, 0xa08a4a][k], 0.78, 0.03, 0.2 + k * 0.12, 0.06, 0.08, 0.06]);
+        return { body: b, glow: [["b", C.win, 0.25, 0.2, 0.672, 0.1, 0.1, 0.01], ["b", 0x8ff0a0, 0.42, 0.46, 0.701, 0.06, 0.04, 0.01]] }; },
+      radio: () => { const b = [], g = []; hut(b, 0.3, 0.6, 0.42, 0.4, 0.3, 0x8a8a80, 0x5a5a58, 0.12); door(b, 0.3, 0.802, 0.22, 0.1);
+        for (let k = 0; k < 8; k++) b.push(["b", C.red, 0.72, k * 0.18, 0.35, 0.12 - k * 0.01, 0.02, 0.02], ["b", 0xd0ccc0, 0.72, k * 0.18 + 0.09, 0.35, 0.11 - k * 0.01, 0.02, 0.02]);
+        for (const [dx, dz] of [[-0.06, -0.06], [0.06, -0.06], [0, 0.06]]) b.push(["b", 0x8a8a80, 0.72 + dx * (1), 0, 0.35 + dz, 0.015, 1.5, 0.015, 0, -dz * 0.3, dx * 0.3]);
+        return { body: b, glow: [["s", 0xff4030, 0.72, 1.5, 0.35, 0.05, 0.05, 0.05], ["b", 0x70e0ff, 0.38, 0.14, 0.802, 0.08, 0.06, 0.01]] }; },
+      inn: () => { const b = [], g = []; ground(b, 2, 0x6a5a40); b.push(["b", C.woodL, 0.9, 0, 0.8, 1.4, 0.45, 0.9], ["b", 0xc8c0a8, 0.9, 0.45, 0.8, 1.44, 0.4, 0.94], ["r", 0x5a4a38, 0.9, 0.85, 0.8, 1.56, 0.34, 1.06]);
+        chimney(b, 1.4, 0.7, 0.9, 0.4, C.brick); door(b, 0.9, 1.252, 0.32, 0.16); b.push(["c", C.wood, 1.25, 0.3, 1.3, 0.015, 0.3, 0.015, 0, 0, Math.PI / 2], ["b", 0xc8a060, 1.38, 0.2, 1.3, 0.14, 0.1, 0.01]);
+        b.push(["b", C.wood, 1.6, 0, 1.6, 0.4, 0.04, 0.2]); for (let k = 0; k < 2; k++) b.push(["b", 0x8a6a4a, 1.5 + k * 0.2, 0.12, 1.7, 0.06, 0.12, 0.3]);
+        return { body: b, glow: [0.45, 0.7, 1.1, 1.35].flatMap(x => [["b", C.win, x, 0.18, 1.252, 0.12, 0.12, 0.01], ["b", C.win, x, 0.58, 1.272, 0.12, 0.12, 0.01]]) }; },
+      tradepost: () => { const b = [], g = []; b.push(["b", C.woodL, 0.45, 0, 0.4, 0.6, 0.3, 0.42], ["b", 0x8a6440, 0.45, 0.3, 0.62, 0.66, 0.03, 0.06], ["b", 0x9a3a2a, 0.45, 0.5, 0.65, 0.7, 0.012, 0.3, 0, -0.25]);
+        for (const x of [0.15, 0.75]) b.push(["c", C.wood, x, 0, 0.78, 0.025, 0.5, 0.025]); crate(b, 0.2, 0.85, 0.12); crate(b, 0.82, 0.25, 0.14); b.push(["c", 0x9a8a5a, 0.85, 0, 0.6, 0.1, 0.14, 0.1]);
+        b.push(["b", 0x6a6a68, 0.45, 0.33, 0.55, 0.04, 0.1, 0.04], ["b", 0x6a6a68, 0.45, 0.43, 0.55, 0.2, 0.01, 0.01]); return { body: b, glow: g }; },
+
+      sniper: () => { const b = [], g = []; for (const [x, z] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) b.push(["b", C.wood, x, 0, z, 0.05, 1.1, 0.05, 0, (0.5 - z) * 0.15, (x - 0.5) * 0.15]);
+        b.push(["b", C.woodL, 0.5, 1.1, 0.5, 0.7, 0.04, 0.7]); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; b.push(["b", 0xa89870, 0.5 + Math.cos(a) * 0.28, 1.14, 0.5 + Math.sin(a) * 0.28, 0.2, 0.1, 0.12, -a + Math.PI / 2]); }
+        b.push(["r", 0x5a5a40, 0.5, 1.4, 0.5, 0.74, 0.12, 0.74], ["c", C.wood, 0.5, 1.24, 0.5, 0.02, 0.16, 0.02]); for (let k = 0; k < 6; k++) b.push(["b", C.wood, 0.5, 0.15 + k * 0.17, 0.82, 0.2, 0.015, 0.015]); return { body: b, glow: g }; },
+      pillbox: () => { const b = [], g = []; b.push(["c", C.concD, 0.5, 0, 0.5, 0.8, 0.36, 0.8], ["c", 0x8a8378, 0.5, 0.36, 0.5, 0.86, 0.08, 0.86]);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; b.push(["b", 0x1e1a16, 0.5 + Math.cos(a) * 0.4, 0.22, 0.5 + Math.sin(a) * 0.4, 0.12, 0.04, 0.02, -a + Math.PI / 2]); }
+        b.push(["c", 0x3a3a38, 0.5, 0.25, 0.92, 0.025, 0.2, 0.025, 0, Math.PI / 2]); for (let k = 0; k < 5; k++) b.push(["b", 0xa89870, 0.2 + k * 0.15, 0, 0.06, 0.14, 0.08, 0.08]); return { body: b, glow: g }; },
+      gate: () => { const b = [], g = []; for (const x of [0.18, 0.82]) b.push(["b", 0x8a8378, x, 0, 0.5, 0.3, 0.9, 0.3], ["b", 0x6e695f, x, 0.9, 0.5, 0.36, 0.06, 0.36], ["r", 0x5a4a38, x, 0.96, 0.5, 0.36, 0.16, 0.36]);
+        b.push(["b", C.wood, 0.5, 0.7, 0.5, 0.4, 0.08, 0.2]); for (let k = 0; k < 6; k++) b.push(["b", 0x3a3a38, 0.36 + k * 0.056, 0, 0.5, 0.02, 0.64, 0.02]); b.push(["b", 0x3a3a38, 0.5, 0.3, 0.5, 0.36, 0.02, 0.02]); return { body: b, glow: [["s", 0xffc060, 0.18, 0.75, 0.66, 0.04, 0.04, 0.04], ["s", 0xffc060, 0.82, 0.75, 0.66, 0.04, 0.04, 0.04]] }; },
+      mortar: () => { const b = [], g = []; ground(b, 1, 0x5a4a38); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; b.push(["b", 0xa89870, 0.5 + Math.cos(a) * 0.36, 0, 0.5 + Math.sin(a) * 0.36, 0.2, 0.14, 0.1, -a + Math.PI / 2], ["b", 0x9a8a60, 0.5 + Math.cos(a) * 0.36, 0.14, 0.5 + Math.sin(a) * 0.36, 0.2, 0.08, 0.1, -a + Math.PI / 2 + 0.2]); }
+        b.push(["b", 0x4a4a48, 0.5, 0, 0.5, 0.16, 0.03, 0.16], ["c", 0x4a5030, 0.5, 0.02, 0.5, 0.07, 0.36, 0.07, 0, -0.6], ["b", 0x3a3a38, 0.5, 0, 0.62, 0.02, 0.14, 0.02, 0, 0.4]); for (let k = 0; k < 4; k++) b.push(["c", 0x5a5a40, 0.2 + k * 0.05, 0, 0.2, 0.04, 0.12, 0.04]); return { body: b, glow: g }; },
+      radar: () => { const b = [], g = []; ground(b, 2, 0x6e695f); b.push(["b", C.concD, 0.6, 0, 1.4, 0.8, 0.5, 0.6], ["b", 0x5a5a58, 0.6, 0.5, 1.4, 0.84, 0.04, 0.64], ["c", C.metal, 1.2, 0, 0.8, 0.3, 0.2, 0.3], ["t", 0x8a8a80, 1.2, 0.2, 0.8, 0.16, 0.6, 0.16]);
+        return { body: b, glow: [["b", 0x70e0ff, 0.6, 0.25, 1.705, 0.3, 0.1, 0.01], ["s", 0xff4030, 1.2, 0.95, 0.8, 0.04, 0.04, 0.04]], anim: [{ parts: [["b", 0xd0ccc0, 0, 0.05, 0, 0.9, 0.3, 0.04, 0, 0.3], ["b", 0x6a6a68, 0, 0, -0.06, 0.08, 0.08, 0.12]], pivot: [1.2, 0.8, 0.8], axis: "y", speed: 1.2 }] }; },
+    };
+  })();
+  Object.assign(MODELS, M2);
   // Height of a model, for scaffolds
   const HEIGHT = { leacher: 0.7, wclean: 0.75, haul: 0.6, fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
 
+  Object.assign(HEIGHT, { trailer: 0.5, bunk: 0.62, cabin: 0.66, terrace: 1.3, dome: 0.85, bunker: 0.6, manor: 1.3, trapper: 0.5, smokehouse: 0.8, piggery: 0.5, goats: 0.45, bees: 0.3,
+    greenhouse: 0.9, paddy: 0.4, fishfarm: 0.4, algae: 1.0, cistern: 0.6, still: 0.2, boiler: 0.5, borehole: 1.0, lumberyard: 0.6, salvage: 0.6, sorter: 0.35, smelter: 1.5, foundry: 1.3,
+    toolsmith: 0.6, forester: 0.5, silo: 1.3, vault: 0.6, charcoal: 0.7, biogas: 0.6, watermill: 0.7, solar: 0.4, geothermal: 1.1, centrifuge: 0.85, electronics: 0.95,
+    library: 1.2, observatory: 0.9, university: 2.1, chapel: 1.3, park: 0.4, pit: 0.6, theatre: 1.3, bath: 1.0, apothecary: 0.65, radio: 1.55, inn: 1.3, tradepost: 0.55,
+    sniper: 1.55, pillbox: 0.45, gate: 1.1, mortar: 0.4, radar: 1.0 });
   const geoms = {}; // key -> { body, glow, anim: [{geom, pivot, axis, speed}] }
   R.model = k => {
     if (geoms[k]) return geoms[k];
@@ -1709,6 +1895,15 @@
     scrubber: { mode: "post", tool: "wrench" }, reactor: { mode: "post", tool: "wrench" }, workshop: { mode: "post", tool: "hammer", fx: 0x9a948a },
     clinic: { mode: "post", tool: null }, hospital: { mode: "post", tool: null },
     leacher: { mode: "post", tool: "pick", fx: 0x6a5a44 }, wclean: { mode: "post", tool: "wrench" },
+    lumberyard: { mode: "mine", tool: "axe", carry: "wood", res: ["wood"], fx: 0x8a6238 }, salvage: { mode: "mine", tool: "pick", carry: "scrap", res: ["scrap", "wood"], fx: 0x9a948a },
+    trapper: { mode: "roam", tool: "rifle", carry: "meat", res: ["food"], wild: true }, fishfarm: { mode: "post", tool: "rod", carry: "fish", res: ["food"] },
+    piggery: { mode: "post", tool: "hoe", carry: "meat", res: ["food"] }, goats: { mode: "field", tool: "hoe", carry: "food", res: ["food"] }, bees: { mode: "field", tool: "hoe", carry: "food", res: ["food"] },
+    greenhouse: { mode: "post", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 }, paddy: { mode: "post", tool: "hoe", carry: "food", res: ["food"] },
+    smokehouse: { mode: "post", tool: "axe", carry: "meat", res: ["food"] }, algae: { mode: "post", tool: "wrench", carry: "food", res: ["food"] }, borehole: { mode: "post", tool: "wrench", carry: "water", res: ["water"] },
+    sorter: { mode: "post", tool: "pick", carry: "scrap", res: ["scrap"], fx: 0x9a948a }, smelter: { mode: "post", tool: "hammer", fx: 0x9a948a }, foundry: { mode: "post", tool: "hammer" },
+    toolsmith: { mode: "post", tool: "hammer" }, forester: { mode: "post", tool: "hoe" }, charcoal: { mode: "post", tool: "axe", fx: 0x8a6238 }, biogas: { mode: "post", tool: "hoe" },
+    library: { mode: "post", tool: null }, observatory: { mode: "post", tool: null }, university: { mode: "post", tool: null }, apothecary: { mode: "post", tool: "hoe" },
+    sniper: { mode: "patrol", tool: "rifle" }, pillbox: { mode: "patrol", tool: "rifle" }, gate: { mode: "patrol", tool: "rifle" }, mortar: { mode: "patrol", tool: "rifle" },
   };
   const PER_BLD = 3, MAX_AGENTS = 140, MAX_DRAW = 420;
   // walkers live in world units; buildings and routes are in game tiles

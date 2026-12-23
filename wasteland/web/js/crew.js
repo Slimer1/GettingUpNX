@@ -215,7 +215,7 @@ window.ASH = window.ASH || {};
     const bk = bookings(G);
     const alive = new Set(G.blds);
 
-    const carp = G.tech.includes("carpentry") ? 1.25 : 1;
+    const carp = (G.tech.includes("carpentry") ? 1.25 : 1) * (A.techFx ? A.techFx(G).g.build : 1);
     const onSite = new Map(); for (const a of G.crew) if (a.site) onSite.set(a.site, (onSite.get(a.site) || 0) + 1);
     for (const a of G.crew) {
       if (a.role === "build") { builder(G, a, dt, bk, alive, onSite, carp); continue; }

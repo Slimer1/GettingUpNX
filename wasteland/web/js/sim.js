@@ -263,9 +263,10 @@
     for (const o of G.blds) {
       if (o.built < 1 && !o.upFrom) continue;
       const b = B[o.built < 1 ? o.upFrom : o.k]; // a building being upgraded still houses and stores
-      s.cap += (b.store || 0) * (G.tech && G.tech.includes("shelving") ? 1.25 : 1);
-      s.beds += b.house || 0;
-      if (b.comfort) s.comfort += b.house * b.comfort;
+      const tg = A.techFx ? A.techFx(G).g : { store: 1, beds: 1, comfort: 1 };
+      s.cap += (b.store || 0) * (G.tech && G.tech.includes("shelving") ? 1.25 : 1) * tg.store;
+      s.beds += Math.round((b.house || 0) * tg.beds);
+      if (b.comfort) s.comfort += b.house * b.comfort * tg.comfort;
     }
   };
 
@@ -324,16 +325,17 @@
 
     // --- power
     let made = 0, use = 0;
+    const TF = A.techFx(G), TG = TF.g;
     for (const o of done) {
       const b = B[o.k];
       if (!o.on || !b.power) continue;
-      if (b.power < 0) use -= b.power;
+      if (b.power < 0) use -= b.power * TG.drain;
       else {
         let f = b.jobs ? o.staff / b.jobs : 1;
         if (o.k === "windmill") f *= 0.7 + 0.3 * Math.sin(G.day * 1.7 + o.id);
         // fuel has to be carried in: it burns what is in the building, not what is in the stores
         for (const r of A.ins(o.k)) if (!((o.inv || {})[r] > 0)) f = 0;
-        made += b.power * f * (G.tech.includes("engines") ? 1.2 : 1) * (o.k === "reactor" && G.tech.includes("fusion") ? 1.5 : 1);
+        made += b.power * f * TF.of(o.k).power * (G.tech.includes("engines") ? 1.2 : 1) * (o.k === "reactor" && G.tech.includes("fusion") ? 1.5 : 1);
       }
     }
     s.power = made; s.powerUse = use;
@@ -363,6 +365,7 @@
       if (b.make?.food && has("crops")) f *= 1.2;
       if (b.make?.food && b.soil && has("irrigation")) f *= 1.15;
       if (b.trade && has("trade")) f *= 1.4;
+      const tf = TF.of(o.k); f *= tf.make;
       if (b.wild) {
         let n = 0, tot = 0; const r = b.area, cx = o.x + o.s / 2, cy = o.y + o.s / 2;
         for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(W.h, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W.w, cx + r); x++) {
@@ -384,7 +387,7 @@
         else if (wr > 40) o.note = "The water here is radioactive";
       }
       if (b.mine && o.dry) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
-      const useK = r => (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "iso" && o.k === "reactor" && has("fusion") ? 0.5 : 1);
+      const useK = r => tf.use * (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "iso" && o.k === "reactor" && has("fusion") ? 0.5 : 1);
       // inputs come from the building's own stock, which workers and haulers fill from the stores
       const stock = b.jobs ? (o.inv ||= {}) : res;
       if (b.use) for (const [r, v] of Object.entries(b.use)) {
@@ -397,7 +400,7 @@
       if (crew) {
         // workers make these goods piece by piece and carry them to a store (crew.js): here only the pace is set
         o.rate = {};
-        for (const [r, v] of Object.entries(b.make || {})) { const k = r === "iso" ? o.radF || 0 : 1; o.rate[r] = v * f * k; rates[r] += v * f * k; }
+        for (const [r, v] of Object.entries(b.make || {})) { const k = r === "iso" ? (b.scrub ? o.radF || 0 : 1) * TG.iso : 1; o.rate[r] = v * f * k; rates[r] += v * f * k; }
         if (b.mine === "scrap") rates.wood += b.make.scrap * f * 0.3;
       } else if (b.mine) {
         const want = b.make[b.mine] * f * dt;
@@ -411,13 +414,13 @@
         // what this building made since its workers last "delivered" it (shown as +N when they bring it home)
         o.made ||= {}; o.made[r] = (o.made[r] || 0) + v * f * dt;
       }
-      if (b.purify) purify += b.purify * f * (has("filters") ? 1.5 : 1);
+      if (b.purify) purify += b.purify * f * (has("filters") ? 1.5 : 1) * TG.purify;
       if (b.clean) rainClean += b.make.water * f * (o.k === "waterworks" ? Math.max(0, 1 - (o.waterRad || 0) / 120) : 1); // filters can't keep up with hot water
       if (o.k === "pump") pumpWater += b.make.water * f;
-      if (b.heal) healCap += b.heal * f * (has("medicine") ? 1.5 : 1);
-      if (b.joy) joy += b.joy * (b.jobs ? f : 1);
-      if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1)) * (has("walls") ? 1.25 : 1);
-      if (b.trade) { const c = (2 + G.pop * 0.25) * f; gain(G, "caps", c * dt); rates.caps += c; }
+      if (b.heal) healCap += b.heal * f * (has("medicine") ? 1.5 : 1) * TG.heal;
+      if (b.joy) joy += b.joy * (b.jobs ? f : 1) * TG.joy;
+      if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1) * tf.make) * (has("walls") ? 1.25 : 1) * TG.def * tf.def;
+      if (b.trade) { const c = (2 + G.pop * 0.25) * f * TG.caps; gain(G, "caps", c * dt); rates.caps += c; }
       if (b.plant) plant(G, o, f * dt);
       if (b.scrub) A.scrubArea(G, o, b.scrub, f * dt * (has("decon") ? 3 : 1));
       o.eff = f;
@@ -450,7 +453,7 @@
     let wrad = 0, wvol = 0; for (const o of done) if (o.waterRad != null && (o.k === "pump" || o.k === "waterworks")) { const v = (B[o.k].make.water || 0) * (o.eff || 0); wrad += o.waterRad * v; wvol += v; }
     s.waterRad = wvol ? wrad / wvol : 0;
     const sickRate = pop * (0.035 * dirty + 0.04 * Math.min(1, s.waterRad / 120) * Math.min(1, wvol / Math.max(1, s.drink)) * (1 - Math.min(1, purify / Math.max(1, wvol))) + 0.12 * radX * (has("decon") ? 0.5 : 1) + (storm ? 0.03 : 0)) * (has("medicine") ? 0.75 : 1);
-    G.frac.sick += sickRate * dt;
+    G.frac.sick += sickRate * TG.sick * dt;
     while (G.frac.sick >= 1 && G.sick < G.pop) { G.frac.sick -= 1; G.sick++; }
     if (G.sick > 0) {
       const heal = Math.min(G.sick, (1 + healCap) * dt, res.meds);
@@ -497,7 +500,7 @@
     G.wellTarget = wt;
     G.well += (wt - G.well) * Math.min(1, dt * 0.6);
     // old age: people live longer when they live well
-    G.frac.age = (G.frac.age || 0) + pop / A.lifespan(G.well) * dt;
+    G.frac.age = (G.frac.age || 0) + pop / (A.lifespan(G.well) + TG.life) * dt;
     while (G.frac.age >= 1 && G.pop > 0) {
       G.frac.age -= 1; G.pop--; G.deaths++; G.sick = Math.min(G.sick, G.pop);
       A.say(G, pick(OLD_AGE), "");
@@ -643,7 +646,7 @@
     if (why) return why;
     const t = A.TECH.find(x => x.id === id);
     G.res.research -= t.cost; G.tech.push(id);
-    A.say(G, `Your scholars worked out ${t.name.toLowerCase()}. ${t.desc}`, "good");
+    A.say(G, `Your scholars worked out ${t.name}. ${t.desc}`, "good");
     A.recount(G);
     return "";
   };

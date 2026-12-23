@@ -201,3 +201,6 @@ details .row { margin: 8px 0; }
 .cinfo b { font-size: 19px; }
 .cinfo .row { margin-top: 8px; gap: 8px; flex-wrap: wrap; }
 .cinfo p { margin: 3px 0; }
+.techtabs { gap: 6px; margin: 8px 0; }
+.techtabs button { padding: 6px 10px; font-size: 15px; }
+.techtabs small { opacity: 0.8; font-size: 12px; margin-left: 2px; }
