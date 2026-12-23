@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.15.0";
+  A.VERSION = "0.15.1";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -149,7 +149,7 @@ window.ASH = window.ASH || {};
   const SIZE = {
     hub: 6, hall: 6, townhall: 6, cityhall: 6,
     tent: 1, shack: 2, house: 3, flats: 4, tower: 4,
-    rain: 2, pump: 2, fisher: 2, garden: 4, hunter: 3, cellar: 3, coop: 3, well: 2, condenser: 2, purifier: 3, farm: 8, orchard: 6, waterworks: 5, hydro: 5,
+    rain: 2, pump: 2, fisher: 2, garden: 4, hunter: 3, cellar: 3, coop: 3, well: 1, condenser: 2, purifier: 3, farm: 8, orchard: 6, waterworks: 5, hydro: 5,
     scav: 3, lumber: 3, haul: 3, store: 3, generator: 3, workshop: 4, nursery: 3, windmill: 2, depot: 5, reactor: 8,
     archive: 3, lab: 5, clinic: 3, bar: 3, market: 5, school: 5, scrubber: 2, leacher: 3, wclean: 3, hospital: 6, capitol: 9,
     watch: 2, turret: 2, barracks: 5,

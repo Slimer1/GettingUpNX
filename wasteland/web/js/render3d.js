@@ -1644,7 +1644,7 @@
   // The goods they "deliver" are what the simulation really produced since the last delivery.
   // People: a jointed figure. The body (tinted per person) and the head are drawn whole; arms and legs swing from the
   // shoulders and hips. Sizes are for the whole figure before it is scaled by PS.
-  const PS = 0.5, HIP = 0.15, SHO = 0.275, LEG = 0.15, ARM = 0.13;
+  const PS = 1, HIP = 0.15, SHO = 0.275, LEG = 0.15, ARM = 0.13;
   const walkGeo = merge([
     ["t", 0xffffff, 0, HIP - 0.005, 0, 0.13, 0.15, 0.09, 0, 0, Math.PI], // jacket, wider at the shoulders
     ["b", 0x3a3026, 0, HIP - 0.01, 0, 0.12, 0.025, 0.085], // belt
