@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.10.0";
+  A.VERSION = "0.11.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };

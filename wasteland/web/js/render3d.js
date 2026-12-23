@@ -959,7 +959,7 @@
     smoke.length = 0;
     for (const k of ["ghostGroup", "selBox", "ring", "walkMesh", "legMesh", "limbMesh", "armMesh", "partMesh", "foot", "smoke", "flame", "flame2"]) if (R[k]) { R.scene.remove(R[k]); R[k] = null; }
     for (const g of [R.toolMesh, R.carryMesh]) for (const k in g || {}) R.scene.remove(g[k]);
-    R.toolMesh = R.carryMesh = null; R.parts = []; R.popups = [];
+    R.toolMesh = R.carryMesh = null; R.parts = []; R.popups = []; R.drawList = null; R.crewVis.clear();
     R.walkers = [];
     R.water = R.ground = R.overlay = null;
   };
@@ -1603,7 +1603,7 @@
     purifier: { mode: "post", tool: "wrench" },
     watch: { mode: "patrol", tool: "rifle" }, barracks: { mode: "patrol", tool: "rifle" },
   };
-  const PER_BLD = 3, MAX_AGENTS = 140;
+  const PER_BLD = 3, MAX_AGENTS = 140, MAX_DRAW = 420;
   // walkers live in world units; buildings and routes are in game tiles
   const tileObj = (x, y) => { const tx = Math.floor(x * GR), ty = Math.floor(y * GR); return { x: tx, y: ty, s: 1, id: "t" + (ty * 10000 + tx) }; };
   const tileAt = (tx, ty) => ({ x: Math.floor(tx), y: Math.floor(ty), s: 1, id: "t" + (Math.floor(ty) * 10000 + Math.floor(tx)) });
@@ -1649,7 +1649,7 @@
     const nb = Math.min(sites.length * 3, G.stats.builders || 0, 30);
     for (let i = 0; i < nb && total < MAX_AGENTS; i++, total++) want.set("b" + i, { role: "build" });
     for (const o of G.blds) {
-      if (o.built < 1 || !o.staff || total >= MAX_AGENTS) continue;
+      if (o.built < 1 || !o.staff || total >= MAX_AGENTS || A.crewMode(o.k)) continue; // producers' workers are real (crew.js)
       for (let i = 0; i < Math.min(o.staff, PER_BLD) && total < MAX_AGENTS; i++, total++) want.set("w" + o.id + ":" + i, { role: "work", bld: o });
     }
     const idle = Math.min(12, Math.max(0, Math.floor((G.stats.idle || 0) + G.pop * 0.05)));
@@ -1768,21 +1768,61 @@
     if (a.state === "walk" && a.arrived) { a.arrived = false; a.state = "stay"; a.t = 10 + Math.random() * 25; }
   }
 
+  // The real workers (crew.js) as figures: where they are, what they hold, what they're doing
+  const CARRY_OF = { wood: "wood", scrap: "scrap", water: "water", parts: "scrap", meds: "food", food: "food" };
+  R.crewVis = new Map();
+  function syncCrew(G, dt) {
+    const seen = new Set(), out = [];
+    const lag = Math.min(0.003, G.lag || 0); // days not yet simulated: walkers are drawn that far along
+    for (const a of G.crew || []) {
+      seen.add(a.id);
+      let p = R.crewVis.get(a.id);
+      if (!p) { p = { key: "k" + a.id, role: "crew", c: WCOL[a.id % WCOL.length], phase: Math.random() * 6, swingPh: Math.random() * 6, dir: a.dir || 0, swing: 0, swingHit: () => false }; R.crewVis.set(a.id, p); }
+      const kind = KIND[a.o.k] || { tool: "wrench" }, mode = A.crewMode(a.o.k), W = R.W0;
+      const nx = (a.x + a.vx * lag) * TS, ny = (a.y + a.vy * lag) * TS;
+      if (p.x != null) p.phase += Math.min(0.3, Math.hypot(nx - p.x, ny - p.y)) * 40;
+      p.x = nx; p.y = ny; p.walking = !!a.pts; p.state = a.st === "work" ? "work" : "walk";
+      p.tool = kind.tool;
+      // the main thing in the load decides what is drawn; the count is exact
+      let best = null, n = 0; for (const r in a.load) { n += a.load[r]; if (!best || a.load[r] > a.load[best]) best = r; }
+      // the load goes up on their head when they set off with it; while working it waits in a pile at their feet
+      p.carry = n && a.pts ? (best === "food" && kind.carry ? kind.carry : CARRY_OF[best] || "scrap") : null; p.carryN = n;
+      p.pile = !a.pts && n ? (best === "food" && kind.carry ? kind.carry : CARRY_OF[best] || "scrap") : null;
+      p.swing = 0;
+      if (p.walking) p.dir = a.dir;
+      else if (a.st === "work") {
+        if (mode === "mine" && a.tgt >= 0) { const tx = tc(a.tgt % W.w), ty = tc((a.tgt / W.w) | 0); p.dir = Math.atan2(tx - p.x, ty - p.y); }
+        else if (mode === "post") { const c = ctr(a.o); p.dir = Math.atan2(c.x - p.x, c.y - p.y); }
+        if (a.busy) p.swing = mode === "mine" ? 1 : mode === "field" ? 0.6 : mode === "post" ? 0.4 : 0;
+        if (p.swing && kind.fx && p.swingHit()) burst(p.x + Math.sin(p.dir) * 0.08, p.y + Math.cos(p.dir) * 0.08, R.heightAt(p.x, p.y), kind.fx, mode === "mine" ? 3 : 2);
+      }
+      out.push(p);
+    }
+    for (const id of R.crewVis.keys()) if (!seen.has(id)) R.crewVis.delete(id);
+    R.drawList = R.walkers.concat(out);
+    // what they made and what they put away, exactly
+    for (const e of G.fx || []) {
+      if (e.t === "piece") { const r = A.RES.find(q => q.id === e.r); R.popups.push({ x: e.x * TS, y: e.y * TS, text: "+1", col: r ? r.col : "#f3e2a8", t: 0, small: true }); }
+      else if (e.t === "drop") { const parts = Object.entries(e.load).map(([r, v]) => `+${v} ${r}`); R.popups.push({ x: e.x * TS, y: e.y * TS, text: parts.join("  "), t: 0 }); }
+    }
+    if (G.fx) G.fx.length = 0;
+    if (R.popups.length > 80) R.popups.splice(0, R.popups.length - 80);
+  }
   function drawWalkers(dt) {
-    const n = Math.min(MAX_AGENTS, R.walkers.length);
+    const list = R.drawList || R.walkers, n = Math.min(MAX_DRAW, list.length);
     if (!R.walkMesh) {
       const mk = (geo, mat, cap, shadow = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.castShadow = shadow; m.frustumCulled = false; R.scene.add(m); return m; };
-      R.walkMesh = mk(walkGeo, walkMat, MAX_AGENTS); R.legMesh = mk(headGeo, toolMat, MAX_AGENTS);
-      R.limbMesh = mk(legGeo, toolMat, MAX_AGENTS * 2); R.armMesh = mk(armGeo, walkMat, MAX_AGENTS * 2);
-      R.toolMesh = {}; for (const k in TOOLS) R.toolMesh[k] = mk(TOOLS[k], toolMat, MAX_AGENTS);
-      R.carryMesh = {}; for (const k in CARRY) R.carryMesh[k] = mk(CARRY[k], toolMat, MAX_AGENTS);
+      R.walkMesh = mk(walkGeo, walkMat, MAX_DRAW); R.legMesh = mk(headGeo, toolMat, MAX_DRAW);
+      R.limbMesh = mk(legGeo, toolMat, MAX_DRAW * 2); R.armMesh = mk(armGeo, walkMat, MAX_DRAW * 2);
+      R.toolMesh = {}; for (const k in TOOLS) R.toolMesh[k] = mk(TOOLS[k], toolMat, MAX_DRAW);
+      R.carryMesh = {}; for (const k in CARRY) R.carryMesh[k] = mk(CARRY[k], toolMat, MAX_DRAW * 4);
       R.partMesh = mk(partGeo, partMat, 260, false);
     }
     const m = new M4(), base = new M4(), j = new M4(), rx = new M4(), q = new Q(), up = new V3(0, 1, 0), tc = {}, cc = {}, sc = new V3(PS, PS, PS);
     for (const k in TOOLS) tc[k] = 0; for (const k in CARRY) cc[k] = 0;
     let k = 0, l = 0;
     const limb = (mesh, idx, x, y, ang, side) => { j.copy(base).multiply(m.makeTranslation(x, y, 0)).multiply(rx.makeRotationX(ang)); mesh.setMatrixAt(idx, j); if (side !== undefined && mesh === R.armMesh) mesh.setColorAt(idx, side); return j; };
-    for (const a of R.walkers) {
+    for (const a of list) {
       if (k >= n) break;
       if (!a.walking && (a.state === "rest" || a.state === "x")) continue; // indoors
       if (a.role === "commute" && a.state === "stay") continue;
@@ -1813,8 +1853,13 @@
         hand.multiply(m.makeTranslation(0, -ARM - 0.015, 0)).multiply(rx.makeRotationX(tool === "rod" ? 2.2 : tool === "rifle" ? 1.2 : Math.PI / 2)).multiply(m.makeScale(0.67, 0.67, 0.67));
         R.toolMesh[tool].setMatrixAt(tc[tool]++, hand);
       }
-      if (a.carry && CARRY[a.carry]) {
-        j.copy(body).multiply(m.makeTranslation(0, SHO + 0.17, 0.02)).multiply(m.makeScale(0.7, 0.7, 0.7));
+      // the load, one piece on top of another: what they carry is what they made
+      if (a.pile && CARRY[a.pile]) for (let c = 0; c < Math.min(4, a.carryN || 1); c++) {
+        j.copy(base).multiply(m.makeTranslation(0.09 + (c % 2) * 0.05, 0.02 + Math.floor(c / 2) * 0.04, -0.06)).multiply(rx.makeRotationY(1.2 + c * 0.5)).multiply(m.makeScale(0.6, 0.6, 0.6));
+        R.carryMesh[a.pile].setMatrixAt(cc[a.pile]++, j);
+      }
+      if (a.carry && CARRY[a.carry]) for (let c = 0; c < Math.min(4, a.carryN || 1); c++) {
+        j.copy(body).multiply(m.makeTranslation((c % 2 - 0.5) * 0.02, SHO + 0.17 + c * 0.055, 0.02)).multiply(rx.makeRotationY(c * 0.7)).multiply(m.makeScale(0.7, 0.7, 0.7));
         R.carryMesh[a.carry].setMatrixAt(cc[a.carry]++, j);
       }
     }
@@ -1835,8 +1880,9 @@
   }
   // advance tool swings; a "hit" is the moment the tool comes down
   function swingAll(dt, G) {
-    if (!G.speed) { for (const a of R.walkers) a.swingHit = () => false; return; }
-    for (const a of R.walkers) {
+    const list = R.drawList || R.walkers;
+    if (!G.speed) { for (const a of list) a.swingHit = () => false; return; }
+    for (const a of list) {
       const before = a.swingPh || 0;
       a.swingPh = before + (a.swing ? dt * (5 + Math.min(G.speed, 4)) : 0);
       const hit = a.swing && Math.floor(before / (Math.PI * 2)) !== Math.floor(a.swingPh / (Math.PI * 2));
@@ -2027,13 +2073,16 @@
     }
     if (G && R.popups.length) {
       g.font = "700 15px 'Barlow Condensed', sans-serif"; g.textAlign = "center";
-      R.popups = R.popups.filter(p => (p.t += R.lastDt) < 2.6);
+      R.popups = R.popups.filter(p => (p.t += R.lastDt) < (p.small ? 1.4 : 2.6));
+      const near = R.cam.z > 3;
       for (const p of R.popups) {
-        const q = R.toScreen(p.x, p.y, 1.2 + p.t * 0.5);
+        if (p.small && !near) continue;
+        const life = p.small ? 1.4 : 2.6, q = R.toScreen(p.x, p.y, p.small ? 0.3 + p.t * 0.35 : 1.2 + p.t * 0.5);
         if (q.behind) continue;
-        g.globalAlpha = Math.min(1, (2.6 - p.t) * 1.5);
+        g.font = p.small ? "700 12px 'Barlow Condensed', sans-serif" : "700 15px 'Barlow Condensed', sans-serif";
+        g.globalAlpha = Math.min(1, (life - p.t) * 1.5);
         g.fillStyle = "rgba(10,8,6,0.8)"; g.fillText(p.text, q.x + 1, q.y + 1);
-        g.fillStyle = "#f3e2a8"; g.fillText(p.text, q.x, q.y);
+        g.fillStyle = p.col || "#f3e2a8"; g.fillText(p.text, q.x, q.y);
       }
       g.globalAlpha = 1;
     }
@@ -2056,7 +2105,7 @@
     lighting(G);
     if (G) {
       flattenNew(G); drawBuildings(G);
-      swingAll(dt, G); updateWalkers(G, dt); drawWalkers(G.speed ? dt : 0);
+      updateWalkers(G, dt); syncCrew(G, dt); swingAll(dt, G); drawWalkers(G.speed ? dt : 0);
       drawPlacement(G, ui); drawSelection(G, ui);
     } else {
       for (const k in pools) pools[k].mesh.count = 0;

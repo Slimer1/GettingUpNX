@@ -542,6 +542,7 @@
     if (G && G.speed > 0 && $("modal").hidden) {
       acc += dt * G.speed / A.DAY_SECONDS;
       while (acc > 0.002) { A.step(G, 0.002); acc -= 0.002; }
+      G.lag = acc; // workers are drawn this far ahead of the last step
     } else acc = 0;
     if (!G && !ui.pick && world) R.cam.rot += dt * 0.05;
     if (spin) { const st = Math.sign(spin) * Math.min(Math.abs(spin), dt * 4); R.cam.rot += st; spin -= st; }

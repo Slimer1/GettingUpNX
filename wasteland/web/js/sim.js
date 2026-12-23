@@ -271,6 +271,7 @@
     o.cur = best < 0 ? null : best;
     return best < 0 ? 0 : take(G, best, amount);
   }
+  A.takePiece = (G, i) => take(G, i, 1);
   function take(G, i, amount) {
     const W = G.world;
     const t = Math.min(W.amt[i], amount), before = W.amt[i];
@@ -359,14 +360,20 @@
         if (need > 0 && res[r] < need) { f *= res[r] / need; o.note = `Out of ${r}`; }
       }
       if (b.use) for (const [r, v] of Object.entries(b.use)) { res[r] = Math.max(0, res[r] - v * useK(r) * f * dt); rates[r] -= v * useK(r) * f; }
-      if (b.mine) {
+      const crew = A.crewMode && A.crewMode(o.k);
+      if (crew) {
+        // workers make these goods piece by piece and carry them to a store (crew.js): here only the pace is set
+        o.rate = {};
+        for (const [r, v] of Object.entries(b.make)) { o.rate[r] = v * f; rates[r] += v * f; }
+        if (b.mine === "scrap") rates.wood += b.make.scrap * f * 0.3;
+      } else if (b.mine) {
         const want = b.make[b.mine] * f * dt;
         const got = want > 0 ? harvest(G, o, b.mine === "scrap" ? [T.RUIN_L, T.RUIN_D] : [T.FOREST, T.SCRUB], want) : 0;
         if (want > 0 && got === 0) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
         f = want > 0 ? f * got / want : 0;
         if (b.mine === "scrap" && got) { gain(G, "wood", got * 0.3); rates.wood += b.make.scrap * f * 0.3; o.made ||= {}; o.made.wood = (o.made.wood || 0) + got * 0.3; }
       }
-      if (b.make) for (const [r, v] of Object.entries(b.make)) {
+      if (b.make && !crew) for (const [r, v] of Object.entries(b.make)) {
         gain(G, r, v * f * dt); rates[r] += v * f;
         // what this building made since its workers last "delivered" it (shown as +N when they bring it home)
         o.made ||= {}; o.made[r] = (o.made[r] || 0) + v * f * dt;
@@ -382,6 +389,7 @@
       if (b.scrub) scrubRad(G, o, f * dt * (has("decon") ? 3 : 1));
       o.eff = f;
     }
+    if (A.crewStep) A.crewStep(G, dt);
     def += G.pop * 0.2;
     s.def = def;
 
@@ -594,7 +602,7 @@
     const preset = A.PRESET_IDS.includes(W.id);
     return {
       v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)),
-      craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: G.res, pop: G.pop, sick: G.sick, happy: G.happy,
+      craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: (() => { const r = { ...G.res }, l = A.crewLoads ? A.crewLoads(G) : {}; for (const k in l) r[k] = (r[k] || 0) + l[k]; return r; })(), pop: G.pop, sick: G.sick, happy: G.happy,
       deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
   };
