@@ -31,31 +31,109 @@
   };
   A.noise = (x, y, s, oct = 4) => { let t = 0, amp = 1, f = 1, n = 0; for (let i = 0; i < oct; i++) { t += smooth(x * f, y * f, s + i * 17) * amp; n += amp; amp *= 0.5; f *= 2; } return t / n; };
 
-  // Turn a raw map record into the live grid the game uses.
+  // Turn a raw map record into the live grid the game uses. Source maps have one cell per GRID x GRID game tiles; they
+  // are split finer here: land cover gets ragged natural edges, shores are rounded, old roads become thin lines along
+  // their middles and the elevation is interpolated.
   A.buildWorld = (d, seed = 7) => {
-    const w = d.w, h = d.h, n = w * h;
-    const elev = d.elev instanceof Uint8Array ? d.elev : unb64(d.elev);
-    const cover = d.cover instanceof Uint8Array ? new Uint8Array(d.cover) : unb64(d.cover);
-    const road = d.road instanceof Uint8Array ? new Uint8Array(d.road) : unb64(d.road);
+    const G3 = A.GRID, ow = d.w, oh = d.h, w = ow * G3, h = oh * G3, n = w * h;
+    const oElev = d.elev instanceof Uint8Array ? d.elev : unb64(d.elev);
+    const oCover = d.cover instanceof Uint8Array ? d.cover : unb64(d.cover);
+    const oRoad = d.road instanceof Uint8Array ? d.road : unb64(d.road);
+    const elev = new Uint8Array(n), cover = new Uint8Array(n), road = new Uint8Array(n);
+    const oc = (x, y) => oCover[Math.max(0, Math.min(oh - 1, y)) * ow + Math.max(0, Math.min(ow - 1, x))];
+    const bil = (f, ox, oy) => {
+      const x0 = Math.floor(ox), y0 = Math.floor(oy), fx = ox - x0, fy = oy - y0;
+      const a = f(x0, y0), b = f(x0 + 1, y0), c = f(x0, y0 + 1), e = f(x0 + 1, y0 + 1);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+    };
+    const oe = (x, y) => oElev[Math.max(0, Math.min(oh - 1, y)) * ow + Math.max(0, Math.min(ow - 1, x))];
+    // thin water (canals, streams: no 2 x 2 block of water) is drawn as smoothed lines further down, not as blobs
+    const wat = (x, y) => x >= 0 && y >= 0 && x < ow && y < oh && oCover[y * ow + x] === T.WATER;
+    const thin = new Uint8Array(ow * oh);
+    for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) if (wat(x, y)) {
+      let blk = false; for (const [ax, ay] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (wat(x + ax, y + ay) && wat(x + ax + 1, y + ay) && wat(x + ax, y + ay + 1) && wat(x + ax + 1, y + ay + 1)) blk = true;
+      if (!blk) thin[y * ow + x] = 1;
+    }
+    const ow8 = (x, y) => { const cx = Math.max(0, Math.min(ow - 1, x)), cy = Math.max(0, Math.min(oh - 1, y)); return oCover[cy * ow + cx] === T.WATER && !thin[cy * ow + cx] ? 1 : 0; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, ox = (x + 0.5) / G3 - 0.5, oy = (y + 0.5) / G3 - 0.5;
+      elev[i] = Math.round(bil(oe, ox, oy));
+      // water: a rounded outline through the source cells, roughened a little
+      const wf = bil(ow8, ox, oy) + (A.noise(x / 5, y / 5, 31, 2) - 0.5) * 0.3;
+      if (wf > 0.46) { cover[i] = T.WATER; continue; }
+      // land: sample the source a jittered distance away, so borders between kinds of ground wander
+      const jx = ox + 0.5 + (A.noise(x / 6, y / 6, 51, 3) - 0.5) * 1.5, jy = oy + 0.5 + (A.noise(x / 6, y / 6, 77, 3) - 0.5) * 1.5;
+      let best = T.DIRT, bd = 1e9;
+      for (let yy = Math.floor(jy) - 1; yy <= Math.floor(jy) + 1; yy++) for (let xx = Math.floor(jx) - 1; xx <= Math.floor(jx) + 1; xx++) {
+        const c = oc(xx, yy); if (c === T.WATER) continue;
+        const dd = (Math.max(xx, Math.min(xx + 1, jx)) - jx) ** 2 + (Math.max(yy, Math.min(yy + 1, jy)) - jy) ** 2;
+        if (dd < bd) { bd = dd; best = c; }
+      }
+      cover[i] = best;
+    }
+    // water that only touches at a corner in the source still joins up
+    const isOW = (x, y) => x >= 0 && y >= 0 && x < ow && y < oh && oCover[y * ow + x] === T.WATER && !thin[y * ow + x];
+    for (let y = 0; y < oh - 1; y++) for (let x = 0; x < ow; x++) for (const dx of [1, -1]) {
+      if (!isOW(x, y) || !isOW(x + dx, y + 1) || isOW(x + dx, y) || isOW(x, y + 1)) continue;
+      const fx = dx > 0 ? (x + 1) * G3 - 1 : x * G3 - 1, fy = (y + 1) * G3 - 1;
+      for (let yy = fy; yy <= fy + 1; yy++) for (let xx = fx; xx <= fx + 1; xx++) if (xx >= 0 && xx < w) cover[yy * w + xx] = T.WATER;
+    }
+    // thin lines through the middles of source cells, with the stair-steps of the source smoothed out
+    const lines = (has, draw, segs) => {
+      const mid = (G3 - 1) / 2, nodes = new Map(), edges = [];
+      for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) if (has(x, y)) nodes.set(y * ow + x, { x: x * G3 + mid, y: y * G3 + mid, nb: [] });
+      for (const [k, nd] of nodes) {
+        const x = k % ow, y = (k / ow) | 0;
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+          if (!has(x + dx, y + dy)) continue; const j = (y + dy) * ow + x + dx;
+          if (dx && dy && (has(x + dx, y) || has(x, y + dy))) continue; // a corner is already joined the square way
+          nd.nb.push(j); nodes.get(j).nb.push(k); edges.push([k, j]);
+        }
+      }
+      for (let it = 0; it < 4; it++) {
+        const nx = new Map();
+        for (const [k, nd] of nodes) if (nd.nb.length === 2) { const a = nodes.get(nd.nb[0]), b = nodes.get(nd.nb[1]); nx.set(k, [nd.x * 0.5 + (a.x + b.x) * 0.25, nd.y * 0.5 + (a.y + b.y) * 0.25]); }
+        for (const [k, [x, y]] of nx) { const nd = nodes.get(k); nd.x = x; nd.y = y; }
+      }
+      for (const [ka, kb] of edges) {
+        const a = nodes.get(ka), b = nodes.get(kb);
+        if (segs) segs.push([a.x + 0.5, a.y + 0.5, b.x + 0.5, b.y + 0.5, Math.max(oRoad[ka], oRoad[kb])]);
+        let x0 = Math.round(a.x), y0 = Math.round(a.y); const x1 = Math.round(b.x), y1 = Math.round(b.y);
+        const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let err = dx - dy;
+        for (;;) { draw(x0, y0, ka, kb); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 > -dy) { err -= dy; x0 += sx; } if (e2 < dx) { err += dx; y0 += sy; } }
+      }
+      for (const [k, nd] of nodes) if (!nd.nb.length) draw(Math.round(nd.x), Math.round(nd.y), k, k);
+    };
+    // canals and streams: two tiles wide, joined to the wider water they run into
+    const setW = (x, y) => { if (x >= 0 && y >= 0 && x < w && y < h) cover[y * w + x] = T.WATER; };
+    lines((x, y) => x >= 0 && y >= 0 && x < ow && y < oh && oCover[y * ow + x] === T.WATER && (thin[y * ow + x] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => thin[(y + dy) * ow + x + dx] && x + dx >= 0 && y + dy >= 0 && x + dx < ow && y + dy < oh)),
+      (x, y) => { setW(x, y); setW(x + 1, y); setW(x, y + 1); setW(x + 1, y + 1); });
+    // old roads
+    const or = (x, y) => x >= 0 && y >= 0 && x < ow && y < oh ? oRoad[y * ow + x] : 0;
+    const setR = (x, y, v) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (v === 3 || road[i] !== 3) road[i] = Math.max(road[i] === 3 ? 0 : road[i], v) || v; };
+    const roadSegs = []; // the smoothed centre lines, for drawing the old roads as smooth strokes
+    lines(or, (x, y, ka, kb) => { const m = Math.max(oRoad[ka], oRoad[kb]); setR(x, y, m === 3 ? 3 : m === 2 ? 2 : 1); }, roadSegs);
+    for (let i = 0; i < n; i++) if (road[i]) road[i] = cover[i] === T.WATER ? 3 : road[i] === 3 ? 2 : road[i];
     const amt = new Uint8Array(n);   // scrap or wood left on the tile
     const rad = new Uint8Array(n);   // radiation 0..255
     const rnd = A.rng(seed + (d.id || "").length * 101);
+    const per = G3 * G3;
     for (let i = 0; i < n; i++) {
-      const t = A.TERRAIN[cover[i]];
-      amt[i] = Math.round((t.scrap || t.wood || 0) * (0.6 + rnd() * 0.8));
+      const t = A.TERRAIN[cover[i]], base = t.scrap || t.wood || 0;
+      amt[i] = base ? Math.max(1, Math.round(base * (0.6 + rnd() * 0.8) / per)) : 0;
     }
     // Blast sites: a few hot craters on the densest ruins, plus a glow on marshes.
     const dense = [];
     for (let i = 0; i < n; i++) if (cover[i] === T.RUIN_D || cover[i] === T.RUIN_L) dense.push(i);
     const craters = [];
-    const want = 3 + Math.floor(rnd() * 3);
+    const want = 3 + Math.floor(rnd() * 3), M = 12 * G3;
     for (let k = 0; k < want * 20 && craters.length < want; k++) {
       const pool = dense.length ? dense : [Math.floor(rnd() * n)];
       const i = pool[Math.floor(rnd() * pool.length)];
       const x = i % w, y = (i / w) | 0;
-      if (x < 12 || y < 12 || x > w - 12 || y > h - 12) continue;
-      if (craters.some(c => Math.hypot(c.x - x, c.y - y) < 40)) continue;
-      craters.push({ x, y, r: 6 + rnd() * 8 });
+      if (x < M || y < M || x > w - M || y > h - M) continue;
+      if (craters.some(c => Math.hypot(c.x - x, c.y - y) < 40 * G3)) continue;
+      craters.push({ x, y, r: (6 + rnd() * 8) * G3 });
     }
     for (const c of craters) {
       const R = c.r * 2.2;
@@ -63,18 +141,23 @@
         for (let x = Math.max(0, Math.floor(c.x - R)); x <= Math.min(w - 1, c.x + R); x++) {
           const dd = Math.hypot(x - c.x, y - c.y) / R;
           if (dd >= 1) continue;
-          const i = y * w + x, v = Math.round(255 * (1 - dd) ** 1.6 * (0.8 + A.noise(x / 4, y / 4, 3, 2) * 0.4));
+          const i = y * w + x, v = Math.round(255 * (1 - dd) ** 1.6 * (0.8 + A.noise(x / (4 * G3), y / (4 * G3), 3, 2) * 0.4));
           rad[i] = Math.min(255, Math.max(rad[i], v));
-          if (dd < 0.28 && cover[i] !== T.WATER) { cover[i] = T.ROCK; amt[i] = 0; road[i] = 0; }
+          if (dd < 0.28 + (A.noise(x / 4, y / 4, 9, 2) - 0.5) * 0.08 && cover[i] !== T.WATER) { cover[i] = T.ROCK; amt[i] = 0; road[i] = 0; }
         }
     }
     for (let i = 0; i < n; i++) {
       if (cover[i] === T.MARSH) rad[i] = Math.max(rad[i], 50);
       if (cover[i] === T.WATER) rad[i] = Math.max(rad[i], 30);
     }
+    const places = (d.places || []).map(p => ({ ...p, x: p.x * G3, y: p.y * G3 }));
     return { id: d.id, name: d.name, blurb: d.blurb, lat: d.lat, lon: d.lon, tile: d.tile || 50, w, h, elev, cover, road, amt, rad,
-      places: d.places || [], craters, emin: d.emin, emax: d.emax, src: d };
+      places, craters, roadSegs, emin: d.emin, emax: d.emax, src: d };
   };
+
+  // Byte runs, to keep saves small: pairs of (count, value)
+  A.rle = a => { const out = []; for (let i = 0; i < a.length;) { const v = a[i]; let k = 1; while (k < 255 && i + k < a.length && a[i + k] === v) k++; out.push(k, v); i += k; } return Uint8Array.from(out); };
+  A.unrle = (b, n) => { const a = new Uint8Array(n); let j = 0; for (let i = 0; i + 1 < b.length && j < n; i += 2) { a.fill(b[i + 1], j, Math.min(n, j + b[i])); j += b[i]; } return a; };
 
   // Random wasteland, for play with no real place.
   A.randomMap = seed => {

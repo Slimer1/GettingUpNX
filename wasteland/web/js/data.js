@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.8.0";
+  A.VERSION = "0.9.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -133,6 +133,16 @@ window.ASH = window.ASH || {};
 
   // Which buildings appear in which order in each category
   A.ORDER = Object.keys(A.B).filter(k => A.B[k] && A.B[k].cat !== "none");
+
+  // The map grid: each tile of the source maps is split into GRID x GRID game tiles. Footprints, work areas and land
+  // radii above are written in source-map tiles and scaled here, so a 1-tile shack covers 3 x 3 game tiles.
+  A.GRID = 3;
+  for (const b of Object.values(A.B)) { b.u = b.size; if (!b.line) b.size *= A.GRID; if (b.area) b.area *= A.GRID; }
+  for (const t of A.TIERS) t.radius *= A.GRID;
+  // line tools are painted one fine tile at a time
+  Object.assign(A.B.road, { cost: { scrap: 0.4 }, build: 0.02 });
+  Object.assign(A.B.wall, { cost: { scrap: 1 }, build: 0.07, def: 0.2 });
+  A.hubC = G => ({ x: G.hub.x + A.B.hub.size / 2, y: G.hub.y + A.B.hub.size / 2 });
 
   A.DAY_SECONDS = 288; // real seconds per game day at 1x: one real second is five game minutes
   A.START = { food: 40, water: 40, wood: 40, scrap: 30, parts: 0, meds: 4, caps: 50, research: 0 };

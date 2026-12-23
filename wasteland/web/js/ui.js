@@ -3,7 +3,7 @@
   const A = ASH, B = A.B, R = A.R, T = A.T;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const SAVE = "ashland.save.v1";
+  const SAVE = "ashland.save.v2", GR = A.GRID, TS = 1 / A.GRID, HS = () => B.hub.size;
   const ui = A.ui = { rot: 0, cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: false };
   let G = null, world = null, lastSave = 0;
 
@@ -63,29 +63,30 @@
     R.setWorld(world);
     show("choose", false);
     ui.pick = bestSpot(world);
-    R.cam.x = ui.pick.x + 1; R.cam.y = ui.pick.y + 1; R.cam.z = 1.2; R.clampCam();
+    R.cam.x = (ui.pick.x + HS() / 2) * TS; R.cam.y = (ui.pick.y + HS() / 2) * TS; R.cam.z = 1.2; R.clampCam();
     $("pickName").textContent = world.name;
     show("pickBar");
     pickInfo();
   }
   // Suggest a camp spot with water, wood and ruins nearby and little radiation
   function bestSpot(W) {
-    let best = { x: W.w / 2 - 1, y: W.h / 2 - 1 }, bs = -1e9;
-    for (let y = 15; y < W.h - 15; y += 3) for (let x = 15; x < W.w - 15; x += 3) {
+    let best = { x: W.w / 2 - HS() / 2, y: W.h / 2 - HS() / 2 }, bs = -1e9;
+    for (let y = 15 * GR; y < W.h - 15 * GR; y += 3 * GR) for (let x = 15 * GR; x < W.w - 15 * GR; x += 3 * GR) {
       const s = scoreSpot(W, x, y); if (s > bs) { bs = s; best = { x, y }; }
     }
     return best;
   }
   function survey(W, x, y) {
-    const r = A.TIERS[0].radius, out = { water: 0, wood: 0, ruin: 0, farm: 0, rad: 0, n: 0, blocked: false };
-    for (let yy = y - r; yy <= y + r + 1; yy++) for (let xx = x - r; xx <= x + r + 1; xx++) {
-      if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h || (xx - x - 0.5) ** 2 + (yy - y - 0.5) ** 2 > r * r) continue;
+    const r = A.TIERS[0].radius, hs = HS(), cx = x + hs / 2, cy = y + hs / 2, out = { water: 0, wood: 0, ruin: 0, farm: 0, rad: 0, n: 0, blocked: false };
+    for (let yy = Math.floor(cy - r); yy <= cy + r; yy++) for (let xx = Math.floor(cx - r); xx <= cx + r; xx++) {
+      if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h || (xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2 > r * r) continue;
       const i = yy * W.w + xx, c = W.cover[i]; out.n++;
       if (c === T.WATER) out.water++; if (c === T.FOREST || c === T.SCRUB) out.wood++; if (c === T.RUIN_L || c === T.RUIN_D) out.ruin++; if (c === T.FARM) out.farm++;
       out.rad += W.rad[i];
     }
-    for (let yy = y; yy < y + 2; yy++) for (let xx = x; xx < x + 2; xx++) if (W.cover[yy * W.w + xx] === T.WATER) out.blocked = true;
+    for (let yy = y; yy < y + hs; yy++) for (let xx = x; xx < x + hs; xx++) if (W.cover[yy * W.w + xx] === T.WATER) out.blocked = true;
     out.rad /= Math.max(1, out.n);
+    for (const k of ["water", "wood", "ruin", "farm"]) out[k] /= GR * GR; // in source-map tiles, so the thresholds below hold
     return out;
   }
   const scoreSpot = (W, x, y) => { const s = survey(W, x, y); if (s.blocked) return -1e9; return Math.min(s.water, 12) * 3 + Math.min(s.wood, 40) * 1.5 + Math.min(s.ruin, 60) + s.farm * 0.8 - s.rad * 2; };
@@ -124,7 +125,7 @@
   function startGame(g) {
     G = A.G = g; world = g.world;
     R.setWorld(world); R.walkers = []; R.hidePick();
-    R.cam.x = G.hub.x + 1; R.cam.y = G.hub.y + 1; R.cam.z = 2.6; R.clampCam();
+    const hc = A.hubC(G); R.cam.x = hc.x * TS; R.cam.y = hc.y * TS; R.cam.z = 2.6; R.clampCam();
     show("title", false); show("choose", false); show("hud");
     ui.cat = "home"; ui.place = null; ui.sel = null; $("info").hidden = true; placeBar();
     $("hName").textContent = world.name;
@@ -229,7 +230,7 @@
     const b = B[k];
     if (b.tier > G.tier) { toast(`${b.name} unlocks when you become a ${A.TIERS[b.tier].name}.`, "warn"); return; }
     ui.place = ui.place === k ? null : k; ui.sel = null; ui.line = null; ui.hx = null; ui.locked = false; $("info").hidden = true;
-    if (ui.place) { ui.hx = Math.round(R.cam.x - b.size / 2); ui.hy = Math.round(R.cam.y - b.size / 2); }
+    if (ui.place) { ui.hx = Math.round(R.cam.x * GR - b.size / 2); ui.hy = Math.round(R.cam.y * GR - b.size / 2); }
     placeBar(); buildCards();
   }
   // Placing a building is two steps: tap to put the outline down, then drag it, nudge it with the arrows,
@@ -276,7 +277,7 @@
     else { ui.locked = false; buildCards(); }
     placeBar();
   }
-  const inGhost = t => fine() && ui.hx != null && t.x >= ui.hx - 0.25 && t.x < ui.hx + B[ui.place].size + 0.25 && t.y >= ui.hy - 0.25 && t.y < ui.hy + B[ui.place].size + 0.25;
+  const inGhost = t => fine() && ui.hx != null && t.x >= ui.hx - 0.75 && t.x < ui.hx + B[ui.place].size + 0.75 && t.y >= ui.hy - 0.75 && t.y < ui.hy + B[ui.place].size + 0.75;
 
   // info sheet for a building
   function info() {
@@ -298,8 +299,8 @@
       if (b.power) h += stat(b.power > 0 ? "Power made" : "Power used", Math.abs(b.power));
       if (b.def) h += stat("Defence", b.def);
       if (b.soil) { let f = 0; for (let y = o.y; y < o.y + o.s; y++) for (let x = o.x; x < o.x + o.s; x++) f += A.TERRAIN[world.cover[y * world.w + x]].fert; h += stat("Soil", Math.round(f / o.s / o.s * 100) + "%"); }
-      if (b.mine) { let left = 0; const r = b.area; for (let y = o.y - r; y <= o.y + r; y++) for (let x = o.x - r; x <= o.x + r; x++) { if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x - o.x) ** 2 + (y - o.y) ** 2 > r * r) continue; const i = y * world.w + x, c = world.cover[i]; if (b.mine === "scrap" ? (c === T.RUIN_L || c === T.RUIN_D) : (c === T.FOREST || c === T.SCRUB)) left += world.amt[i]; } h += stat(b.mine === "scrap" ? "Scrap left nearby" : "Wood left nearby", left); }
-      const rad = world.rad[o.y * world.w + o.x]; if (rad > 20) h += stat("Radiation here", rad > 120 ? "deadly" : rad > 60 ? "high" : "low");
+      if (b.mine) { let left = 0; const r = b.area, cx = o.x + o.s / 2, cy = o.y + o.s / 2; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > r * r) continue; const i = y * world.w + x, c = world.cover[i]; if (b.mine === "scrap" ? (c === T.RUIN_L || c === T.RUIN_D) : (c === T.FOREST || c === T.SCRUB)) left += world.amt[i]; } h += stat(b.mine === "scrap" ? "Scrap left nearby" : "Wood left nearby", left); }
+      const rad = world.rad[(o.y + (o.s >> 1)) * world.w + o.x + (o.s >> 1)]; if (rad > 20) h += stat("Radiation here", rad > 120 ? "deadly" : rad > 60 ? "high" : "low");
     }
     // upgrade offer
     const up = o.built >= 1 && b.up, nb = up && B[up];
@@ -424,13 +425,13 @@
   function dragTiles(k, a, b) {
     const ax = Math.floor(a.x), ay = Math.floor(a.y), bx = Math.floor(b.x), by = Math.floor(b.y), out = [];
     if (B[k].rect) {
-      const x0 = Math.max(Math.min(ax, bx), ax - 14), x1 = Math.min(Math.max(ax, bx), ax + 14), y0 = Math.max(Math.min(ay, by), ay - 14), y1 = Math.min(Math.max(ay, by), ay + 14);
+      const L = 10 * GR, x0 = Math.max(Math.min(ax, bx), ax - L), x1 = Math.min(Math.max(ax, bx), ax + L), y0 = Math.max(Math.min(ay, by), ay - L), y1 = Math.min(Math.max(ay, by), ay + L);
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ x, y });
       return out;
     }
     if (Math.abs(bx - ax) >= Math.abs(by - ay)) for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) out.push({ x, y: ay });
     else for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) out.push({ x: ax, y });
-    return out.slice(0, 60);
+    return out.slice(0, 50 * GR);
   }
   cv.addEventListener("pointerdown", e => {
     cv.setPointerCapture(e.pointerId);
@@ -482,9 +483,9 @@
   cv.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); drag = null; pinch = null; ui.line = null; });
   cv.addEventListener("wheel", e => {
     e.preventDefault();
-    const r = cv.getBoundingClientRect(), before = R.toTile(e.clientX - r.left, e.clientY - r.top);
+    const r = cv.getBoundingClientRect(), before = R.toWorld(e.clientX - r.left, e.clientY - r.top);
     R.cam.z *= Math.exp(-e.deltaY * 0.0015); R.clampCam();
-    const after = R.toTile(e.clientX - r.left, e.clientY - r.top);
+    const after = R.toWorld(e.clientX - r.left, e.clientY - r.top);
     R.cam.x += before.x - after.x; R.cam.y += before.y - after.y; R.clampCam();
   }, { passive: false });
   let spin = 0;
@@ -493,7 +494,7 @@
 
   function tap(t, onGhost) {
     if (ui.pick) {
-      ui.pick = { x: Math.max(1, Math.min(world.w - 3, Math.floor(t.x - 0.5))), y: Math.max(1, Math.min(world.h - 3, Math.floor(t.y - 0.5))) };
+      const hs = HS(); ui.pick = { x: Math.max(1, Math.min(world.w - hs - 1, Math.round(t.x - hs / 2))), y: Math.max(1, Math.min(world.h - hs - 1, Math.round(t.y - hs / 2))) };
       pickInfo(); return;
     }
     if (!G) return;

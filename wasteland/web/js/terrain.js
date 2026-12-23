@@ -176,16 +176,16 @@
   // ---------- the ground shader ----------
   // Each tile's kind of ground picks a painted layer; neighbouring layers blend through a noisy, height-aware edge.
   // Steep slopes turn to rock, roads and yards come from the painted road canvas, and the layer heights give the surface bumps.
-  K.groundMaterial = ({ standard, cover, roads, w, h, scale }) => {
+  K.groundMaterial = ({ standard, cover, roads, w, h, grid = 1, scale }) => {
     const M = standard ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 }) : new THREE.MeshLambertMaterial({ vertexColors: true });
-    const U = { uLayers: { value: K.layers(standard ? 512 : 256) }, uCover: { value: cover }, uRoads: { value: roads }, uNoise: { value: K.noise() }, uMap: { value: new THREE.Vector2(w, h) }, uScale: { value: scale }, uBump: { value: standard ? 1.0 : 0.7 }, uTexN: { value: standard ? 512 : 256 } };
+    const U = { uLayers: { value: K.layers(standard ? 512 : 256) }, uCover: { value: cover }, uRoads: { value: roads }, uNoise: { value: K.noise() }, uMap: { value: new THREE.Vector2(w, h) }, uGrid: { value: grid }, uScale: { value: scale }, uBump: { value: standard ? 1.0 : 0.7 }, uTexN: { value: standard ? 512 : 256 } };
     M.userData.U = U;
     M.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vWN;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-uniform highp sampler2DArray uLayers; uniform sampler2D uCover; uniform sampler2D uRoads; uniform sampler2D uNoise; uniform vec2 uMap; uniform float uScale; uniform float uBump; uniform float uTexN;
+uniform highp sampler2DArray uLayers; uniform sampler2D uCover; uniform sampler2D uRoads; uniform sampler2D uNoise; uniform vec2 uMap; uniform float uGrid; uniform float uScale; uniform float uBump; uniform float uTexN;
 varying vec3 vW; varying vec3 vWN;
 float covAt(vec2 c) { ivec2 q = ivec2(clamp(c, vec2(0.0), uMap - 1.0)); return floor(texelFetch(uCover, q, 0).r * 255.0 + 0.5); }
 vec3 pnArb(vec3 sp, vec3 sn, vec2 dH, float fd) { vec3 sx = dFdx(sp), sy = dFdy(sp); vec3 r1 = cross(sy, sn), r2 = cross(sn, sx); float det = dot(sx, r1) * fd; vec3 gr = sign(det) * (dH.x * r1 + dH.y * r2); return normalize(abs(det) * sn - gr); }`)
@@ -193,7 +193,7 @@ vec3 pnArb(vec3 sp, vec3 sn, vec2 dH, float fd) { vec3 sx = dFdx(sp), sy = dFdy(
 vec2 P = vW.xz;
 vec4 nzA = texture2D(uNoise, P * 0.17);
 vec4 nzB = texture2D(uNoise, P * 0.019 + vec2(0.37, 0.71));
-vec2 Q = P + (nzA.rg - 0.5) * 0.85 - 0.5;
+vec2 Q = P * uGrid + (nzA.rg - 0.5) * 0.7 - 0.5;
 vec2 ci = floor(Q), cf = fract(Q);
 float l00 = covAt(ci), l10 = covAt(ci + vec2(1.0, 0.0)), l01 = covAt(ci + vec2(0.0, 1.0)), l11 = covAt(ci + vec2(1.0, 1.0));
 vec2 tuv = P * uScale;
@@ -212,7 +212,7 @@ gC.rgb = mix(gC.rgb, gL.rgb, 0.4 * smoothstep(0.25, 0.75, nzB.a));
 gC.rgb *= 0.84 + nzB.b * 0.32;
 float rk = smoothstep(0.9, 0.66, vWN.y);
 if (rk > 0.001) { vec4 rr = texture(uLayers, vec3(vec2(P.x + P.y, vW.y * 2.2) * uScale * 1.2, 8.0)); gC = mix(gC, rr, rk); }
-vec4 rd = texture2D(uRoads, vec2(P.x / uMap.x, 1.0 - P.y / uMap.y));
+vec4 rd = texture2D(uRoads, vec2(P.x * uGrid / uMap.x, 1.0 - P.y * uGrid / uMap.y));
 if (rd.a > 0.004) { float gr = texture(uLayers, vec3(tuv * 2.7, ${K.GRIT}.0)).r; gC.rgb = mix(gC.rgb, rd.rgb * (0.74 + gr * 0.52), rd.a); gC.a = mix(gC.a, 0.3 + gr * 0.35, rd.a); }
 float gH = gC.a;
 diffuseColor.rgb *= gC.rgb;`)
@@ -264,8 +264,8 @@ if (bf > 0.001) normal = pnArb(-vViewPosition, normal, vec2(dFdx(gH), dFdy(gH)) 
       }
       for (const i of this.fixList) { const t = this.fixed[i] + this.boost * (this.outlet && this.outlet[i] ? 0.35 : 1); d[i] = Math.max(0, t - b[i]); }
       for (const s of this.sinks) d[s.i] = Math.max(0, d[s.i] - s.rate * dt);
-      // floodwater soaks away and lakes settle back, slowly
-      const d0 = this.d0; if (d0) for (let k = 0; k < list.length; k++) { const i = list[k], ex = d[i] - d0[i]; if (ex > 0) d[i] -= ex * 0.02 * dt + (d0[i] < 0.01 ? 0.003 * dt : 0); if (d[i] < 0) d[i] = 0; }
+      // floodwater soaks away and lakes settle back, slowly; rivers and lakes that run low are topped up by groundwater
+      const d0 = this.d0; if (d0) for (let k = 0; k < list.length; k++) { const i = list[k], ex = d[i] - d0[i]; if (ex > 0) d[i] -= ex * 0.02 * dt + (d0[i] < 0.01 ? 0.003 * dt : 0); else if (d0[i] > 0.03) d[i] -= ex * 0.04 * dt; if (d[i] < 0) d[i] = 0; }
     }
   }
   K.WaterSim = WaterSim;
