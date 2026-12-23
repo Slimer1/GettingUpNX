@@ -161,6 +161,8 @@
     research: '<path d="M9 3h6v2h-1v4.6l5.4 8.6A2 2 0 0 1 17.7 21H6.3a2 2 0 0 1-1.7-2.8L10 9.6V5H9z"/><path d="M7.2 16h9.6" stroke="#1b1610" stroke-width="1.2" opacity=".45"/><circle cx="10.5" cy="18" r="1" fill="#1b1610" opacity=".5"/><circle cx="13.5" cy="17.5" r=".8" fill="#1b1610" opacity=".5"/>',
     build: '<path d="M13 3l6 6-2.2 2.2-2-2L8 16l-2-2 6.8-6.8-1.9-1.9z"/><path d="M7.5 15.5l-4 4 1.5 1.5 4-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
     job: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5.5h6V8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 13h18" stroke="#1b1610" stroke-width="1.2" opacity=".5"/>',
+    iso: '<path d="M8 3h8v3l-1 1v12a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V7L8 6z"/><circle cx="12" cy="13" r="3.2" fill="#1b1610"/><path d="M12 13l-1.9-2.6M12 13l1.9-2.6M12 13v3" stroke="currentColor" stroke-width="1.3"/>',
+    well: '<path d="M12 20.5l-1.3-1.2C5.6 14.7 3 12.3 3 8.9 3 6.1 5.1 4 7.8 4c1.6 0 3.1.7 4.2 1.9C13.1 4.7 14.6 4 16.2 4 18.9 4 21 6.1 21 8.9c0 3.4-2.6 5.8-7.7 10.4z"/><path d="M6 11h3l1.5-3 2 6 1.5-3h4" stroke="#1b1610" stroke-width="1.5" fill="none" stroke-linejoin="round"/>',
     storage: '<path d="M3 8l9-4 9 4v11H3z"/><rect x="7" y="11" width="10" height="8" fill="#1b1610" opacity=".35"/><path d="M7 13.5h10M7 16h10" stroke="#1b1610" stroke-width="1" opacity=".5"/>',
   };
   const icon = (k, col) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:${col}" fill="currentColor">${ICONS[k] || ""}</svg>`;
@@ -168,7 +170,7 @@
   A.icon = icon;
 
   // ---------- HUD ----------
-  const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "caps", "research"];
+  const RES_SHOW = ["food", "water", "wood", "scrap", "parts", "meds", "iso", "caps", "research"];
   function hud() {
     const s = G.stats, r = s.rates || {};
     const day = Math.floor(G.day) + 1, mins = Math.floor((G.day % 1) * 1440), hr = Math.floor(mins / 60), mn = Math.floor(mins % 60 / 5) * 5;
@@ -180,9 +182,12 @@
     let h = chip("#e8d8b0", `${G.pop}/${s.beds}`, { t: "people" }, "", "People / beds (tap for details)", "people", "pop");
     h += chip(w.jobless ? "#e8b64a" : "#9cc65a", w.jobless, { t: w.open > 0 ? `${w.open} jobs open` : w.jobless ? "no job" : "all working" }, w.idle > 0 && w.idle >= G.pop * 0.25 ? "warn" : "", "Settlers without a job (tap for details)", "jobless", "pop");
     h += chip(G.happy > 60 ? "#9cc65a" : G.happy > 35 ? "#e8b64a" : "#e0563e", Math.round(G.happy) + "%", { t: "happy" }, G.happy < 30 ? "alert" : "", "Happiness", G.happy >= 40 ? "happy" : "sad");
+    const wl = G.well ?? 10;
+    h += chip(wl >= 13 ? "#9cc65a" : wl >= 8 ? "#e8b64a" : "#e0563e", `${Math.round(wl)}/${A.WELL_MAX}`, { t: "wellbeing" }, wl < 6 ? "alert" : "", "Wellbeing: higher means faster work and longer lives (tap for details)", "well", "well");
     if (G.sick >= 1) h += chip("#e0605a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick", "sick");
     for (const k of RES_SHOW) {
       if (k === "research" && !G.res.research && !(s.rates || {}).research && !G.tech.length) continue;
+      if (k === "iso" && !G.res.iso && !G.blds.some(o => o.k === "scrubber" || o.k === "reactor")) continue;
       const v = G.res[k] || 0, low = (k === "food" || k === "water") && v < G.pop * 1.5;
       h += chip(resCol(k), Math.floor(v), k === "caps" ? { t: "caps" } : k === "research" ? { t: `+${(r.research || 0).toFixed(1)}/d`, c: r.research > 0 ? "up" : "" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name, k);
     }
@@ -231,12 +236,49 @@
     if (b.tier > G.tier) { toast(`${b.name} unlocks when you become a ${A.TIERS[b.tier].name}.`, "warn"); return; }
     ui.place = ui.place === k ? null : k; ui.sel = null; ui.line = null; ui.hx = null; ui.locked = false; $("info").hidden = true;
     if (ui.place) { ui.hx = Math.round(R.cam.x * GR - b.size / 2); ui.hy = Math.round(R.cam.y * GR - b.size / 2); }
-    placeBar(); buildCards();
+    placeBar(); buildCards(); descCard();
   }
+  // what a building does, before it is built: shown when it is picked in the build menu
+  const resIcon = (r, v) => `${icon(r, resCol(r))}${v} ${(A.RES.find(x => x.id === r) || { name: r }).name.toLowerCase()}`;
+  function facts(k) {
+    const b = B[k], f = [];
+    if (b.tool || b.line) return "";
+    f.push(`Size ${b.size}×${b.size}`);
+    if (b.jobs) f.push(`${b.jobs} worker${b.jobs > 1 ? "s" : ""}`);
+    if (b.make) f.push("Makes " + Object.entries(b.make).map(([r, v]) => resIcon(r, k === "scrubber" ? "up to " + v : v)).join(", ") + " a day");
+    if (b.use) f.push("Uses " + Object.entries(b.use).map(([r, v]) => resIcon(r, v)).join(", ") + " a day");
+    if (A.ins(k).length) f.push("Holds " + A.ins(k).map(r => A.inCap(k, r) + " " + r).join(", ") + " to work with");
+    if (A.outs(k).length) f.push("Holds " + A.outs(k).map(r => A.outCap(k, r) + " " + r).join(", ") + " until carried away");
+    if (b.haul) f.push(`Each hauler carries ${A.HAUL_CARRY} at a time`);
+    if (b.house) f.push(`${b.house} beds`);
+    if (b.store) f.push(`+${b.store} storage`);
+    if (b.power) f.push(b.power > 0 ? `Makes ${b.power} power` : `Needs ${-b.power} power`);
+    if (b.def) f.push(`Defence ${b.def}`);
+    if (b.joy) f.push(`+${b.joy} fun`);
+    if (b.heal) f.push(`Treats ${b.heal} sick a day`);
+    if (b.purify) f.push(`Cleans ${b.purify} water a day`);
+    if (b.area) f.push(`Works ${b.area} tiles around it`);
+    if (b.need === "shore") f.push("Must touch water");
+    if (b.soil) f.push("Best on good soil");
+    if (b.up) f.push(`Upgrades to ${B[b.up].name.toLowerCase()}`);
+    return f.map(x => `<span>${x}</span>`).join("");
+  }
+  function descCard() {
+    const el = $("bdesc"), k = ui.place;
+    el.hidden = !k;
+    if (!k) return;
+    const b = B[k];
+    if (el.dataset.k === k + ui.descShort) return;
+    el.dataset.k = k + ui.descShort;
+    el.innerHTML = `<b>${b.name}</b><p>${esc(b.desc || "")}</p><div class="facts">${facts(k)}</div>`;
+    el.classList.toggle("short", !!ui.descShort);
+  }
+  $("bdesc").onclick = () => { ui.descShort = !ui.descShort; descCard(); };
   // Placing a building is two steps: tap to put the outline down, then drag it, nudge it with the arrows,
   // or tap somewhere else, and confirm with Build (or by tapping the outline again).
   const fine = () => ui.place && !B[ui.place].line;
   function placeBar() {
+    descCard();
     const k = ui.place;
     $("placeBar").hidden = !k;
     if (!k) return;
@@ -249,7 +291,7 @@
     $("btnPlaceBuild").disabled = !!why && !why.startsWith("Clear");
     $("btnPlaceBuild").textContent = why.startsWith("Clear") ? "Clear it" : "Build";
   }
-  $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); };
+  $("btnPlaceDone").onclick = () => { ui.place = null; ui.line = null; placeBar(); buildCards(); descCard(); };
   // screen directions to tile steps, for the current camera angle
   function screenStep(dir) {
     const rot = R.cam.rot, v = { u: [-Math.sin(rot), -Math.cos(rot)], d: [Math.sin(rot), Math.cos(rot)], r: [Math.cos(rot), -Math.sin(rot)], l: [-Math.cos(rot), Math.sin(rot)] }[dir];
@@ -290,7 +332,12 @@
     else if (o.built < 1) h += `<p>Being built</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
     else {
       if (o.note) h += `<p class="note">${esc(o.note)}</p>`;
-      if (b.jobs) h += stat("Workers", `${o.staff} / ${b.jobs}`);
+      if (b.jobs) { const sl = o.slots ?? b.jobs; h += stat("Workers", `<span class="slots"><button id="iLess" aria-label="Fewer workers" ${sl <= 0 ? "disabled" : ""}>−</button>${o.staff} working · ${sl} wanted<button id="iMore" aria-label="More workers" ${sl >= b.jobs ? "disabled" : ""}>+</button></span>`); }
+      const inv = A.ins(o.k), outs = A.outs(o.k);
+      if (inv.length) h += stat("In stock to use", `<span class="stock">${inv.map(r => `<span>${icon(r, resCol(r))}${Math.floor((o.inv || {})[r] || 0)} / ${A.inCap(o.k, r)}</span>`).join("")}</span>`);
+      if (outs.length) h += stat("Made, waiting", `<span class="stock">${outs.map(r => `<span>${icon(r, resCol(r))}${Math.floor((o.out || {})[r] || 0)} / ${A.outCap(o.k, r)}</span>`).join("")}</span>`);
+      if (b.haul) { const busy = (G.crew || []).filter(a => a.o === o && a.job).length; h += stat("Haulers carrying", `${busy} of ${o.staff}`); }
+      if (b.scrub) h += stat("Isotopes", o.radF > 0.05 ? `${(3 * (o.radF || 0)).toFixed(1)} a day from the radiation here` : "none: the ground here is clean");
       if (b.jobs || b.make) h += stat("Working at", Math.round(o.eff * 100) + "%");
       if (b.make) h += stat("Makes", Object.entries(b.make).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
       if (b.use) h += stat("Uses", Object.entries(b.use).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
@@ -317,6 +364,8 @@
     if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
     el.hidden = false;
     const t = $("iToggle"); if (t) t.onclick = () => { o.on = !o.on; info(); };
+    const ls = $("iLess"); if (ls) ls.onclick = () => { o.slots = Math.max(0, (o.slots ?? b.jobs) - 1); A.step(G, 0); info(); };
+    const mr = $("iMore"); if (mr) mr.onclick = () => { o.slots = Math.min(b.jobs, (o.slots ?? b.jobs) + 1); A.step(G, 0); info(); };
     const tu = $("iTurn"); if (tu) tu.onclick = () => A.turn(G, o, 1);
     const rm = $("iRemove"); if (rm) rm.onclick = () => { const was = o.upFrom && o.built < 1; A.demolish(G, o.x, o.y); if (was) return info(); ui.sel = null; el.hidden = true; };
     const ub = $("iUp"); if (ub) ub.onclick = () => { const why = A.upgrade(G, o); if (why) tip(why); else toast(`Builders are turning it into a ${B[o.k].name.toLowerCase()}.`); info(); };
@@ -326,6 +375,19 @@
     };
     $("iClose").onclick = () => { ui.sel = null; el.hidden = true; };
   }
+
+  // tap the wellbeing chip: what people have and what they're missing
+  const WELL_NAMES = { food: ["Well fed", 3, "food in the stores"], water: ["Enough to drink", 3, "water in the stores"], clean: ["Clean water", 2, "purifiers, wells, rain catchers"], beds: ["A bed each", 2, "homes"], homes: ["Good homes", 2, "houses, flats and towers"], fun: ["Fun", 3, "saloons, markets, halls"], health: ["Healthy", 2, "clean water, low radiation, a clinic"], care: ["Medical care", 1, "a staffed clinic or hospital, and meds"], air: ["Clean air and ground", 2, "rad scrubbers, building away from radiation"] };
+  $("hRes").addEventListener("click", e => {
+    if (!e.target.closest("[data-chip=well]") || !G) return;
+    const P = G.wellParts || {};
+    const rows = Object.entries(WELL_NAMES).map(([k, [name, max, how]]) => { const v = P[k] || 0; return `<div class="stat wellrow"><span>${name}<small style="display:block;color:var(--dim);font-size:13px">${how}</small></span><span>${v.toFixed(1)} / ${max}</span></div>`; }).join("");
+    modal(`<header class="row"><h2>Wellbeing ${Math.round(G.well)} / ${A.WELL_MAX}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
+      <p>Each need your people have met adds to their wellbeing. Well people work and walk faster and live longer.</p>
+      <div class="sheetlike"><div class="stat"><span>Working speed</span><span>${Math.round(A.workSpeed(G.well) * 100)}%</span></div><div class="stat"><span>Life expectancy</span><span>${Math.round(A.lifespan(G.well))} days</span></div><div class="stat"><span>Heading towards</span><span>${(G.wellTarget ?? G.well).toFixed(1)}</span></div></div>
+      <div class="sheetlike">${rows}</div>
+      <div class="row"><button data-close="modal">OK</button></div>`);
+  });
 
   // tap the people or jobless chip: who is doing what
   $("hRes").addEventListener("click", e => {
@@ -409,7 +471,9 @@
       <p>The bombs fell long ago. You lead a handful of survivors into the ruins of a real city. Grow from a <b>Camp</b> to a <b>Settlement</b>, <b>Village</b>, <b>Town</b>, <b>City</b> and finally a <b>Nation</b>.</p>
       <h3>Keep people alive</h3><p>Each settler eats and drinks a little every day. Rain catchers give clean water; pumps by rivers give a lot of dirty water that makes people sick until you build a purifier. Gardens grow food best on old farmland.</p>
       <h3>Gather</h3><p>Scavenger posts strip nearby ruins for scrap; woodcutters cut dead trees. Both run out, so move on or plant a tree nursery. Ruins, trees and scrub must be cleared before you can build on them: pick Tools, Clear land, and drag a box. Builders clear it and you keep the scrap and wood. Every building gets a paved plot and footpaths that join up with its neighbours and with roads, and settlers prefer to walk on roads and paths.</p>
-      <h3>Workers</h3><p>Settlers fill jobs in buildings, food first. Anyone without a job builds. If nothing gets built, you need more people or fewer jobs; pause buildings you don't need.</p>
+      <h3>Workers</h3><p>Settlers fill jobs in buildings, food first. Anyone without a job builds. If nothing gets built, you need more people or fewer jobs: tap a building and use − and + to set how many work there, or pause it.</p>
+      <h3>Carrying</h3><p>Nothing moves by itself. Each building holds a little of what it needs and of what it makes. Workers carry supplies from the stores to their building, and carry what they make back to the stores; a building whose stock runs dry or fills up stops. A hauling post's haulers do nothing but carry, for every building, so the others can keep working. Stores near busy buildings save a lot of walking.</p>
+      <h3>Wellbeing</h3><p>Every need your people have met (food, water, clean water, beds, good homes, fun, health, care, clean air) adds to their wellbeing. High wellbeing means faster work and longer lives; tap the heart at the top to see what's missing.</p>
       <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Green glow on the map is radiation; don't live in it.</p>
       <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>
       <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom, twist two fingers (or the ⟲ ⟳ buttons, or Q and E) to turn it. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);

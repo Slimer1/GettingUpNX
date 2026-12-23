@@ -171,3 +171,19 @@ details .row { margin: 8px 0; }
 .tech.done { border-color: var(--good); opacity: 0.75; }
 .tech.locked { opacity: 0.55; }
 .tech em { color: var(--bad); font-style: normal; }
+
+/* what a building does, shown when it is picked in the build menu */
+.bdesc { margin: 0 8px 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(20, 16, 12, 0.92); font-size: 15px; line-height: 1.3; max-width: 640px; cursor: pointer; }
+.bdesc b { font-size: 17px; }
+.bdesc p { margin: 3px 0 5px; color: #e8dcc0; }
+.bdesc .facts { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dim); font-size: 14px; }
+.bdesc .facts span { white-space: nowrap; }
+.bdesc .facts .ico { width: 15px; height: 15px; vertical-align: -3px; }
+.bdesc.short p, .bdesc.short .facts { display: none; }
+.bdesc.short::after { content: " · tap for details"; color: var(--dim); font-size: 13px; }
+.stock { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.stock span { white-space: nowrap; }
+.stock .ico { width: 15px; height: 15px; vertical-align: -3px; }
+.slots { display: inline-flex; align-items: center; gap: 6px; }
+.slots button { min-width: 36px; min-height: 32px; padding: 0 6px; }
+.wellrow .bar1 { flex: 1; margin-left: 10px; max-width: 120px; }

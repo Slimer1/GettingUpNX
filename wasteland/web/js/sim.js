@@ -1,7 +1,7 @@
 // Ashland: the simulation. One game day = A.DAY_SECONDS real seconds at normal speed.
 (() => {
   const A = ASH, T = A.T, B = A.B;
-  const STORED = ["food", "water", "wood", "scrap", "parts", "meds"];
+  const STORED = ["food", "water", "wood", "scrap", "parts", "meds", "iso"];
   const PRIO = { food: 0, ind: 1, serv: 2, def: 3, home: 4 };
   const PRICE = { food: 2, water: 2, wood: 2, scrap: 2, parts: 9, meds: 12 };
   A.PRICE = PRICE;
@@ -230,6 +230,7 @@
     const b = B[o.k];
     for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) { G.occ[idx(G, xx, yy)] = 0; W.road[idx(G, xx, yy)] = PATH; G.dirty.push(idx(G, xx, yy)); }
+    if (A.emptyBuilding) A.emptyBuilding(G, o); // what was in its own stock goes back to the stores
     G.blds.splice(G.blds.indexOf(o), 1);
     G.roadVer++;
     A.recount(G);
@@ -299,7 +300,7 @@
     s.jobs = 0;
     const staffed = done.filter(o => B[o.k].jobs).sort((a, b) => (PRIO[B[a.k].cat] ?? 5) - (PRIO[B[b.k].cat] ?? 5));
     for (const o of staffed) {
-      const j = B[o.k].jobs; s.jobs += o.on ? j : 0;
+      const j = Math.min(B[o.k].jobs, o.slots ?? B[o.k].jobs); s.jobs += o.on ? j : 0; // the player can set fewer workers
       o.staff = o.on ? Math.min(j, free) : 0; free -= o.staff;
     }
     s.workers = able - s.builders - free;
@@ -315,8 +316,8 @@
       else {
         let f = b.jobs ? o.staff / b.jobs : 1;
         if (o.k === "windmill") f *= 0.7 + 0.3 * Math.sin(G.day * 1.7 + o.id);
-        if (b.use?.wood && res.wood <= 0) f = 0;
-        if (b.use?.parts && res.parts <= 0 && !(o.k === "reactor" && G.tech.includes("fusion"))) f = 0;
+        // fuel has to be carried in: it burns what is in the building, not what is in the stores
+        for (const r of A.ins(o.k)) if (!((o.inv || {})[r] > 0)) f = 0;
         made += b.power * f * (G.tech.includes("engines") ? 1.2 : 1) * (o.k === "reactor" && G.tech.includes("fusion") ? 1.5 : 1);
       }
     }
@@ -326,7 +327,9 @@
 
     // --- production
     const boost = 1 + done.reduce((t, o) => t + (B[o.k].boost && o.staff ? B[o.k].boost * o.staff / B[o.k].jobs : 0), 0) * (has("schooling") ? 2 : 1);
-    const mood = 0.55 + G.happy / 100 * 0.6;
+    // wellbeing sets how fast people work (and walk)
+    G.well ??= 10;
+    const mood = G.workSpeed = A.workSpeed(G.well);
     const rates = {}; for (const r of [...STORED, "caps", "research"]) rates[r] = 0;
     let purify = 0, rainClean = 0, healCap = 0, joy = 0, def = 0, pumpWater = 0;
     for (const o of done) {
@@ -354,17 +357,26 @@
         if (n === 0) o.note = "No wild land near";
       }
       // inputs
-      const useK = r => (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "parts" && o.k === "reactor" && has("fusion") ? 0 : 1);
-      if (b.use) for (const [r, v] of Object.entries(b.use)) {
-        const need = v * useK(r) * f * dt;
-        if (need > 0 && res[r] < need) { f *= res[r] / need; o.note = `Out of ${r}`; }
+      if (b.scrub) { // isotopes come out of the radiation it scrubs: none where the ground is clean
+        if (o.radAt == null || G.day - o.radAt > 0.1) { o.radAt = G.day; o.radAvg = areaRad(G, o); }
+        o.radF = Math.min(1, o.radAvg / 50);
+        if (o.radF < 0.05) o.note = "No radiation nearby to scrub";
       }
-      if (b.use) for (const [r, v] of Object.entries(b.use)) { res[r] = Math.max(0, res[r] - v * useK(r) * f * dt); rates[r] -= v * useK(r) * f; }
+      if (b.mine && o.dry) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
+      const useK = r => (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "iso" && o.k === "reactor" && has("fusion") ? 0.5 : 1);
+      // inputs come from the building's own stock, which workers and haulers fill from the stores
+      const stock = b.jobs ? (o.inv ||= {}) : res;
+      if (b.use) for (const [r, v] of Object.entries(b.use)) {
+        const need = v * useK(r) * f * dt, have = stock[r] || 0;
+        if (need > 0 && have < need) { f *= have / need; o.note = b.jobs ? `Waiting for ${r} to be brought` : `Out of ${r}`; }
+      }
+      if (b.use) for (const [r, v] of Object.entries(b.use)) { stock[r] = Math.max(0, (stock[r] || 0) - v * useK(r) * f * dt); rates[r] -= v * useK(r) * f; }
+      if (b.jobs && A.outs(o.k).some(r => (o.out || {})[r] >= A.outCap(o.k, r))) o.note = "Output is full: waiting for it to be carried away";
       const crew = A.crewMode && A.crewMode(o.k);
       if (crew) {
         // workers make these goods piece by piece and carry them to a store (crew.js): here only the pace is set
         o.rate = {};
-        for (const [r, v] of Object.entries(b.make)) { o.rate[r] = v * f; rates[r] += v * f; }
+        for (const [r, v] of Object.entries(b.make || {})) { const k = r === "iso" ? o.radF || 0 : 1; o.rate[r] = v * f * k; rates[r] += v * f * k; }
         if (b.mine === "scrap") rates.wood += b.make.scrap * f * 0.3;
       } else if (b.mine) {
         const want = b.make[b.mine] * f * dt;
@@ -442,6 +454,29 @@
     G.happyTarget = Math.max(0, Math.min(100, target));
     G.happy += (G.happyTarget - G.happy) * Math.min(1, dt * 0.5);
 
+    // --- wellbeing: a point score for each need that is met. Higher wellbeing: faster work and a longer life.
+    const meds = done.some(o => B[o.k].heal && o.staff);
+    const W8 = G.wellParts = {
+      food: hungry ? 0 : Math.min(3, res.food / Math.max(1, pop) * 1.5),
+      water: thirsty ? 0 : Math.min(3, res.water / Math.max(1, pop) * 1.5),
+      clean: 2 * (1 - dirty),
+      beds: pop ? 2 * Math.min(1, s.beds / pop) : 2,
+      homes: pop ? Math.min(2, s.comfort / pop * 2) : 0,
+      fun: Math.min(3, joy / Math.sqrt(Math.max(1, pop)) * 0.8),
+      health: pop ? 2 * Math.max(0, 1 - G.sick / pop * 4) : 2,
+      care: meds && res.meds >= 1 ? 1 : 0,
+      air: 2 * Math.max(0, 1 - radX * 4),
+    };
+    let wt = 0; for (const k in W8) wt += W8[k];
+    G.wellTarget = wt;
+    G.well += (wt - G.well) * Math.min(1, dt * 0.6);
+    // old age: people live longer when they live well
+    G.frac.age = (G.frac.age || 0) + pop / A.lifespan(G.well) * dt;
+    while (G.frac.age >= 1 && G.pop > 0) {
+      G.frac.age -= 1; G.pop--; G.deaths++; G.sick = Math.min(G.sick, G.pop);
+      A.say(G, pick(OLD_AGE), "");
+    }
+
     // --- people arrive and leave
     if (s.beds > pop && G.happy >= 35 && res.food > pop * 0.5 && res.water > pop * 0.5) {
       G.frac.arrive += (0.6 + pop * 0.035) * (G.happy / 60) * dt;
@@ -490,6 +525,19 @@
   }
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  const OLD_AGE = ["An old settler died peacefully in their sleep.", "The oldest of your people was buried at sundown.", "A grey-haired scavenger passed away, surrounded by friends.", "An elder died of old age. They remembered the world before."];
+  // wellbeing (0 to 20 points) to work speed and life expectancy in days
+  A.WELL_MAX = 20;
+  A.workSpeed = w => 0.6 + Math.max(0, Math.min(20, w)) / 20 * 0.7;
+  A.lifespan = w => 45 + Math.max(0, Math.min(20, w)) * 4;
+  function areaRad(G, o) {
+    const W = G.world, r = B[o.k].area; let t = 0, n = 0;
+    for (let y = o.y - r; y <= o.y + o.s + r; y += 3) for (let x = o.x - r; x <= o.x + o.s + r; x += 3) {
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h) continue;
+      t += W.rad[idx(G, x, y)]; n++;
+    }
+    return n ? t / n : 0;
+  }
   const ARRIVALS = ["A scavenger with a dog asks to join you.", "A family walks in from the dust.", "A trader decides to stay.", "A former soldier offers their rifle.", "A wanderer trades their story for a bed.", "Twins arrive, sunburnt and hungry."];
   const RAIDERS = ["The Rust Jaws", "Bone Kings", "the Ash Riders", "a scrap gang", "the Glass Eyes", "Mother Teeth's crew"];
 
@@ -602,7 +650,7 @@
     const preset = A.PRESET_IDS.includes(W.id);
     return {
       v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)),
-      craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: (() => { const r = { ...G.res }, l = A.crewLoads ? A.crewLoads(G) : {}; for (const k in l) r[k] = (r[k] || 0) + l[k]; return r; })(), pop: G.pop, sick: G.sick, happy: G.happy,
+      craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: (() => { const r = { ...G.res }, l = A.crewLoads ? A.crewLoads(G) : {}; for (const k in l) r[k] = (r[k] || 0) + l[k]; return r; })(), pop: G.pop, sick: G.sick, happy: G.happy, well: G.well,
       deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
   };
@@ -615,7 +663,7 @@
     if (S.v < 3) W.big.fill(0);
     else for (let i = 0; i < n; i++) if (W.big[i]) { const a = W.big[i] - 1; if (!A.needsClear(W.cover[a]) || !W.amt[a]) W.big[i] = 0; }
     const G = { ...A.newGame(W, S.hub.x, S.hub.y) };
-    Object.assign(G, { tier: S.tier, day: S.day, speed: S.speed || 1, res: S.res, pop: S.pop, sick: S.sick, happy: S.happy, deaths: S.deaths,
+    Object.assign(G, { tier: S.tier, day: S.day, speed: S.speed || 1, res: S.res, pop: S.pop, sick: S.sick, happy: S.happy, well: S.well ?? 10, deaths: S.deaths,
       blds: S.blds, nextId: S.nextId, tech: S.tech || [], log: S.log || [], ev: S.ev, frac: S.frac, won: S.won, occ: new Int32Array(W.w * W.h) });
     G.jobs = new Map();
     for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")

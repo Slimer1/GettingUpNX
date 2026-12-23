@@ -443,6 +443,20 @@
       b.push(["c", 0x8a6238, 0.25, 0, 0.78, 0.16, 0.14, 0.16], ["c", 0xc8a070, 0.25, 0.14, 0.78, 0.15, 0.003, 0.15], ["c", 0x6b4a2a, 0.27, 0.14, 0.78, 0.015, 0.18, 0.015, 0, 0, -0.6], ["b", 0x9a9a9a, 0.37, 0.27, 0.78, 0.07, 0.05, 0.015, 0, 0, -0.6]);
       for (const [x, z] of [[0.1, 0.92], [0.45, 0.94]]) b.push(["c", 0x6b4a2a, x, 0, z, 0.1, 0.05, 0.1], ["c", 0xc8a070, x, 0.05, z, 0.09, 0.003, 0.09]);
       return { body: b, glow: [] }; },
+    haul: () => { const b = []; // a carters' yard: an open lean-to over two handcarts, a stack of sacks, a yoke rack and a signpost
+      b.push(["b", C.woodL, 0.5, 0, 0.2, 0.86, 0.42, 0.06], ["b", C.wood, 0.1, 0, 0.5, 0.05, 0.42, 0.6], ["b", C.wood, 0.9, 0, 0.5, 0.05, 0.42, 0.6]);
+      for (const x of [0.1, 0.9]) b.push(["c", 0x5a4632, x, 0, 0.82, 0.025, 0.36, 0.025]);
+      b.push(["r", 0x6a5a48, 0.5, 0.42, 0.5, 0.94, 0.16, 0.74]);
+      for (const [x, z, ry] of [[0.32, 0.5, 0.1], [0.68, 0.56, -0.15]]) { // handcarts: a tray on two spoked wheels with long shafts
+        b.push(["b", 0x8a6238, x, 0.1, z, 0.2, 0.06, 0.26, ry], ["b", 0x6b4a2a, x, 0.16, z - 0.13, 0.2, 0.05, 0.015, ry], ["b", 0x6b4a2a, x - 0.1, 0.16, z, 0.015, 0.05, 0.26, ry], ["b", 0x6b4a2a, x + 0.1, 0.16, z, 0.015, 0.05, 0.26, ry]);
+        for (const dx of [-0.12, 0.12]) b.push(["c", 0x3a2e22, x + dx, 0.08, z, 0.08, 0.02, 0.08, 0, 0, Math.PI / 2]);
+        for (const dx of [-0.06, 0.06]) b.push(["b", 0x6b4a2a, x + dx, 0.1, z + 0.24, 0.015, 0.015, 0.24, ry]);
+      }
+      b.push(["b", 0x9a7146, 0.32, 0.18, 0.5, 0.06, 0.05, 0.08], ["c", 0x7a8a8a, 0.68, 0.2, 0.56, 0.05, 0.08, 0.05]);
+      for (const [x, z, y] of [[0.84, 0.88, 0], [0.92, 0.82, 0], [0.88, 0.85, 0.09]]) b.push(["s", C.canvas, x, y, z, 0.09, 0.08, 0.08]);
+      crate(b, 0.18, 0.88, 0.12); crate(b, 0.18, 0.88, 0.1, 0.12); barrel(b, 0.84, 0.3, C.rust, 0, 0.11);
+      b.push(["c", 0x5a4632, 0.5, 0, 0.94, 0.02, 0.48, 0.02], ["b", 0xd8c898, 0.5, 0.42, 0.94, 0.22, 0.08, 0.015], ["b", 0x7a3a2a, 0.5, 0.42, 0.95, 0.06, 0.04, 0.005]);
+      return { body: b, glow: [] }; },
     store: () => { const b = []; // a timber shed with its doors open, crates, sacks and barrels
       b.push(["b", C.woodL, 0.5, 0, 0.42, 0.78, 0.48, 0.6], ["r", 0x5a4a38, 0.5, 0.48, 0.42, 0.88, 0.28, 0.7]);
       for (let k = 0; k < 6; k++) b.push(["b", 0x8a6238, 0.13 + k * 0.148, 0, 0.725, 0.012, 0.48, 0.012]);
@@ -624,7 +638,7 @@
     found: () => ({ body: [["b", 0x6e695f, 0.5, 0, 0.5, 1, 1, 1]], glow: [] }),
   };
   // Height of a model, for scaffolds
-  const HEIGHT = { fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
+  const HEIGHT = { haul: 0.6, fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
 
   const geoms = {}; // key -> { body, glow, anim: [{geom, pivot, axis, speed}] }
   R.model = k => {
@@ -1578,6 +1592,9 @@
     food: merge([["c", 0x9b7146, 0, 0, 0, 0.13, 0.07, 0.13], ["s", 0x88a650, -0.02, 0.05, 0, 0.06, 0.05, 0.06], ["s", 0xc9a24a, 0.03, 0.05, 0.02, 0.06, 0.05, 0.06]]),
     meat: merge([["b", 0x8a3a2a, 0, 0, 0, 0.16, 0.06, 0.07]]),
     water: merge([["c", 0x4e7684, 0, 0, 0, 0.08, 0.11, 0.08]]),
+    iso: merge([["c", 0x4a5a3a, 0, 0, 0, 0.07, 0.12, 0.07], ["c", 0xb8e050, 0, 0.12, 0, 0.05, 0.015, 0.05], ["b", 0xe0c040, 0, 0.05, 0.072, 0.05, 0.04, 0.005]]),
+    parts: merge([["b", 0x6a6a6a, 0, 0, 0, 0.1, 0.07, 0.08], ["c", 0xd9682b, 0.02, 0.07, 0, 0.04, 0.02, 0.04]]),
+    meds: merge([["b", 0xe8e0d0, 0, 0, 0, 0.1, 0.07, 0.07], ["b", 0xc03a30, 0, 0.071, 0, 0.06, 0.005, 0.018], ["b", 0xc03a30, 0, 0.071, 0, 0.018, 0.005, 0.06]]),
     fish: merge([["c", 0x7a8a8a, 0, 0, 0, 0.03, 0.16, 0.05, 0, 0, Math.PI / 2], ["c", 0x8a9a90, 0, 0.03, 0.02, 0.03, 0.14, 0.05, 0, 0, Math.PI / 2]]),
   };
   for (const k in TOOLS) TOOLS[k].scale(1.5, 1.5, 1.5);
@@ -1602,6 +1619,9 @@
     archive: { mode: "post", tool: "hammer" }, lab: { mode: "post", tool: "wrench" },
     purifier: { mode: "post", tool: "wrench" },
     watch: { mode: "patrol", tool: "rifle" }, barracks: { mode: "patrol", tool: "rifle" },
+    haul: { mode: "post", tool: null }, generator: { mode: "post", tool: "axe", fx: 0x8a6238 }, bar: { mode: "post", tool: null },
+    scrubber: { mode: "post", tool: "wrench" }, reactor: { mode: "post", tool: "wrench" }, workshop: { mode: "post", tool: "hammer", fx: 0x9a948a },
+    clinic: { mode: "post", tool: null }, hospital: { mode: "post", tool: null },
   };
   const PER_BLD = 3, MAX_AGENTS = 140, MAX_DRAW = 420;
   // walkers live in world units; buildings and routes are in game tiles
@@ -1769,7 +1789,7 @@
   }
 
   // The real workers (crew.js) as figures: where they are, what they hold, what they're doing
-  const CARRY_OF = { wood: "wood", scrap: "scrap", water: "water", parts: "scrap", meds: "food", food: "food" };
+  const CARRY_OF = { wood: "wood", scrap: "scrap", water: "water", parts: "parts", meds: "meds", food: "food", iso: "iso" };
   R.crewVis = new Map();
   function syncCrew(G, dt) {
     const seen = new Set(), out = [];
@@ -1803,6 +1823,7 @@
     // what they made and what they put away, exactly
     for (const e of G.fx || []) {
       if (e.t === "piece") { const r = A.RES.find(q => q.id === e.r); R.popups.push({ x: e.x * TS, y: e.y * TS, text: "+1", col: r ? r.col : "#f3e2a8", t: 0, small: true }); }
+      else if (e.t === "take") { const parts = Object.entries(e.load).map(([r, v]) => `-${v} ${r}`); R.popups.push({ x: e.x * TS, y: e.y * TS, text: parts.join("  "), col: "#c8b890", t: 0, small: true }); }
       else if (e.t === "drop") { const parts = Object.entries(e.load).map(([r, v]) => `+${v} ${r}`); R.popups.push({ x: e.x * TS, y: e.y * TS, text: parts.join("  "), t: 0 }); }
     }
     if (G.fx) G.fx.length = 0;

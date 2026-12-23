@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.11.0";
+  A.VERSION = "0.12.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -26,6 +26,7 @@ window.ASH = window.ASH || {};
     { id: "scrap", name: "Scrap", col: "#a8a39a" },
     { id: "parts", name: "Parts", col: "#d9682b" },
     { id: "meds", name: "Meds", col: "#d0504a" },
+    { id: "iso", name: "Isotopes", col: "#a6e04a" },
     { id: "caps", name: "Caps", col: "#e0c060" },
     { id: "research", name: "Research", col: "#8fd0e0" },
   ];
@@ -82,13 +83,14 @@ window.ASH = window.ASH || {};
 
     scav: { name: "Scavenger post", cat: "ind", size: 1, cost: { wood: 6 }, build: 0.6, jobs: 2, make: { scrap: 8 }, area: 6, mine: "scrap", tier: 0, desc: "Strips ruins nearby for scrap, and some old timber. Ruins run out." },
     lumber: { name: "Woodcutter", cat: "ind", size: 1, cost: { scrap: 4 }, build: 0.6, jobs: 2, make: { wood: 8 }, area: 6, mine: "wood", tier: 0, desc: "Cuts dead trees nearby. Trees run out unless planted." },
+    haul: { name: "Hauling post", cat: "ind", size: 1, cost: { wood: 10, scrap: 4 }, build: 0.8, jobs: 4, haul: true, tier: 0, desc: "Handcarts and strong backs. Its haulers do nothing but carry: supplies from the stores to the buildings that need them, and what buildings make back to the stores. Set how many work here." },
     store: { name: "Storage shed", cat: "ind", size: 1, cost: { wood: 10, scrap: 4 }, build: 0.8, store: 150, tier: 0, desc: "More room for every resource." },
     generator: { name: "Wood generator", cat: "ind", size: 1, cost: { scrap: 14, wood: 6 }, build: 1.5, jobs: 1, use: { wood: 3 }, power: 12, tier: 1, desc: "Burns wood for power." },
     workshop: { name: "Workshop", cat: "ind", size: 2, cost: { wood: 16, scrap: 16 }, build: 2, jobs: 2, make: { parts: 4 }, use: { scrap: 6, wood: 2 }, tier: 1, desc: "Turns scrap and wood into parts for better buildings." },
     nursery: { name: "Tree nursery", cat: "ind", size: 1, cost: { wood: 6, scrap: 6 }, build: 1, jobs: 1, area: 5, plant: true, use: { water: 1 }, tier: 1, desc: "Plants saplings on bare ground nearby." },
     windmill: { name: "Wind turbine", cat: "ind", size: 1, cost: { scrap: 24, parts: 8 }, build: 2, jobs: 0, power: 9, tier: 2, desc: "Free power, as long as the wind blows." },
     depot: { name: "Warehouse", cat: "ind", size: 2, cost: { wood: 30, scrap: 30, parts: 6 }, build: 3, store: 600, tier: 2, desc: "A big store for a growing town." },
-    reactor: { name: "Fusion reactor", cat: "ind", size: 3, cost: { scrap: 200, parts: 120 }, build: 20, jobs: 6, power: 120, use: { parts: 1 }, tier: 4, desc: "Old-world power, rebuilt. Huge output." },
+    reactor: { name: "Nuclear reactor", cat: "ind", size: 3, cost: { scrap: 200, parts: 120 }, build: 20, jobs: 6, power: 120, use: { iso: 2 }, tier: 4, desc: "An old-world fission pile, rebuilt. Burns isotopes from rad scrubbers for a huge amount of power." },
 
     archive: { name: "Archive", cat: "serv", size: 1, cost: { wood: 12, scrap: 10 }, build: 1.5, jobs: 1, make: { research: 1.5 }, tier: 1, desc: "Old books, maps and dead terminals dug from the ruins. Makes research points." },
     lab: { name: "Research lab", cat: "serv", size: 2, cost: { scrap: 50, parts: 20 }, build: 5, jobs: 3, make: { research: 7 }, use: { parts: 0.5 }, power: -6, tier: 3, desc: "Scientists, a working computer and a radio dish. Makes a lot of research." },
@@ -96,7 +98,7 @@ window.ASH = window.ASH || {};
     bar: { name: "Saloon", cat: "serv", size: 1, cost: { wood: 14, scrap: 8 }, build: 1.5, jobs: 1, use: { food: 2 }, joy: 8, tier: 1, desc: "Moonshine and music. Settlers are happier." },
     market: { name: "Market", cat: "serv", size: 2, cost: { wood: 20, scrap: 12 }, build: 2, jobs: 2, trade: true, joy: 4, tier: 2, desc: "Makes caps from trade, and lets you buy and sell." },
     school: { name: "School", cat: "serv", size: 2, cost: { wood: 24, scrap: 20, parts: 10 }, build: 4, jobs: 2, boost: 0.08, joy: 3, tier: 3, desc: "Every job is done 8% better." },
-    scrubber: { name: "Rad scrubber", cat: "serv", size: 1, cost: { scrap: 40, parts: 20 }, build: 4, jobs: 1, power: -8, area: 9, scrub: true, tier: 3, desc: "Slowly removes radiation nearby." },
+    scrubber: { name: "Rad scrubber", cat: "serv", size: 1, cost: { scrap: 40, parts: 20 }, build: 4, jobs: 1, power: -8, area: 9, scrub: true, make: { iso: 3 }, tier: 3, desc: "Slowly removes radiation nearby, and packs what it pulls out of the ground into isotopes: fuel for a nuclear reactor. Makes nothing on clean ground." },
     hospital: { name: "Hospital", cat: "serv", size: 2, cost: { scrap: 60, parts: 30 }, build: 8, jobs: 4, make: { meds: 8 }, power: -10, heal: 20, joy: 4, tier: 4, desc: "Cures the sick and keeps the city healthy." },
     capitol: { name: "Capitol", cat: "serv", size: 3, cost: { scrap: 400, parts: 200, wood: 200, caps: 500 }, build: 30, jobs: 10, joy: 15, tier: 4, capitol: true, desc: "Seat of a new nation. Build it to win." },
 
@@ -125,7 +127,7 @@ window.ASH = window.ASH || {};
     { id: "schooling", name: "Literacy", cost: 70, tier: 3, desc: "Schools give twice the bonus." },
     { id: "decon", name: "Decontamination", cost: 90, tier: 3, need: "medicine", desc: "Rad scrubbers work three times as fast and radiation makes people sick half as often." },
     { id: "prefab", name: "Prefab housing", cost: 100, tier: 4, need: "carpentry", desc: "Upgrades cost 30% less." },
-    { id: "fusion", name: "Cold fusion", cost: 160, tier: 4, need: "engines", desc: "Reactors need no parts and make 50% more power." },
+    { id: "fusion", name: "Cold fusion", cost: 160, tier: 4, need: "engines", desc: "Reactors burn half the isotopes and make 50% more power." },
   ];
 
   // Upgrading pays the new building's price less half of what the old one cost
@@ -146,7 +148,7 @@ window.ASH = window.ASH || {};
     hub: 6, hall: 6, townhall: 6, cityhall: 6,
     tent: 1, shack: 2, house: 3, flats: 4, tower: 4,
     rain: 2, pump: 2, fisher: 2, garden: 4, hunter: 3, cellar: 3, coop: 3, well: 2, condenser: 2, purifier: 3, farm: 8, orchard: 6, waterworks: 5, hydro: 5,
-    scav: 3, lumber: 3, store: 3, generator: 3, workshop: 4, nursery: 3, windmill: 2, depot: 5, reactor: 8,
+    scav: 3, lumber: 3, haul: 3, store: 3, generator: 3, workshop: 4, nursery: 3, windmill: 2, depot: 5, reactor: 8,
     archive: 3, lab: 5, clinic: 3, bar: 3, market: 5, school: 5, scrubber: 2, hospital: 6, capitol: 9,
     watch: 2, turret: 2, barracks: 5,
   };
