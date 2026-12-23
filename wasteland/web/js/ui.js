@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const SAVE = "ashland.save.v2", GR = A.GRID, TS = 1 / A.GRID, HS = () => B.hub.size;
-  const ui = A.ui = { rot: 0, cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: false };
+  const ui = A.ui = { rot: 0, cat: "home", place: null, sel: null, hx: null, hy: null, line: null, showRad: true, radMode: 0 };
   let G = null, world = null, lastSave = 0;
 
   const store = {
@@ -187,7 +187,7 @@
     if (G.sick >= 1) h += chip("#e0605a", Math.round(G.sick), { t: "sick" }, G.sick > G.pop * 0.2 ? "alert" : "", "Sick", "sick");
     for (const k of RES_SHOW) {
       if (k === "research" && !G.res.research && !(s.rates || {}).research && !G.tech.length) continue;
-      if (k === "iso" && !G.res.iso && !G.blds.some(o => o.k === "scrubber" || o.k === "reactor")) continue;
+      if (k === "iso" && !G.res.iso && !G.blds.some(o => B[o.k].scrub || o.k === "reactor")) continue;
       const v = G.res[k] || 0, low = (k === "food" || k === "water") && v < G.pop * 1.5;
       h += chip(resCol(k), Math.floor(v), k === "caps" ? { t: "caps" } : k === "research" ? { t: `+${(r.research || 0).toFixed(1)}/d`, c: r.research > 0 ? "up" : "" } : rate(r[k] || 0), low ? "alert" : "", A.RES.find(x => x.id === k).name, k);
     }
@@ -204,7 +204,11 @@
     $("btnTech").hidden = G.tier < 1 && !G.res.research;
     $("btnTech").classList.toggle("ready", A.TECH.some(t => !A.canResearch(G, t.id)));
     $("btnTrade").textContent = G.day < G.ev.caravanUntil ? "Caravan: trade" : "Market";
-    $("btnRad").classList.toggle("on", ui.radMode);
+    $("btnRad").classList.toggle("on", !!ui.radMode);
+    const RADN = ["Radiation", "Radiation: ground", "Radiation: air", "Radiation: water"];
+    const wd = G.wind ? " · wind " + ["E", "SE", "S", "SW", "W", "NW", "N", "NE"][Math.round(((G.wind.a % 6.283 + 6.283) % 6.283) / 0.7854) % 8] : "";
+    const rt = RADN[ui.radMode || 0] + (ui.radMode === 2 ? wd : "");
+    if ($("btnRad").textContent !== rt) $("btnRad").textContent = rt;
     // affordability on cards
     for (const c of $("cards").children) {
       const k = c.dataset.k, b = B[k];
@@ -347,7 +351,7 @@
       if (inv.length) h += stat("In stock to use", `<span class="stock">${inv.map(r => `<span>${icon(r, resCol(r))}${Math.floor((o.inv || {})[r] || 0)} / ${A.inCap(o.k, r)}</span>`).join("")}</span>`);
       if (outs.length) h += stat("Made, waiting", `<span class="stock">${outs.map(r => `<span>${icon(r, resCol(r))}${Math.floor((o.out || {})[r] || 0)} / ${A.outCap(o.k, r)}</span>`).join("")}</span>`);
       if (b.haul) { const busy = (G.crew || []).filter(a => a.o === o && a.job).length; h += stat("Haulers carrying", `${busy} of ${o.staff}`); }
-      if (b.scrub) h += stat("Isotopes", o.radF > 0.05 ? `${(3 * (o.radF || 0)).toFixed(1)} a day from the radiation here` : "none: the ground here is clean");
+      if (b.scrub) h += stat("Isotopes", o.radF > 0.05 ? `${(3 * (o.radF || 0)).toFixed(1)} a day from the radiation here` : `none: the ${b.scrub === "air" ? "air" : b.scrub === "water" ? "water" : "ground"} here is clean`);
       if (b.jobs || b.make) h += stat("Working at", Math.round(o.eff * 100) + "%");
       if (b.make) h += stat("Makes", Object.entries(b.make).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
       if (b.use) h += stat("Uses", Object.entries(b.use).map(([r, v]) => `${(v * o.eff).toFixed(1)} ${r}`).join(", ") + " a day");
@@ -357,7 +361,9 @@
       if (b.def) h += stat("Defence", b.def);
       if (b.soil) { let f = 0; for (let y = o.y; y < o.y + o.s; y++) for (let x = o.x; x < o.x + o.s; x++) f += A.TERRAIN[world.cover[y * world.w + x]].fert; h += stat("Soil", Math.round(f / o.s / o.s * 100) + "%"); }
       if (b.mine) { let left = 0; const r = b.area, cx = o.x + o.s / 2, cy = o.y + o.s / 2; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > r * r) continue; const i = y * world.w + x, c = world.cover[i]; if (b.mine === "scrap" ? (c === T.RUIN_L || c === T.RUIN_D) : (c === T.FOREST || c === T.SCRUB)) left += world.amt[i]; } h += stat(b.mine === "scrap" ? "Scrap left nearby" : "Wood left nearby", left); }
-      const rad = world.rad[(o.y + (o.s >> 1)) * world.w + o.x + (o.s >> 1)]; if (rad > 20) h += stat("Radiation here", rad > 120 ? "deadly" : rad > 60 ? "high" : "low");
+      const lvl = v => v > 120 ? "deadly" : v > 60 ? "high" : v > 20 ? "low" : "none";
+      const rad = world.rad[(o.y + (o.s >> 1)) * world.w + o.x + (o.s >> 1)], air = A.airAt(world, o.x + o.s / 2, o.y + o.s / 2);
+      if (rad > 20 || air > 20 || o.waterRad > 20) h += stat("Radiation here", `ground ${lvl(rad)} · air ${lvl(air)}${o.waterRad != null ? " · water " + lvl(o.waterRad) : ""}`);
     }
     // upgrade offer
     const up = o.built >= 1 && b.up, nb = up && B[up];
@@ -463,7 +469,7 @@
     for (const b of document.querySelectorAll("[data-tr]")) b.onclick = () => { const why = A.trade(G, b.dataset.tr, +b.dataset.q); if (why) $("trMsg").textContent = why; else tradeDialog(); };
   }
 
-  $("btnRad").onclick = () => { ui.radMode = !ui.radMode; };
+  $("btnRad").onclick = () => { ui.radMode = ((ui.radMode || 0) + 1) % 4; }; // off, ground, air, water
 
   $("btnMenu").onclick = () => {
     modal(`<header class="row"><h2>${esc(world.name)}</h2><button class="x" data-close="modal" aria-label="Close">✕</button></header>
@@ -486,7 +492,7 @@
       <h3>Building</h3><p>Placing a building doesn't spend anything yet: builders and haulers carry its materials from the stores to the site, and it can only be built as far as the materials that have arrived. You'll see the walls go up inside a timber frame, with the delivered materials piled at the corner. Tap a site to see what has arrived and set its priority: high-priority sites get builders and deliveries first. Workplaces have a priority too: high-priority jobs are filled first.</p>
             <h3>Carrying</h3><p>Nothing moves by itself. Each building holds a little of what it needs and of what it makes. Workers carry supplies from the stores to their building, and carry what they make back to the stores; a building whose stock runs dry or fills up stops. A hauling post's haulers do nothing but carry, for every building, so the others can keep working. Stores near busy buildings save a lot of walking.</p>
       <h3>Wellbeing</h3><p>Every need your people have met (food, water, clean water, beds, good homes, fun, health, care, clean air) adds to their wellbeing. High wellbeing means faster work and longer lives; tap the heart at the top to see what's missing.</p>
-      <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Green glow on the map is radiation; don't live in it.</p>
+      <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Radiation comes in three kinds; the Radiation button switches between them. Ground radiation (yellow-green) stays where it is: don't live or farm on it. Air radiation (violet haze) rises off hot ground and blows in with storms; the wind carries it, it spreads and slowly fades. Water radiation soaks into rivers and lakes from hot banks and flows along them, spoiling fish and pump water. Soil leachers, air scrubbers and water decontaminators clean each kind, and pack what they remove into isotopes, fuel for the nuclear reactor.</p>
       <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>
       <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom, twist two fingers (or the ⟲ ⟳ buttons, or Q and E) to turn it. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);
   }

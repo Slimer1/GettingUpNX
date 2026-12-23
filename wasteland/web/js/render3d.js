@@ -443,6 +443,23 @@
       b.push(["c", 0x8a6238, 0.25, 0, 0.78, 0.16, 0.14, 0.16], ["c", 0xc8a070, 0.25, 0.14, 0.78, 0.15, 0.003, 0.15], ["c", 0x6b4a2a, 0.27, 0.14, 0.78, 0.015, 0.18, 0.015, 0, 0, -0.6], ["b", 0x9a9a9a, 0.37, 0.27, 0.78, 0.07, 0.05, 0.015, 0, 0, -0.6]);
       for (const [x, z] of [[0.1, 0.92], [0.45, 0.94]]) b.push(["c", 0x6b4a2a, x, 0, z, 0.1, 0.05, 0.1], ["c", 0xc8a070, x, 0.05, z, 0.09, 0.003, 0.09]);
       return { body: b, glow: [] }; },
+    leacher: () => { const b = [], g = []; // a hopper and wash drum on a frame, a conveyor up from a dug pit, lead-lined drums and a hazard sign
+      b.push(["b", 0x3a3026, 0.3, -0.02, 0.32, 0.42, 0.04, 0.42], ["j", 0x6a5a44, 0.3, -0.02, 0.32, 0.36, 0.1, 0.34]);
+      for (const [x, z] of [[0.58, 0.42], [0.86, 0.42], [0.58, 0.7], [0.86, 0.7]]) b.push(["b", C.metalD, x, 0, z, 0.03, 0.42, 0.03]);
+      b.push(["p", C.rust, 0.72, 0.3, 0.56, 0.34, 0.28, 0.34], ["b", C.rust, 0.72, 0.58, 0.56, 0.3, 0.06, 0.3], ["c", 0x7d776c, 0.72, 0.18, 0.56, 0.22, 0.34, 0.22, 0, 0, Math.PI / 2]);
+      b.push(["b", 0x3a3632, 0.46, 0.08, 0.4, 0.5, 0.025, 0.08, 0.6, 0, 0.5], ["b", C.dark, 0.72, 0, 0.88, 0.3, 0.06, 0.1]);
+      for (const [x, z] of [[0.14, 0.78], [0.26, 0.86], [0.12, 0.92]]) { b.push(["c", 0x4a5a3a, x, 0, z, 0.1, 0.15, 0.1], ["c", 0xb8e050, x, 0.15, z, 0.06, 0.01, 0.06]); }
+      b.push(["c", 0x5a4632, 0.95, 0, 0.12, 0.02, 0.4, 0.02], ["b", C.gold, 0.95, 0.34, 0.12, 0.14, 0.14, 0.01, 0, 0, Math.PI / 4]);
+      g.push(["s", 0xb8e050, 0.72, 0.6, 0.56, 0.05, 0.05, 0.05]);
+      return { body: b, glow: g }; },
+    wclean: () => { const b = [], g = []; // settling tanks and an ion filter column on the bank, a pipe out to the water and a jetty
+      b.push(["b", C.concD, 0.5, 0, 0.5, 0.96, 0.05, 0.96]);
+      for (const [x, z] of [[0.28, 0.3], [0.62, 0.3]]) b.push(["c", C.conc, x, 0.05, z, 0.3, 0.2, 0.3], ["c", 0x4e7684, x, 0.24, z, 0.26, 0.012, 0.26], ["o", 0x8a8478, x, 0.22, z, 0.32, 0.3, 0.32]);
+      b.push(["c", 0x8a9498, 0.82, 0.05, 0.64, 0.12, 0.6, 0.12], ["k", 0x6a7478, 0.82, 0.65, 0.64, 0.13, 0.08, 0.13], ["b", C.metalD, 0.52, 0.05, 0.7, 0.36, 0.25, 0.22], ["b", C.dark, 0.52, 0.12, 0.815, 0.1, 0.12, 0.01]);
+      b.push(["c", C.metal, 0.45, 0.12, 0.96, 0.04, 0.5, 0.04, 0, Math.PI / 2], ["b", C.wood, 0.15, 0.02, 0.9, 0.2, 0.03, 0.3]);
+      b.push(["b", C.gold, 0.52, 0.2, 0.816, 0.08, 0.08, 0.01, 0, 0, Math.PI / 4]);
+      g.push(["b", 0x8ff0a0, 0.82, 0.4, 0.705, 0.04, 0.12, 0.01], ["b", 0x8ff0a0, 0.45, 0.2, 0.816, 0.03, 0.03, 0.01]);
+      return { body: b, glow: g, anim: [{ parts: [["b", C.metalD, -0.12, 0, -0.01, 0.24, 0.02, 0.02], ["b", C.metalD, -0.01, 0, -0.12, 0.02, 0.02, 0.24]], pivot: [0.28, 0.26, 0.3], axis: "y", speed: 1.2 }] }; },
     haul: () => { const b = []; // a carters' yard: an open lean-to over two handcarts, a stack of sacks, a yoke rack and a signpost
       b.push(["b", C.woodL, 0.5, 0, 0.2, 0.86, 0.42, 0.06], ["b", C.wood, 0.1, 0, 0.5, 0.05, 0.42, 0.6], ["b", C.wood, 0.9, 0, 0.5, 0.05, 0.42, 0.6]);
       for (const x of [0.1, 0.9]) b.push(["c", 0x5a4632, x, 0, 0.82, 0.025, 0.36, 0.025]);
@@ -638,7 +655,7 @@
     found: () => ({ body: [["b", 0x6e695f, 0.5, 0, 0.5, 1, 1, 1]], glow: [] }),
   };
   // Height of a model, for scaffolds
-  const HEIGHT = { haul: 0.6, fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
+  const HEIGHT = { leacher: 0.7, wclean: 0.75, haul: 0.6, fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
 
   const geoms = {}; // key -> { body, glow, anim: [{geom, pivot, axis, speed}] }
   R.model = k => {
@@ -1510,7 +1527,8 @@
 
   // ---------- overlay (radiation + land edge) ----------
   R.paintOverlay = (G, radMode) => {
-    const W = R.W0, key = (G ? G.tier + ":" + G.hub.x + "," + G.hub.y : "none") + (radMode ? "R" : "") + (R.radVer || 0);
+    const W = R.W0, live = radMode === 2 || radMode === 3;
+    const key = (G ? G.tier + ":" + G.hub.x + "," + G.hub.y : "none") + "m" + (radMode || 0) + (R.radVer || 0) + (live && G ? ":" + Math.floor((G.airVer || 0) / 2) : "");
     if (key === R.ovKey) return;
     R.ovKey = key;
     const c = R.ovc, g = c.getContext("2d"), S = c.width / W.w;
@@ -1518,9 +1536,35 @@
     // radiation
     const rc = document.createElement("canvas"); rc.width = W.w; rc.height = W.h;
     const rg = rc.getContext("2d"), im = rg.createImageData(W.w, W.h);
-    for (let i = 0; i < W.w * W.h; i++) { const v = W.rad[i] / 255; im.data[i * 4] = 180; im.data[i * 4 + 1] = 235; im.data[i * 4 + 2] = 50; im.data[i * 4 + 3] = v > 0.1 ? Math.min(radMode ? 210 : 120, v * (radMode ? 280 : 160)) : 0; }
+    const strong = radMode === 1, faint = live ? 0.35 : 1;
+    // ground: yellow-green on the land
+    for (let i = 0; i < W.w * W.h; i++) { const v = W.rad[i] / 255; im.data[i * 4] = 180; im.data[i * 4 + 1] = 235; im.data[i * 4 + 2] = 50; im.data[i * 4 + 3] = v > 0.1 ? Math.min(strong ? 210 : 120, v * (strong ? 280 : 160)) * faint : 0; }
+    // water: cyan-green on rivers and lakes
+    if (radMode === 3 && W.radW) for (let i = 0; i < W.w * W.h; i++) {
+      if (W.cover[i] !== A.T.WATER) continue;
+      const v = Math.min(1, A.waterAt(W, i % W.w, (i / W.w) | 0) / 90);
+      im.data[i * 4] = 60 + v * 140; im.data[i * 4 + 1] = 240; im.data[i * 4 + 2] = 160 - v * 60; im.data[i * 4 + 3] = 60 + v * 170;
+    }
     rg.putImageData(im, 0, 0);
     g.imageSmoothingEnabled = true; g.drawImage(rc, 0, 0, c.width, c.height);
+    // air: a soft violet haze, one value per map cell, smoothed
+    if (radMode === 2 && W.radA) {
+      const ac = document.createElement("canvas"); ac.width = W.cw; ac.height = W.ch;
+      const ag = ac.getContext("2d"), ai = ag.createImageData(W.cw, W.ch);
+      for (let c2 = 0; c2 < W.cw * W.ch; c2++) { const v = Math.min(1, W.radA[c2] / 60); ai.data[c2 * 4] = 200; ai.data[c2 * 4 + 1] = 120 + v * 100; ai.data[c2 * 4 + 2] = 255 - v * 120; ai.data[c2 * 4 + 3] = v > 0.12 ? (v - 0.12) * 260 : 0; }
+      ag.putImageData(ai, 0, 0);
+      g.drawImage(ac, 0, 0, c.width, c.height);
+      // which way the wind blows: a few arrows
+      if (G && G.wind) {
+        const ux = Math.cos(G.wind.a), uy = Math.sin(G.wind.a), L = c.width / 30;
+        g.strokeStyle = "rgba(240,235,255,0.55)"; g.lineWidth = Math.max(1.5, c.width / 900);
+        for (let yy = 1; yy < 6; yy++) for (let xx = 1; xx < 6; xx++) {
+          const px = xx * c.width / 6, py = yy * c.height / 6;
+          g.beginPath(); g.moveTo(px - ux * L, py - uy * L); g.lineTo(px + ux * L, py + uy * L);
+          g.lineTo(px + ux * L * 0.4 - uy * L * 0.35, py + uy * L * 0.4 + ux * L * 0.35); g.moveTo(px + ux * L, py + uy * L); g.lineTo(px + ux * L * 0.4 + uy * L * 0.35, py + uy * L * 0.4 - ux * L * 0.35); g.stroke();
+        }
+      }
+    }
     if (G) {
       const hc = A.hubC(G), r = A.TIERS[G.tier].radius, cx = hc.x * S, cy = hc.y * S;
       g.fillStyle = "rgba(14,10,6,0.5)";
@@ -1664,6 +1708,7 @@
     haul: { mode: "post", tool: null }, generator: { mode: "post", tool: "axe", fx: 0x8a6238 }, bar: { mode: "post", tool: null },
     scrubber: { mode: "post", tool: "wrench" }, reactor: { mode: "post", tool: "wrench" }, workshop: { mode: "post", tool: "hammer", fx: 0x9a948a },
     clinic: { mode: "post", tool: null }, hospital: { mode: "post", tool: null },
+    leacher: { mode: "post", tool: "pick", fx: 0x6a5a44 }, wclean: { mode: "post", tool: "wrench" },
   };
   const PER_BLD = 3, MAX_AGENTS = 140, MAX_DRAW = 420;
   // walkers live in world units; buildings and routes are in game tiles

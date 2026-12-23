@@ -372,10 +372,16 @@
         if (n === 0) o.note = "No wild land near";
       }
       // inputs
-      if (b.scrub) { // isotopes come out of the radiation it scrubs: none where the ground is clean
-        if (o.radAt == null || G.day - o.radAt > 0.1) { o.radAt = G.day; o.radAvg = areaRad(G, o); }
-        o.radF = Math.min(1, o.radAvg / 50);
-        if (o.radF < 0.05) o.note = "No radiation nearby to scrub";
+      if (b.scrub) { // isotopes come out of the radiation it cleans up: none where it's clean already
+        if (o.radAt == null || G.day - o.radAt > 0.05) { o.radAt = G.day; o.radAvg = A.radLevel(G, o, b.scrub); }
+        o.radF = Math.min(1, o.radAvg / ({ air: 25, water: 40, ground: 50 }[b.scrub] || 50));
+        if (o.radF < 0.05) o.note = b.scrub === "air" ? "The air here is clean" : b.scrub === "water" ? "The water here is clean" : "No radiation in the ground nearby";
+      }
+      // drawing water from a river that carries radiation
+      if (o.k === "pump" || o.k === "fisher" || o.k === "waterworks") {
+        const wr = A.waterAt ? waterNear(G, o) : 0; o.waterRad = wr;
+        if (o.k === "fisher") { f *= Math.max(0.2, 1 - wr / 160); if (wr > 40) o.note = "Radioactive water: the fish are dying"; }
+        else if (wr > 40) o.note = "The water here is radioactive";
       }
       if (b.mine && o.dry) o.note = b.mine === "scrap" ? "No ruins left nearby" : "No trees left nearby";
       const useK = r => (r === "water" && b.soil && has("irrigation") ? 0.5 : 1) * (r === "iso" && o.k === "reactor" && has("fusion") ? 0.5 : 1);
@@ -406,17 +412,18 @@
         o.made ||= {}; o.made[r] = (o.made[r] || 0) + v * f * dt;
       }
       if (b.purify) purify += b.purify * f * (has("filters") ? 1.5 : 1);
-      if (b.clean) rainClean += b.make.water * f;
+      if (b.clean) rainClean += b.make.water * f * (o.k === "waterworks" ? Math.max(0, 1 - (o.waterRad || 0) / 120) : 1); // filters can't keep up with hot water
       if (o.k === "pump") pumpWater += b.make.water * f;
       if (b.heal) healCap += b.heal * f * (has("medicine") ? 1.5 : 1);
       if (b.joy) joy += b.joy * (b.jobs ? f : 1);
       if (b.def) def += b.def * (b.jobs ? f : (b.power ? pf : 1)) * (has("walls") ? 1.25 : 1);
       if (b.trade) { const c = (2 + G.pop * 0.25) * f; gain(G, "caps", c * dt); rates.caps += c; }
       if (b.plant) plant(G, o, f * dt);
-      if (b.scrub) scrubRad(G, o, f * dt * (has("decon") ? 3 : 1));
+      if (b.scrub) A.scrubArea(G, o, b.scrub, f * dt * (has("decon") ? 3 : 1));
       o.eff = f;
     }
     if (A.crewStep) A.crewStep(G, dt);
+    if (A.radStep) A.radStep(G, dt);
     def += G.pop * 0.2;
     s.def = def;
 
@@ -433,12 +440,16 @@
 
     // radiation where people live and work
     let radSum = 0, radN = 0;
-    for (const o of done) { const b = B[o.k]; const n = (b.house || 0) + (o.staff || 0); if (n) { radSum += footAvg(G, o, i => W.rad[i]) * n; radN += n; } }
+    // what people breathe and what they stand on, where they live and work
+    for (const o of done) { const b = B[o.k]; const n = (b.house || 0) + (o.staff || 0); if (n) { radSum += (footAvg(G, o, i => W.rad[i]) * 0.6 + (A.airAt ? A.airAt(W, o.x + o.s / 2, o.y + o.s / 2) : 0)) * n; radN += n; } }
     const radX = radN ? radSum / radN / 255 : 0;
     s.rad = radX;
 
     // --- sickness, healing, death
-    const sickRate = pop * (0.035 * dirty + 0.12 * radX * (has("decon") ? 0.5 : 1) + (storm ? 0.03 : 0)) * (has("medicine") ? 0.75 : 1);
+    // drinking water from hot rivers (pumps and waterworks) makes people sick too
+    let wrad = 0, wvol = 0; for (const o of done) if (o.waterRad != null && (o.k === "pump" || o.k === "waterworks")) { const v = (B[o.k].make.water || 0) * (o.eff || 0); wrad += o.waterRad * v; wvol += v; }
+    s.waterRad = wvol ? wrad / wvol : 0;
+    const sickRate = pop * (0.035 * dirty + 0.04 * Math.min(1, s.waterRad / 120) * Math.min(1, wvol / Math.max(1, s.drink)) * (1 - Math.min(1, purify / Math.max(1, wvol))) + 0.12 * radX * (has("decon") ? 0.5 : 1) + (storm ? 0.03 : 0)) * (has("medicine") ? 0.75 : 1);
     G.frac.sick += sickRate * dt;
     while (G.frac.sick >= 1 && G.sick < G.pop) { G.frac.sick -= 1; G.sick++; }
     if (G.sick > 0) {
@@ -540,6 +551,15 @@
   A.WELL_MAX = 20;
   A.workSpeed = w => 0.6 + Math.max(0, Math.min(20, w)) / 20 * 0.7;
   A.lifespan = w => 45 + Math.max(0, Math.min(20, w)) * 4;
+  // radiation in the water next to a building that draws from it
+  function waterNear(G, o) {
+    const W = G.world; let t = 0, n = 0;
+    for (let y = o.y - 2; y < o.y + o.s + 2; y++) for (let x = o.x - 2; x < o.x + o.s + 2; x++) {
+      if (x < 0 || y < 0 || x >= W.w || y >= W.h || W.cover[y * W.w + x] !== T.WATER) continue;
+      t += A.waterAt(W, x, y); n++;
+    }
+    return n ? t / n : 0;
+  }
   function areaRad(G, o) {
     const W = G.world, r = B[o.k].area; let t = 0, n = 0;
     for (let y = o.y - r; y <= o.y + o.s + r; y += 3) for (let x = o.x - r; x <= o.x + o.s + r; x += 3) {
@@ -659,7 +679,7 @@
     const W = G.world;
     const preset = A.PRESET_IDS.includes(W.id);
     return {
-      v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)),
+      v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)), radL: A.radPack ? A.radPack(W) : null, wind: G.wind,
       craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: (() => { const r = { ...G.res }, l = A.crewLoads ? A.crewLoads(G) : {}; for (const k in l) r[k] = (r[k] || 0) + l[k]; return r; })(), pop: G.pop, sick: G.sick, happy: G.happy, well: G.well,
       deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
@@ -669,6 +689,7 @@
     const src = S.map.id && A.PRESET_IDS.includes(S.map.id) ? await A.loadPreset(S.map.id) : S.map;
     const W = A.buildWorld(src), n = W.w * W.h;
     W.cover = A.unrle(A.unb64(S.cover), n); W.amt = A.unrle(A.unb64(S.amt), n); W.road = A.unrle(A.unb64(S.road), n); W.rad = A.unrle(A.unb64(S.rad), n); W.craters = S.craters || W.craters;
+    W.radW = W.radA = null; if (A.radUnpack) A.radUnpack(W, S.radL);
     // big objects come from the map; ones already cleared are gone (saves from 0.9 kept every tile separate)
     if (S.v < 3) W.big.fill(0);
     else for (let i = 0; i < n; i++) if (W.big[i]) { const a = W.big[i] - 1; if (!A.needsClear(W.cover[a]) || !W.amt[a]) W.big[i] = 0; }
@@ -679,7 +700,7 @@
     for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")
       for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[yy * W.w + xx] = o.id;
     else for (let yy = o.y; yy < o.y + (o.s || 1); yy++) for (let xx = o.x; xx < o.x + (o.s || 1); xx++) G.jobs.set(yy * W.w + xx, o);
-    G.res.research ||= 0;
+    G.res.research ||= 0; G.wind = S.wind;
     A.recount(G);
     return G;
   };
