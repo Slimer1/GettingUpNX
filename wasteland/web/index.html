@@ -32,6 +32,10 @@
 <section id="choose" class="screen" hidden>
   <div class="panel wide">
     <header class="row"><h2>Where do you start?</h2><button class="x" data-close="choose" aria-label="Back">✕</button></header>
+    <h3>A whole country</h3>
+    <p>Start in one 8 km region. As your people grow you found settlements in the regions around it, until the country is yours.</p>
+    <div id="countryList" class="maps"></div>
+    <h3>A single place</h3>
     <div id="mapList" class="maps"></div>
     <details id="anywhere">
       <summary>Anywhere on Earth</summary>
@@ -46,6 +50,15 @@
       </div>
       <p id="liveMsg" class="msg"></p>
     </details>
+  </div>
+</section>
+
+<!-- the country map -->
+<section id="country" class="screen" hidden>
+  <div class="panel wide country">
+    <header class="row"><h2 id="cTitle">Country</h2><button class="x" id="cClose" aria-label="Close">✕</button></header>
+    <div class="cwrap"><canvas id="cMap"></canvas><div class="czoom"><button id="cIn" aria-label="Zoom in">+</button><button id="cOut" aria-label="Zoom out">−</button></div></div>
+    <div id="cInfo" class="cinfo"></div>
   </div>
 </section>
 
@@ -71,6 +84,7 @@
       <button id="btnTier" class="pill" hidden></button>
       <button id="btnTrade" class="pill" hidden>Trade</button>
       <button id="btnTech" class="pill" hidden>Research</button>
+      <button id="btnCountry" class="pill" hidden>Country</button>
       <button id="btnRad" class="pill">Radiation</button>
       <button id="btnRotL" class="pill" aria-label="Turn left">⟲</button><button id="btnRotR" class="pill" aria-label="Turn right">⟳</button>
     </div>
@@ -104,6 +118,7 @@
 <script src="js/path.js"></script>
 <script src="js/crew.js"></script>
 <script src="js/rad.js"></script>
+<script src="js/country.js"></script>
 <script src="js/terrain.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/ui.js"></script>

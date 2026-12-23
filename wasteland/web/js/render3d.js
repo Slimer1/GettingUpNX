@@ -2061,6 +2061,138 @@
   // (o is in game tiles; px, pz and the result are in world units)
   const turnPt = (o, px, pz) => { const f = o.k ? fOf(o.k, o.s) : 1; px *= f; pz *= f; const S = o.s * TS, a = (o.rot || 0) * Math.PI / 2, dx = px - S / 2, dz = pz - S / 2, c = Math.cos(a), sn = Math.sin(a); return [o.x * TS + S / 2 + dx * c + dz * sn, o.y * TS + S / 2 - dx * sn + dz * c]; };
   R.turnPt = turnPt;
+  // ---------- shore works: pipes, jetties and boats that reach from a building into the water ----------
+  const SHORE = { pump: "pipe", waterworks: "pipe2", wclean: "outfall", fisher: "jetty" };
+  const SG = {
+    pipe: merge([["c", 0x8a4e2c, 0, 0, 0, 1, 1, 1]]),            // unit pipe along +y, 1 across
+    flange: merge([["c", 0x3a332c, 0, -0.5, 0, 1, 1, 1]]),        // centred on its point
+    pulse: merge([["c", 0x6f8c94, 0, -0.5, 0, 1, 1, 1]]),
+    post: merge([["b", 0x4f3e2c, 0, 0, 0, 1, 1, 1]]),
+    plank: merge([["b", C.woodL, 0, 0, 0, 1, 1, 1]]),
+    cage: merge([["c", 0x2e2a25, 0, 0, 0, 1, 0.12, 1], ["c", 0x2e2a25, 0, 0.88, 0, 1, 0.12, 1], ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => ["b", 0x3a352e, Math.cos(k * 0.785) * 0.47, 0, Math.sin(k * 0.785) * 0.47, 0.1, 1, 0.1])]),
+    buoy: merge([["s", 0xd9682b, 0, -0.45, 0, 1, 0.9, 1], ["c", C.white, 0, 0.05, 0, 0.92, 0.14, 0.92], ["c", 0x2a2520, 0, 0.3, 0, 0.12, 0.5, 0.12]]),
+    ripple: new THREE.TorusGeometry(0.5, 0.035, 5, 28).rotateX(Math.PI / 2),
+    drop: merge([["s", 0xa8d4de, 0, -0.5, 0, 1, 1, 1]]),
+    boat: merge([["b", 0x5e4430, 0, 0, 0, 0.34, 0.035, 0.12], ["b", C.wood, 0, 0.02, 0.06, 0.34, 0.06, 0.016], ["b", C.wood, 0, 0.02, -0.06, 0.34, 0.06, 0.016],
+      ["b", C.wood, 0.17, 0.02, 0, 0.016, 0.06, 0.12], ["r", C.wood, -0.2, 0.0, 0, 0.12, 0.08, 0.07, Math.PI / 2], ["b", C.woodL, 0.02, 0.05, 0, 0.05, 0.012, 0.12],
+      ["c", 0x8a6a46, 0.04, 0.07, 0.07, 0.012, 0.28, 0.012, 0, 0.3, 1.3], ["c", 0x8a6a46, 0.04, 0.07, -0.07, 0.012, 0.28, 0.012, 0, -0.3, 1.3]]),
+    line: merge([["c", 0xd8d0c0, 0, 0, 0, 1, 1, 1]]),
+  };
+  const rippleMat = new THREE.MeshBasicMaterial({ color: 0xd4e8ee, transparent: true, opacity: 0.5, depthWrite: false });
+  const shoreCache = new WeakMap();
+  const V = (x, y, z) => new V3(x, y, z), UPV = new V3(0, 1, 0), sq = new Q(), sv = new V3(), sm = new M4();
+  // water surface over a game tile, from the corners the water touches
+  const wlAt = (gx, gy) => { let s = 0, n = 0; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const v = R.wl[Math.min(R.fh - 1, gy + dy) * R.fw + Math.min(R.fw - 1, gx + dx)]; if (v === v) { s += v; n++; } } return n ? s / n : R.heightAt((gx + 0.5) * TS, (gy + 0.5) * TS); };
+  // the nearest water to a building (game tiles), preferring open water to a thin edge; skip: tiles to stay away from
+  function findWater(o, skip) {
+    const W = R.W0, cx = o.x + o.s / 2, cy = o.y + o.s / 2, isW = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h && W.cover[y * W.w + x] === T.WATER;
+    let best = null, bd = 1e9;
+    for (let y = Math.floor(o.y - 7); y < o.y + o.s + 7; y++) for (let x = Math.floor(o.x - 7); x < o.x + o.s + 7; x++) {
+      if (!isW(x, y) || (skip && Math.hypot(x - skip.x, y - skip.y) < 3.5)) continue;
+      let wn = 0; for (const [dx, dy] of N8) if (isW(x + dx, y + dy)) wn++;
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) - wn * 0.22;
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+    return best;
+  }
+  // a course from the building's edge to a water tile: points along the ground, the shore, then out over the water
+  function course(o, wt, reach) {
+    const cx = o.x + o.s / 2, cy = o.y + o.s / 2, W = R.W0;
+    let dx = wt.x + 0.5 - cx, dy = wt.y + 0.5 - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    const t0 = (o.s / 2) / Math.max(Math.abs(dx), Math.abs(dy)) - 0.05;
+    const pts = []; let shore = -1;
+    for (let t = t0; t < L + reach; t += 0.5) {
+      const gx = cx + dx * t, gy = cy + dy * t, tx = Math.floor(gx), ty = Math.floor(gy);
+      const wet = tx >= 0 && ty >= 0 && tx < W.w && ty < W.h && W.cover[ty * W.w + tx] === T.WATER;
+      if (wet && shore < 0) shore = pts.length;
+      if (!wet && shore >= 0 && t > L) break; // reached the far bank
+      pts.push({ x: gx * TS, z: gy * TS, g: R.heightAt(gx * TS, gy * TS), wet, wl: wet ? wlAt(tx, ty) : null });
+    }
+    if (shore < 0) shore = pts.length - 1;
+    return { pts, shore, dir: [dx, dy] };
+  }
+  function shoreInfo(o) {
+    let c = shoreCache.get(o);
+    if (c && c.py === o.py) return c;
+    const kind = SHORE[o.k], wt = findWater(o);
+    c = { py: o.py, kind, runs: [] };
+    if (wt) {
+      const hi = o.py.hi;
+      const run = (wt2, reach, r, lift) => {
+        const cs = course(o, wt2, reach); if (cs.pts.length < 2) return null;
+        // the pipe rests on short supports a little above the ground, and runs level out over the water
+        const bank = cs.pts[Math.max(0, cs.shore - 1)].g;
+        const path = cs.pts.map((p, i) => V(p.x, i === 0 ? hi + lift : p.wet ? Math.max(bank, p.wl) + lift : p.g + lift, p.z));
+        const end = cs.pts[cs.pts.length - 1];
+        return { path, wl: end.wl ?? end.g, bed: end.g, r, dir: cs.dir, shore: cs.shore, pts: cs.pts };
+      };
+      if (kind === "pipe") c.runs.push(run(wt, 1.5, 0.028, 0.05));
+      if (kind === "pipe2") { c.runs.push(run(wt, 2, 0.032, 0.06)); }
+      if (kind === "outfall") { c.runs.push(run(wt, 1.5, 0.026, 0.06)); const w2 = findWater(o, wt); if (w2) { const r2 = run(w2, 0.6, 0.026, 0.09); if (r2) { r2.out = true; c.runs.push(r2); } } }
+      if (kind === "jetty") c.runs.push(run(wt, 3, 0, 0.04));
+      c.runs = c.runs.filter(Boolean);
+    }
+    shoreCache.set(o, c);
+    return c;
+  }
+  const pipeSeg = (key, geo, a, b, r, mat = MAT.body) => { sv.subVectors(b, a); const len = sv.length(); if (len < 1e-4) return; sq.setFromUnitVectors(UPV, sv.normalize()); sm.compose(a, sq, V(r * 2, len, r * 2)); add(key, geo, mat, sm); };
+  const put = (key, geo, p, sx, sy, sz, rot = 0, mat = MAT.body, tilt = 0) => { sq.setFromEuler(new THREE.Euler(tilt, rot, 0)); sm.compose(p, sq, V(sx, sy, sz)); add(key, geo, mat, sm, mat === MAT.body); };
+  // a point a fraction u of the way along a path
+  const along = (path, u) => { let tot = 0; const L = []; for (let i = 1; i < path.length; i++) { const d = path[i].distanceTo(path[i - 1]); L.push(d); tot += d; } let t = u * tot; for (let i = 0; i < L.length; i++) { if (t <= L[i]) return path[i].clone().lerp(path[i + 1], L[i] ? t / L[i] : 0); t -= L[i]; } return path[path.length - 1].clone(); };
+  function drawShore(o) {
+    const c = shoreInfo(o), on = o.eff > 0, t = R.t, sp = 0.6 + (o.eff || 0) * 0.9;
+    for (const ru of c.runs) {
+      const P = ru.path, n = P.length, last = P[n - 1];
+      if (c.kind === "jetty") {
+        // boards on posts from the hut out over the water, a boat tied at the end and a line in the water
+        const [dx, dz] = ru.dir, px = -dz, pz = dx, deck = Math.max(...ru.pts.map(p => p.wet ? p.wl : p.g)) + 0.04;
+        const a = V(P[0].x, deck, P[0].z), b = V(last.x, deck, last.z), len = a.distanceTo(b), yaw = Math.atan2(-dz, dx);
+        for (let s = 0; s < len; s += 0.035) { const p = a.clone().lerp(b, s / len); put("jt.pl", SG.plank, p, 0.028, 0.012, 0.13, yaw + Math.PI / 2 + Math.PI / 2, MAT.body); }
+        for (let s = 0.02; s < len; s += 0.14) for (const side of [-1, 1]) { const p = a.clone().lerp(b, s / len); const g = R.heightAt(p.x + px * side * 0.06, p.z + pz * side * 0.06); put("jt.po", SG.post, V(p.x + px * side * 0.065, g - 0.05, p.z + pz * side * 0.065), 0.018, deck - g + 0.07, 0.018); }
+        const wl = ru.wl, bob = Math.sin(t * 1.3 + o.id) * 0.008;
+        put("jt.boat", SG.boat, V(last.x + px * 0.13, wl - 0.012 + bob, last.z + pz * 0.13), 1, 1, 1, yaw + Math.sin(t * 0.7 + o.id) * 0.08, MAT.body, Math.sin(t * 1.1 + o.id) * 0.04);
+        pipeSeg("jt.rope", SG.line, V(last.x + px * 0.05, deck, last.z + pz * 0.05), V(last.x + px * 0.1, wl + 0.03 + bob, last.z + pz * 0.1), 0.003);
+        if (on) { // a float on the line, bobbing as the fish bite, with rings spreading round it
+          const fp = V(last.x + dx * 0.2, wl + 0.004 + Math.max(0, Math.sin(t * 3 + o.id)) * -0.01, last.z + dz * 0.2);
+          pipeSeg("jt.line", SG.line, V(last.x + dx * 0.04, deck + 0.22, last.z + dz * 0.04), fp, 0.002);
+          put("jt.float", SG.buoy, fp, 0.025, 0.025, 0.025);
+          for (let k = 0; k < 2; k++) { const u = (t * 0.5 + k / 2) % 1; put("rip", SG.ripple, V(fp.x, wl + 0.006, fp.z), 0.04 + u * 0.22, 1, 0.04 + u * 0.22, 0, rippleMat); }
+        }
+        continue;
+      }
+      // the pipe: lengths with flanges at the joints, supports to the ground or the river bed
+      for (let i = 1; i < n; i++) pipeSeg(o.k + ".pipe", SG.pipe, P[i - 1], P[i], ru.r);
+      for (let i = 1; i < n - 1; i += 2) put("pp.fl", SG.flange, P[i], ru.r * 2.7, ru.r * 1.1, ru.r * 2.7);
+      for (let i = 1; i < n; i += 2) { const g = ru.pts[i].g; if (P[i].y - g > 0.015) put("pp.po", SG.post, V(P[i].x, g - 0.03, P[i].z), 0.016, P[i].y - g + 0.03 - ru.r, 0.016); }
+      if (ru.out) {
+        // the outfall: clean water pours from the pipe end back into the river
+        const [dx, dz] = ru.dir, lip = V(last.x + dx * ru.r, last.y, last.z + dz * ru.r);
+        put("pp.fl", SG.flange, last, ru.r * 2.7, ru.r * 1.1, ru.r * 2.7);
+        if (on) {
+          const fall = Math.max(0.03, lip.y - ru.wl);
+          for (let k = 0; k < 9; k++) { const u = (t * 1.6 + k / 9) % 1, tt = u * Math.sqrt(fall / 2.2); put("pp.drop", SG.drop, V(lip.x + dx * tt * 0.3, lip.y - 2.2 * tt * tt * 0 - fall * u * u, lip.z + dz * tt * 0.3), 0.018, 0.03, 0.018); }
+          const sp2 = V(lip.x + dx * 0.05, ru.wl + 0.005, lip.z + dz * 0.05);
+          for (let k = 0; k < 3; k++) { const u = (t * 0.9 + k / 3) % 1; put("rip", SG.ripple, sp2, 0.05 + u * 0.3, 1, 0.05 + u * 0.3, 0, rippleMat); }
+        }
+        continue;
+      }
+      // the intake: the pipe turns down into the water to a strainer cage, marked by a buoy
+      const deep = V(last.x, Math.max(ru.bed + 0.02, ru.wl - 0.14), last.z);
+      pipeSeg(o.k + ".pipe", SG.pipe, last, deep, ru.r);
+      put("pp.fl", SG.flange, last, ru.r * 2.7, ru.r * 1.1, ru.r * 2.7);
+      put("pp.cage", SG.cage, V(deep.x, deep.y - ru.r * 2, deep.z), ru.r * 3.4, ru.r * 3.4, ru.r * 3.4);
+      const [dx, dz] = ru.dir, bob = Math.sin(t * 1.7 + o.id) * 0.006;
+      put("pp.buoy", SG.buoy, V(last.x + dx * 0.09, ru.wl + bob, last.z + dz * 0.09), 0.045, 0.045, 0.045, 0, MAT.body, Math.sin(t * 1.3 + o.id) * 0.15);
+      if (on) {
+        // water drawn up: bulges run along the pipe towards the building, rings gather round the intake
+        const rev = [...P].reverse(); rev.unshift(deep);
+        const np = Math.max(2, Math.round(n / 3));
+        for (let k = 0; k < np; k++) { const u = (t * sp * 0.35 + k / np) % 1; put("pp.pulse", SG.pulse, along(rev, u), ru.r * 2.5, ru.r * 1.6, ru.r * 2.5); }
+        for (let k = 0; k < 3; k++) { const u = 1 - (t * 0.7 * sp + k / 3) % 1; put("rip", SG.ripple, V(last.x, ru.wl + 0.006, last.z), 0.05 + u * 0.32, 1, 0.05 + u * 0.32, 0, rippleMat); }
+      }
+    }
+  }
+
   function drawBuildings(G) {
     for (const k in pools) pools[k].n = 0;
     const W = R.W0;
@@ -2100,6 +2232,7 @@
       if (built >= 1) {
         for (const p of SMOKE[o.k] || []) if (B[o.k].house || o.eff > 0) { const [wx, wz] = turnPt(o, p[0], p[2]); smokeFrom(wx, hi + p[1] * f, wz, (p[3] || 1) * Math.sqrt(f), o.id); }
         add(o.k + ".g", mdl.glow, MAT.glow, tmp, false);
+        if (SHORE[o.k] && R.wl) drawShore(o);
         mdl.anim.forEach((a, j) => {
           const on = o.eff > 0 || o.k === "windmill" || a.swing;
           const ang = a.swing ? Math.sin(R.t * a.speed + o.id) * 1.6 : a.rock ? (on ? Math.sin(R.t * a.speed + o.id) * a.rock : 0) : (on ? R.t * a.speed + o.id : o.id);

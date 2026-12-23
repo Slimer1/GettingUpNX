@@ -16,7 +16,7 @@
   const show = (id, on = true) => { $(id).hidden = !on; };
   const title = () => {
     G = null; world = null; ui.pick = null; ui.place = null; ui.sel = null;
-    show("hud", false); show("pickBar", false); show("choose", false); show("title");
+    show("hud", false); show("pickBar", false); show("choose", false); show("country", false); show("title");
     $("btnContinue").hidden = !store.get();
     backdrop();
   };
@@ -27,7 +27,7 @@
     R.cam.x = 80; R.cam.y = 80; R.cam.z = 1.1; R.cam.rot = 0.6; R.clampCam();
   }
 
-  $("btnNew").onclick = () => { show("title", false); show("choose"); fillMaps(); };
+  $("btnNew").onclick = () => { show("title", false); show("choose"); fillCountries(); fillMaps(); };
   $("btnContinue").onclick = async () => {
     const s = store.get(); if (!s) return;
     try { startGame(await A.deserialize(s)); } catch (e) { modal(`<h2>Could not load</h2><p>${esc(e.message)}</p><div class="row"><button data-close="modal">OK</button></div>`); }
@@ -54,14 +54,19 @@
   }
 
   async function chooseMap(id) {
-    const d = id === "random" ? A.randomMap((Math.random() * 1e9) | 0) : await A.loadPreset(id);
+    let d = id === "random" ? A.randomMap((Math.random() * 1e9) | 0) : await A.loadPreset(id);
+    ui.found = null;
+    // a baked British city is a region of the country map, so it can grow into the regions around it
+    if (d.lat && d.lat > 49.8 && d.lat < 58.8 && d.lon > -8.3 && d.lon < 2) {
+      try { const C = await A.loadCountry("gb"), p = A.llToCell(C, d.lat, d.lon), rx = Math.floor(p.x / 4), ry = Math.floor(p.y / 4); d = { ...d, region: { c: "gb", rx, ry } }; ui.found = { nation: newNation("gb"), key: A.regionKey(rx, ry) }; } catch {}
+    }
     beginPick(d);
   }
 
   function beginPick(d) {
     world = A.buildWorld(d);
-    R.setWorld(world);
-    show("choose", false);
+    R.setWorld(world); R.walkers = [];
+    show("choose", false); show("hud", false);
     ui.pick = bestSpot(world);
     R.cam.x = (ui.pick.x + HS() / 2) * TS; R.cam.y = (ui.pick.y + HS() / 2) * TS; R.cam.z = 1.2; R.clampCam();
     $("pickName").textContent = world.name;
@@ -97,12 +102,218 @@
       `Water: ${rate(s.water, 1, 8)} · Wood: ${rate(s.wood, 5, 30)} · Ruins: ${rate(s.ruin, 8, 50)} · Radiation: ${s.rad > 40 ? "high" : s.rad > 8 ? "low" : "none"}`;
     $("btnCamp").disabled = s.blocked;
   }
-  $("btnPickBack").onclick = () => { show("pickBar", false); ui.pick = null; show("choose"); };
-  $("btnCamp").onclick = () => {
-    const p = ui.pick; ui.pick = null; show("pickBar", false);
-    startGame(A.newGame(world, Math.round(p.x), Math.round(p.y)));
-    tip("Build a rain catcher, a scavenger post and a woodcutter first. Tents bring more people.");
+  $("btnPickBack").onclick = () => {
+    show("pickBar", false); ui.pick = null;
+    const f = ui.found; ui.found = null;
+    if (f && f.from) { startGame(f.from); openCountry(f.C, "game"); return; } // changed their mind about a new settlement
+    if (f && f.C) { openCountry(f.C, "start"); return; }
+    show("choose");
   };
+  $("btnCamp").onclick = async () => {
+    const p = ui.pick; ui.pick = null; show("pickBar", false);
+    const f = ui.found; ui.found = null;
+    const g = A.newGame(world, Math.round(p.x), Math.round(p.y));
+    if (f) {
+      if (f.from) { // settlers leave the old region for the new one
+        const o = f.from; o.pop -= FOUND.pop; for (const [r, n] of Object.entries(FOUND.res)) o.res[r] -= n;
+        g.tech = [...o.tech]; g.res.caps = 50;
+        A.say(o, `${FOUND.pop} settlers left for ${world.name}.`, "good");
+        f.nation.regions[A.regionKey(o.world.region.rx, o.world.region.ry)] = summary(o);
+        await regionStore.set(f.nation.id + ":" + A.regionKey(o.world.region.rx, o.world.region.ry), A.serialize(o));
+      } else regionStore.clear(); // a new country: forget the regions of an old one
+      g.nation = f.nation; f.nation.cur = f.key; f.nation.regions[f.key] = summary(g);
+    }
+    startGame(g);
+    tip(f && f.from ? `Your settlers made camp in ${world.name}. Each region keeps its own stores; time stops in the regions you're not in.` : "Build a rain catcher, a scavenger post and a woodcutter first. Tents bring more people.");
+  };
+
+  // ---------- the country ----------
+  const FOUND = { pop: 10, res: { wood: 60, scrap: 40, food: 40, water: 40 } };   // what a new settlement takes from the old one
+  const MAX_REGIONS = [1, 1, 1, 2, 4, 99];                                          // regions a nation can hold, by its best tier
+  const newNation = c => ({ c, id: Math.random().toString(36).slice(2, 9), cur: null, regions: {} });
+  const resName = r => (A.RES.find(x => x.id === r)?.name || r).toLowerCase();
+  const summary = g => ({ name: g.world.name, tier: g.tier, pop: g.pop, day: Math.floor(g.day) });
+  // region saves are big, so they live in IndexedDB (localStorage holds only the region being played)
+  const regionStore = (() => {
+    let dbp = null;
+    const db = () => dbp ||= new Promise((ok, fail) => { const r = indexedDB.open("ashland", 1); r.onupgradeneeded = () => r.result.createObjectStore("regions"); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+    const late = ms => new Promise((_, fail) => setTimeout(() => fail(new Error("storage timed out")), ms));
+    const tx = (mode, f) => Promise.race([late(8000), db()]).then(d => new Promise((ok, fail) => { const t = d.transaction("regions", mode), q = f(t.objectStore("regions")); t.oncomplete = () => ok(q.result); t.onerror = () => fail(t.error); }));
+    const LS = k => "ashland.r." + k;
+    return {
+      get: k => tx("readonly", st => st.get(k)).then(v => v ?? JSON.parse(localStorage.getItem(LS(k)) || "null")).catch(() => { try { return JSON.parse(localStorage.getItem(LS(k))); } catch { return null; } }),
+      set: (k, v) => tx("readwrite", st => st.put(v, k)).then(() => true).catch(() => { try { localStorage.setItem(LS(k), JSON.stringify(v)); return true; } catch { return false; } }),
+      clear: () => tx("readwrite", st => st.clear()).catch(() => {}),
+    };
+  })();
+
+  let countriesFilled = false;
+  function fillCountries() {
+    if (countriesFilled) return; countriesFilled = true;
+    const list = $("countryList");
+    const cards = [["gb", "Great Britain", "Every region from Cornwall to Caithness, baked from real maps."], ["rand", "Random country", "A made-up island nation, different every time."]];
+    list.innerHTML = cards.map(([id, n, b]) => `<button class="mapcard" data-country="${id}"><span class="ph"></span><div><b>${n}</b><span>${b}</span></div></button>`).join("");
+    for (const btn of list.children) btn.onclick = async () => {
+      const id = btn.dataset.country === "rand" ? "rand-" + ((Math.random() * 1e6) | 0) : btn.dataset.country;
+      try { openCountry(await A.loadCountry(id), "start"); } catch (e) { toast(e.message, "warn"); }
+    };
+    (async () => {
+      for (const [id] of cards) try {
+        const C = await A.loadCountry(id === "rand" ? "rand-7" : id), c = countryImage(C), t = document.createElement("canvas");
+        t.width = 240; t.height = 150; const g = t.getContext("2d"), k = Math.max(240 / C.w, 150 / C.h);
+        g.drawImage(c, (240 - C.w * k) / 2, (150 - C.h * k) / 2, C.w * k, C.h * k);
+        list.querySelector(`[data-country="${id}"] .ph`).replaceWith(t);
+      } catch {}
+    })();
+  }
+
+  // the overview drawn once: wasteland colours with hill shading
+  function countryImage(C) {
+    if (C._img) return C._img;
+    const c = document.createElement("canvas"); c.width = C.w; c.height = C.h;
+    const g = c.getContext("2d"), im = g.createImageData(C.w, C.h), d = im.data;
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
+      const i = y * C.w + x, f = k => C[k][i] / 255, e = f("elev");
+      let col = mix([150, 128, 88], [118, 104, 86], e);
+      col = mix(col, [168, 150, 90], f("crop") * 0.8);
+      col = mix(col, [84, 98, 60], f("tree"));
+      col = mix(col, [96, 104, 84], f("wet") * 0.8);
+      col = mix(col, [150, 146, 138], f("bare") * 0.6);
+      col = mix(col, [92, 80, 74], f("built"));
+      const ex = C.elev[Math.max(0, y - 1) * C.w + Math.max(0, x - 1)] / 255;
+      const sh = 1 + Math.max(-0.25, Math.min(0.25, (e - ex) * 1.4));
+      col = col.map(v => v * sh);
+      col = mix(col, [38, 56, 66], Math.min(1, f("water") * 1.3));
+      d.set([col[0], col[1], col[2], 255], i * 4);
+    }
+    g.putImageData(im, 0, 0);
+    return (C._img = c);
+  }
+
+  const cs = { C: null, mode: "start", sel: null, z: 4, x: 0, y: 0 };
+  function openCountry(C, mode) {
+    Object.assign(cs, { C, mode, sel: null });
+    show("choose", false); show("country");
+    $("cTitle").textContent = C.name;
+    const cvs = $("cMap"), r = cvs.getBoundingClientRect();
+    const n = G && G.nation, cur = n && n.cur ? n.cur.split(",").map(Number) : null;
+    if (cur) { cs.x = cur[0] * 4 + 2; cs.y = cur[1] * 4 + 2; cs.z = Math.max(5, r.height / 60); cs.sel = cur; }
+    else { cs.x = C.w / 2; cs.y = C.h / 2; cs.z = Math.min(r.width / C.w, r.height / C.h) * 0.95; }
+    drawCountry(); countryInfo();
+  }
+  const claimed = () => (G && G.nation && cs.mode === "game" ? G.nation.regions : {});
+  const bestTier = () => Math.max(G ? G.tier : 0, ...Object.values(claimed()).map(r => r.tier));
+  const touches = (rx, ry) => Object.keys(claimed()).some(k => { const [a, b] = k.split(",").map(Number); return Math.abs(a - rx) + Math.abs(b - ry) === 1; });
+  function drawCountry() {
+    const cvs = $("cMap"), C = cs.C; if (!C || $("country").hidden) return;
+    const r = cvs.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    cvs.width = Math.round(r.width * dpr); cvs.height = Math.round(r.height * dpr);
+    const g = cvs.getContext("2d"), z = cs.z;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#1d2a30"; g.fillRect(0, 0, r.width, r.height);
+    const ox = r.width / 2 - cs.x * z, oy = r.height / 2 - cs.y * z;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(countryImage(C), ox, oy, C.w * z, C.h * z);
+    const rz = z * 4;
+    if (rz >= 10) { // the region grid
+      g.strokeStyle = "rgba(255,240,210,0.13)"; g.lineWidth = 1; g.beginPath();
+      for (let x = 0; x <= C.rw; x++) { g.moveTo(ox + x * rz, oy); g.lineTo(ox + x * rz, oy + C.h * z); }
+      for (let y = 0; y <= C.rh; y++) { g.moveTo(ox, oy + y * rz); g.lineTo(ox + C.w * z, oy + y * rz); }
+      g.stroke();
+    }
+    const box = (rx, ry, fill, stroke, w = 2, dash) => {
+      g.setLineDash(dash || []);
+      if (fill) { g.fillStyle = fill; g.fillRect(ox + rx * rz, oy + ry * rz, rz, rz); }
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.strokeRect(ox + rx * rz + w / 2, oy + ry * rz + w / 2, rz - w, rz - w); }
+      g.setLineDash([]);
+    };
+    const cl = claimed(), canMore = cs.mode === "game" && Object.keys(cl).length < MAX_REGIONS[bestTier()];
+    if (canMore) for (const k in cl) { const [a, b] = k.split(",").map(Number); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cl[A.regionKey(a + dx, b + dy)] && A.regionInfo(C, a + dx, b + dy).playable) box(a + dx, b + dy, null, "rgba(255,230,160,0.55)", 1.5, [4, 3]); }
+    for (const k in cl) { const [a, b] = k.split(",").map(Number); box(a, b, "rgba(120,200,90,0.3)", k === G.nation.cur ? "#f0a040" : "#9be07a", 2); }
+    if (cs.sel) box(cs.sel[0], cs.sel[1], null, "#fff", 2.5);
+    // towns
+    g.textAlign = "center"; g.font = "600 12px system-ui, sans-serif";
+    for (const t of C.cities) {
+      const x = ox + t.x * z, y = oy + t.y * z, show = z * (t.size + 1) >= 8 || t.size >= 5;
+      if (x < -50 || y < -20 || x > r.width + 50 || y > r.height + 20) continue;
+      g.fillStyle = "#2b211a"; g.beginPath(); g.arc(x, y, 1.5 + t.size * 0.7, 0, 7); g.fill();
+      g.fillStyle = "#e8d6b0"; g.beginPath(); g.arc(x, y, 0.7 + t.size * 0.45, 0, 7); g.fill();
+      if (show) { g.lineWidth = 3; g.strokeStyle = "rgba(20,14,10,0.8)"; g.strokeText(t.name, x, y - 6 - t.size); g.fillText(t.name, x, y - 6 - t.size); }
+    }
+    for (const k in cl) { // your settlements
+      const [a, b] = k.split(",").map(Number), x = ox + (a + 0.5) * rz, y = oy + (b + 0.5) * rz + (rz > 40 ? rz * 0.3 : 12);
+      if (rz < 44) continue;
+      g.font = "700 12px system-ui, sans-serif"; g.lineWidth = 3; g.strokeStyle = "rgba(20,14,10,0.85)"; g.fillStyle = "#bdf59e";
+      const s2 = `${A.TIERS[cl[k].tier].name} · ${cl[k].pop}`; g.strokeText(s2, x, y); g.fillText(s2, x, y);
+    }
+  }
+  function countryInfo() {
+    const el = $("cInfo"), C = cs.C;
+    if (!cs.sel) { el.innerHTML = `<p>${esc(C.blurb)}</p><p>${cs.mode === "start" ? "Tap a region to see what's there, then start your camp." : "Tap a region. Dashed squares are regions your people can settle next."}</p>`; return; }
+    const [rx, ry] = cs.sel, s2 = A.regionInfo(C, rx, ry), k = A.regionKey(rx, ry), cl = claimed();
+    const pc = v => Math.round(v * 100) + "%";
+    let html = `<b>${esc(s2.name)}</b><p>${s2.kind} · land ${pc(s2.land)} · ruins ${pc(s2.built)} · woods ${pc(s2.tree)} · farmland ${pc(s2.crop)} · about ${s2.metres} m up${s2.preset ? " · detailed city map" : ""}</p>`;
+    let btns = "";
+    if (cs.mode === "start") btns = s2.playable ? `<button class="primary" id="cGo">Start here</button>` : `<span class="msg">Too much sea to build on.</span>`;
+    else if (cl[k]) {
+      const r2 = cl[k];
+      html += `<p>Your ${A.TIERS[r2.tier].name.toLowerCase()}: ${r2.pop} people, day ${r2.day + 1}.</p>`;
+      btns = k === G.nation.cur ? `<span class="msg">You are here.</span>` : `<button class="primary" id="cGo">Go there</button>`;
+    } else if (!s2.playable) btns = `<span class="msg">Too much sea to build on.</span>`;
+    else if (!touches(rx, ry)) btns = `<span class="msg">Settle a region next to this one first.</span>`;
+    else if (Object.keys(cl).length >= MAX_REGIONS[bestTier()]) {
+      const nt = MAX_REGIONS.findIndex(m => m > Object.keys(cl).length);
+      btns = `<span class="msg">Grow into a ${A.TIERS[nt].name.toLowerCase()} to settle more regions.</span>`;
+    } else {
+      const lack = G.pop - FOUND.pop < 5 ? "people" : Object.entries(FOUND.res).find(([r, n]) => (G.res[r] || 0) < n)?.[0];
+      const cost = `${FOUND.pop} people, ` + Object.entries(FOUND.res).map(([r, n]) => `${n} ${resName(r) || r}`).join(", ");
+      btns = `<button class="primary" id="cGo" ${lack ? "disabled" : ""}>Send settlers</button><span class="msg">${lack ? "Not enough " + (resName(lack) || lack) + " in " + esc(world.name) + ". " : ""}Costs ${cost} from ${esc(world.name)}.</span>`;
+    }
+    el.innerHTML = html + `<div class="row">${btns}</div>`;
+    const go = $("cGo"); if (go) go.onclick = () => regionGo(rx, ry);
+  }
+  async function regionGo(rx, ry) {
+    const C = cs.C, k = A.regionKey(rx, ry), cl = claimed();
+    show("country", false);
+    if (cs.mode === "start") { ui.found = { nation: newNation(C.id), key: k, C }; beginPick(await A.regionSource(C, rx, ry)); return; }
+    const n = G.nation;
+    n.regions[n.cur] = summary(G);
+    await regionStore.set(n.id + ":" + n.cur, A.serialize(G));
+    if (cl[k]) { // go to one of your other settlements
+      const S = await regionStore.get(n.id + ":" + k);
+      if (!S) { toast("That region's save is missing.", "warn"); openCountry(C, "game"); return; }
+      const g = await A.deserialize(S), tech = new Set([...g.tech, ...G.tech]);
+      g.tech = [...tech]; g.nation = n; n.cur = k;
+      startGame(g); return;
+    }
+    ui.found = { nation: n, key: k, C, from: G };
+    G = A.G = null; ui.place = null; ui.sel = null; $("info").hidden = true; // the old region waits while the camp spot is chosen
+    beginPick(await A.regionSource(C, rx, ry));
+  }
+  // dragging, pinching and tapping the country map
+  {
+    const cvs = $("cMap"), pts = new Map(); let moved = 0, pinch = 0;
+    const toCell = (e) => { const r = cvs.getBoundingClientRect(); return { x: cs.x + (e.clientX - r.left - r.width / 2) / cs.z, y: cs.y + (e.clientY - r.top - r.height / 2) / cs.z }; };
+    const zoom = (f) => { cs.z = Math.max(1, Math.min(80, cs.z * f)); drawCountry(); };
+    cvs.addEventListener("pointerdown", e => { cvs.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+    cvs.addEventListener("pointermove", e => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (pts.size === 1) { cs.x -= dx / cs.z; cs.y -= dy / cs.z; drawCountry(); }
+      else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoom(d / pinch); pinch = d; }
+    });
+    const up = e => {
+      if (pts.size === 1 && moved < 8) { const c = toCell(e), rx = Math.floor(c.x / 4), ry = Math.floor(c.y / 4); if (rx >= 0 && ry >= 0 && rx < cs.C.rw && ry < cs.C.rh) { cs.sel = [rx, ry]; drawCountry(); countryInfo(); } }
+      pts.delete(e.pointerId); pinch = 0;
+    };
+    cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", e => { pts.delete(e.pointerId); pinch = 0; });
+    cvs.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+    $("cIn").onclick = () => zoom(1.5); $("cOut").onclick = () => zoom(1 / 1.5);
+    $("cClose").onclick = () => { show("country", false); if (!G) show("choose"); };
+    addEventListener("resize", drawCountry);
+  }
+  $("btnCountry").onclick = async () => { try { openCountry(await A.loadCountry(G.nation.c), "game"); } catch (e) { toast(e.message, "warn"); } };
 
   // Anywhere on Earth
   $("btnGeo").onclick = () => {
@@ -129,6 +340,7 @@
     show("title", false); show("choose", false); show("hud");
     ui.cat = "home"; ui.place = null; ui.sel = null; $("info").hidden = true; placeBar();
     $("hName").textContent = world.name;
+    $("btnCountry").hidden = !G.nation;
     buildCats(); buildCards(); setSpeed(G.speed || 1);
     A.onLog = l => toast(l.text, l.kind);
     save();
@@ -136,6 +348,7 @@
 
   function save() {
     if (!G) return;
+    if (G.nation && G.nation.cur) G.nation.regions[G.nation.cur] = summary(G);
     if (!store.set(A.serialize(G))) toast("Could not save in this browser.", "warn");
     lastSave = performance.now();
   }
@@ -492,7 +705,7 @@
       <h3>Building</h3><p>Placing a building doesn't spend anything yet: builders and haulers carry its materials from the stores to the site, and it can only be built as far as the materials that have arrived. You'll see the walls go up inside a timber frame, with the delivered materials piled at the corner. Tap a site to see what has arrived and set its priority: high-priority sites get builders and deliveries first. Workplaces have a priority too: high-priority jobs are filled first.</p>
             <h3>Carrying</h3><p>Nothing moves by itself. Each building holds a little of what it needs and of what it makes. Workers carry supplies from the stores to their building, and carry what they make back to the stores; a building whose stock runs dry or fills up stops. A hauling post's haulers do nothing but carry, for every building, so the others can keep working. Stores near busy buildings save a lot of walking.</p>
       <h3>Wellbeing</h3><p>Every need your people have met (food, water, clean water, beds, good homes, fun, health, care, clean air) adds to their wellbeing. High wellbeing means faster work and longer lives; tap the heart at the top to see what's missing.</p>
-      <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Radiation comes in three kinds; the Radiation button switches between them. Ground radiation (yellow-green) stays where it is: don't live or farm on it. Air radiation (violet haze) rises off hot ground and blows in with storms; the wind carries it, it spreads and slowly fades. Water radiation soaks into rivers and lakes from hot banks and flows along them, spoiling fish and pump water. Soil leachers, air scrubbers and water decontaminators clean each kind, and pack what they remove into isotopes, fuel for the nuclear reactor.</p>
+      <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. In a whole-country game, the Country button opens the map of the country. Once your settlement is a town you can send settlers (10 people and some stores) to a neighbouring region; a city can hold 4 regions and a nation any number, and becoming a nation needs 3. Each region has its own stores and time only passes in the one you're in; research is shared. Radiation comes in three kinds; the Radiation button switches between them. Ground radiation (yellow-green) stays where it is: don't live or farm on it. Air radiation (violet haze) rises off hot ground and blows in with storms; the wind carries it, it spreads and slowly fades. Water radiation soaks into rivers and lakes from hot banks and flows along them, spoiling fish and pump water. Soil leachers, air scrubbers and water decontaminators clean each kind, and pack what they remove into isotopes, fuel for the nuclear reactor.</p>
       <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>
       <h3>Controls</h3><p>Drag to move the map, pinch or scroll to zoom, twist two fingers (or the ⟲ ⟳ buttons, or Q and E) to turn it. Tap a building to see what it's doing. Pick a building at the bottom, then tap the map to place it. Roads, walls and clearing are painted by dragging.</p></div>`);
   }
@@ -641,6 +854,7 @@
     if (ui.place || ui.sel) { ui.place = null; ui.sel = null; ui.line = null; $("info").hidden = true; placeBar(); buildCards(); return true; }
     if (G) { $("btnMenu").click(); return true; }
     if (ui.pick) { $("btnPickBack").click(); return true; }
+    if (!$("country").hidden) { $("cClose").click(); return true; }
     if (!$("choose").hidden) { show("choose", false); show("title"); return true; }
     return false;
   };

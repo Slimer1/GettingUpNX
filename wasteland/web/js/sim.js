@@ -662,6 +662,7 @@
     if (G.pop < t.pop) out.push(`${t.pop} people (you have ${G.pop})`);
     if (t.happy && G.happy < t.happy) out.push(`happiness ${t.happy}+`);
     if (t.power && G.stats.power < t.power) out.push(`${t.power} power`);
+    if (G.nation && G.tier + 1 === A.TIERS.length - 1) { const n = Object.keys(G.nation.regions).length; if (n < 3) out.push(`3 settled regions of the country (you have ${n})`); }
     for (const k of t.needs || []) if (!G.blds.some(o => o.k === k && o.built >= 1)) out.push(B[k].seat ? `a ${B[k].name} (tap your ${B[A.seat(G).upFrom || A.seat(G).k].name} and upgrade it)` : `a ${B[k].name}`);
     return out;
   };
@@ -679,14 +680,14 @@
     const W = G.world;
     const preset = A.PRESET_IDS.includes(W.id);
     return {
-      v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)), radL: A.radPack ? A.radPack(W) : null, wind: G.wind,
+      v: 3, grid: A.GRID, map: W.region ? { region: W.region } : preset ? { id: W.id } : W.src, nation: G.nation || null, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)), radL: A.radPack ? A.radPack(W) : null, wind: G.wind,
       craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: (() => { const r = { ...G.res }, l = A.crewLoads ? A.crewLoads(G) : {}; for (const k in l) r[k] = (r[k] || 0) + l[k]; return r; })(), pop: G.pop, sick: G.sick, happy: G.happy, well: G.well,
       deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
   };
   A.deserialize = async S => {
     if ((S.v !== 2 && S.v !== 3) || S.grid !== A.GRID) throw new Error("This save was made by an older version of Ashland, before the finer map grid, and can't be opened. Start a new game.");
-    const src = S.map.id && A.PRESET_IDS.includes(S.map.id) ? await A.loadPreset(S.map.id) : S.map;
+    const src = S.map.region ? await A.regionSource(await A.loadCountry(S.map.region.c), S.map.region.rx, S.map.region.ry) : S.map.id && A.PRESET_IDS.includes(S.map.id) ? await A.loadPreset(S.map.id) : S.map;
     const W = A.buildWorld(src), n = W.w * W.h;
     W.cover = A.unrle(A.unb64(S.cover), n); W.amt = A.unrle(A.unb64(S.amt), n); W.road = A.unrle(A.unb64(S.road), n); W.rad = A.unrle(A.unb64(S.rad), n); W.craters = S.craters || W.craters;
     W.radW = W.radA = null; if (A.radUnpack) A.radUnpack(W, S.radL);
@@ -700,7 +701,7 @@
     for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")
       for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[yy * W.w + xx] = o.id;
     else for (let yy = o.y; yy < o.y + (o.s || 1); yy++) for (let xx = o.x; xx < o.x + (o.s || 1); xx++) G.jobs.set(yy * W.w + xx, o);
-    G.res.research ||= 0; G.wind = S.wind;
+    G.res.research ||= 0; G.wind = S.wind; G.nation = S.nation || null;
     A.recount(G);
     return G;
   };

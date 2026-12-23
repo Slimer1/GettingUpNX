@@ -168,7 +168,7 @@
     }
     const places = (d.places || []).map(p => ({ ...p, x: p.x * G3, y: p.y * G3 }));
     return { id: d.id, name: d.name, blurb: d.blurb, lat: d.lat, lon: d.lon, tile: d.tile || 50, w, h, elev, cover, road, amt, rad, big,
-      places, craters, roadSegs, emin: d.emin, emax: d.emax, src: d };
+      places, craters, roadSegs, emin: d.emin, emax: d.emax, src: d, region: d.region || null };
   };
 
   // Big objects: the corner tile of the object a tile belongs to (or the tile itself), the pieces left there,
