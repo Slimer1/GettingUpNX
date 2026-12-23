@@ -647,6 +647,48 @@
     return (geoms[k] = { body: merge(m.body), glow: merge(m.glow || []), anim: (m.anim || []).map(a => ({ ...a, geom: merge(a.parts) })) });
   };
 
+  // A building half built: its own parts up to a height, walls cut off where the work has reached, roofs and
+  // anything tilted only once they're below it, and a timber frame standing above the work.
+  const CUTS = [0.05, 0.22, 0.42, 0.62, 0.8, 0.94];
+  const stages = {};
+  R.stageGeo = (k, n) => {
+    const key = k + ":" + n;
+    if (stages[key] !== undefined) return stages[key];
+    const body = (MODELS[k] || MODELS.store)().body;
+    let top = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const p of body) {
+      const [t, , x, y, z, w, h, d, , rx = 0, rz = 0] = p;
+      top = Math.max(top, y + (rx || rz ? Math.max(w, h, d) : h));
+      if (y < 0.05 && (t === "b" || t === "c") && w > 0.15 && d > 0.15) { x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); z0 = Math.min(z0, z - d / 2); z1 = Math.max(z1, z + d / 2); }
+    }
+    const cut = top * CUTS[n], out = [];
+    for (const p of body) {
+      const [t, c, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0] = p;
+      const tilted = rx || rz, solid = (t === "b" || t === "c" || t === "t" || t === "q") && !tilted;
+      if (y >= cut) continue;
+      if (y + h <= cut && !(t === "r" && n < 5)) out.push(p); // a roof goes on last
+      else if (solid && y + h > cut) {
+        const hh = cut - y;
+        if (t === "b" && w > 0.22 && d > 0.22) { // a big block is walls going up round an open floor
+          const th = Math.min(0.045, w * 0.12, d * 0.12), cs = Math.cos(ry), sn = Math.sin(ry);
+          const at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+          out.push(["b", 0x8a8478, x, y, z, w, 0.02, d, ry]);
+          for (const [lx, lz, ww, dd] of [[0, d / 2 - th / 2, w, th], [0, -d / 2 + th / 2, w, th], [w / 2 - th / 2, 0, th, d], [-w / 2 + th / 2, 0, th, d]]) {
+            const [px, pz] = at(lx, lz);
+            out.push(["b", c, px, y, pz, ww, hh, dd, ry], ["b", 0xc8b89a, px, y + hh - 0.012, pz, ww * 1.001, 0.012, dd * 1.08, ry]); // fresh top course
+          }
+        } else out.push([t, c, x, y, z, w, hh, d, ry, rx, rz]);
+      }
+    }
+    if (x0 < x1 && n < 5) { // the frame: corner posts a bit above the work, and a ring beam where it has reached
+      const ph = Math.min(top, cut + top * 0.25), wood = 0xb08850;
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1]]) out.push(["b", wood, x, 0, z, 0.035, ph, 0.035]);
+      for (const [x, z, w, d] of [[(x0 + x1) / 2, z0, x1 - x0, 0.03], [(x0 + x1) / 2, z1, x1 - x0, 0.03], [x0, (z0 + z1) / 2, 0.03, z1 - z0], [x1, (z0 + z1) / 2, 0.03, z1 - z0]]) out.push(["b", 0x9a7446, x, ph - 0.03, z, w, 0.03, d]);
+    }
+    return (stages[key] = merge(out));
+  };
+  const stageOf = b => b < 0.06 ? 0 : Math.min(5, 1 + Math.floor((b - 0.06) / 0.94 * 5));
+
   // Instanced pools, one per (model, part) key
   const pools = {};
   function pool(key, geom, mat, shadow = true) {
@@ -1666,7 +1708,7 @@
     const want = new Map();
     let total = 0;
     const sites = G.blds.filter(o => o.built < 1);
-    const nb = Math.min(sites.length * 3, G.stats.builders || 0, 30);
+    const nb = 0; // builders are real people now (crew.js); sites.length kept for reference
     for (let i = 0; i < nb && total < MAX_AGENTS; i++, total++) want.set("b" + i, { role: "build" });
     for (const o of G.blds) {
       if (o.built < 1 || !o.staff || total >= MAX_AGENTS || A.crewMode(o.k)) continue; // producers' workers are real (crew.js)
@@ -1798,10 +1840,13 @@
       seen.add(a.id);
       let p = R.crewVis.get(a.id);
       if (!p) { p = { key: "k" + a.id, role: "crew", c: WCOL[a.id % WCOL.length], phase: Math.random() * 6, swingPh: Math.random() * 6, dir: a.dir || 0, swing: 0, swingHit: () => false }; R.crewVis.set(a.id, p); }
-      const kind = KIND[a.o.k] || { tool: "wrench" }, mode = A.crewMode(a.o.k), W = R.W0;
+      const W = R.W0, bsite = a.role === "build" ? a.site : null;
+      const clearing = bsite && bsite.k === "clear", ruin = clearing && (W.cover[bsite.y * W.w + bsite.x] === T.RUIN_L || W.cover[bsite.y * W.w + bsite.x] === T.RUIN_D);
+      const kind = a.role === "build" ? { tool: clearing ? (ruin ? "pick" : "axe") : "hammer", fx: clearing ? (ruin ? 0x9a948a : 0x8a6238) : 0xc8a070 } : KIND[a.o.k] || { tool: "wrench" };
+      const mode = a.role === "build" ? "mine" : A.crewMode(a.o.k);
       const nx = (a.x + a.vx * lag) * TS, ny = (a.y + a.vy * lag) * TS;
       if (p.x != null) p.phase += Math.min(0.3, Math.hypot(nx - p.x, ny - p.y)) * 40;
-      p.x = nx; p.y = ny; p.walking = !!a.pts; p.state = a.st === "work" ? "work" : "walk";
+      p.x = nx; p.y = ny; p.walking = !!a.pts; p.state = a.st === "work" || a.st === "build" ? "work" : "walk";
       p.tool = kind.tool;
       // the main thing in the load decides what is drawn; the count is exact
       let best = null, n = 0; for (const r in a.load) { n += a.load[r]; if (!best || a.load[r] > a.load[best]) best = r; }
@@ -1810,7 +1855,11 @@
       p.pile = !a.pts && n ? (best === "food" && kind.carry ? kind.carry : CARRY_OF[best] || "scrap") : null;
       p.swing = 0;
       if (p.walking) p.dir = a.dir;
-      else if (a.st === "work") {
+      else if (a.st === "build" && bsite) {
+        const c = ctr(bsite); p.dir = Math.atan2(c.x - p.x, c.y - p.y);
+        if (a.busy) p.swing = clearing ? 1 : 0.8;
+        if (p.swing && p.swingHit()) burst(p.x + Math.sin(p.dir) * 0.08, p.y + Math.cos(p.dir) * 0.08, R.heightAt(p.x, p.y), kind.fx, 2);
+      } else if (a.st === "work") {
         if (mode === "mine" && a.tgt >= 0) { const tx = tc(a.tgt % W.w), ty = tc((a.tgt / W.w) | 0); p.dir = Math.atan2(tx - p.x, ty - p.y); }
         else if (mode === "post") { const c = ctr(a.o); p.dir = Math.atan2(c.x - p.x, c.y - p.y); }
         if (a.busy) p.swing = mode === "mine" ? 1 : mode === "field" ? 0.6 : mode === "post" ? 0.4 : 0;
@@ -1986,8 +2035,22 @@
       if (!wall) add("ao", aoGeo, aoMat, tmp, false);
       const sy = built >= 1 || oldStage ? 1 : o.upFrom ? Math.max(0.04, (built - 0.5) * 2) : Math.max(0.04, built);
       if (wall) tmp.makeTranslation(X + S / 2, hi, Z + S / 2).multiply(S3.makeScale(0.7, sy, 0.7)).multiply(T3.makeTranslation(-0.5, 0, -0.5));
-      else bm(tmp, MX, MZ, MS, o.rot, hi, sy, f);
-      add(k + ".b", mdl.body, MAT.body, tmp);
+      else bm(tmp, MX, MZ, MS, o.rot, hi, 1, f);
+      if (built >= 1 || oldStage || wall) add(k + ".b", mdl.body, MAT.body, tmp);
+      else { const n = stageOf(o.upFrom ? (built - 0.5) * 2 : built); add(k + ".s" + n, R.stageGeo(k, n), MAT.body, tmp); } // half built, from the ground up
+      // materials brought to the site and not yet used, in piles at its corner
+      if (built < 1 && o.need && !wall) {
+        let slot = 0;
+        for (const r in o.need) {
+          const left = ((o.got || {})[r] || 0) - built * o.need[r];
+          const n = Math.min(6, Math.ceil(left / Math.max(1, o.need[r] / 6) - 0.01));
+          for (let i = 0; i < n && CARRY[r]; i++, slot++) {
+            const px = X + 0.12 + (slot % 4) * 0.11, pz = Z + S - 0.12 - Math.floor(slot / 4) * 0.12;
+            tmp.compose(new V3(px, hi + 0.01 + (i % 2) * 0.03, pz), tq.setFromAxisAngle(AX.y, slot * 1.3), new V3(0.7, 0.7, 0.7));
+            add("pile." + r, CARRY[r], toolMat, tmp, false);
+          }
+        }
+      }
       if (oldStage) add(k + ".g", mdl.glow, MAT.glow, tmp, false);
       if (built >= 1) {
         for (const p of SMOKE[o.k] || []) if (B[o.k].house || o.eff > 0) { const [wx, wz] = turnPt(o, p[0], p[2]); smokeFrom(wx, hi + p[1] * f, wz, (p[3] || 1) * Math.sqrt(f), o.id); }

@@ -187,3 +187,6 @@ details .row { margin: 8px 0; }
 .slots { display: inline-flex; align-items: center; gap: 6px; }
 .slots button { min-width: 36px; min-height: 32px; padding: 0 6px; }
 .wellrow .bar1 { flex: 1; margin-left: 10px; max-width: 120px; }
+.prio { display: inline-flex; gap: 3px; }
+.prio button { min-height: 32px; padding: 0 9px; font-size: 14px; }
+.prio button.on { background: var(--accent, #d9682b); color: #1b1610; border-color: transparent; }

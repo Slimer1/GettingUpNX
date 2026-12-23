@@ -106,6 +106,15 @@ window.ASH = window.ASH || {};
   const fx = (G, e) => { (G.fx ||= []).push(e); if (G.fx.length > 300) G.fx.splice(0, G.fx.length - 300); };
   const gain = (G, r, v) => { G.res[r] = r === "research" || r === "caps" ? (G.res[r] || 0) + v : Math.min(G.stats.cap, (G.res[r] || 0) + v); };
   const room = (o, r) => A.outCap(o.k, r) - ((o.out || {})[r] || 0);
+  // Building sites: materials have to be carried to them, and they can only be built as far as what has arrived
+  A.matFrac = o => {
+    if (!o.need) return 1;
+    let n = 0, g = 0;
+    for (const r in o.need) { n += o.need[r]; g += Math.min(o.need[r], (o.got || {})[r] || 0); }
+    return n ? g / n : 1;
+  };
+  const pri = o => o.pri ?? 1;
+  const siteRest = (o, bk, r) => (o.need[r] || 0) - ((o.got || {})[r] || 0) - ((bk.inc.get(o) || {})[r] || 0);
 
   // put whatever someone carries straight into the stocks (sent home, or their building was pulled down)
   function dropAll(G, a, at) {
@@ -132,6 +141,16 @@ window.ASH = window.ASH || {};
     let best = null, bs = 0;
     const list = own ? [own] : G.blds;
     for (const o of list) {
+      if (!own && o.built < 1 && o.need) { // haulers bring materials to building sites too, most important first
+        const near = 1 / (1 + Math.sqrt(d2(centre(o), a)) / 60);
+        for (const r in o.need) {
+          const rest = siteRest(o, bk, r);
+          if (rest < 1 || (G.res[r] || 0) < 1) continue;
+          const s = (0.8 + pri(o) * 0.45) * near;
+          if (s > bs) { bs = s; best = { kind: "in", o, r, n: Math.min(cap, Math.ceil(rest), Math.floor(G.res[r])) }; }
+        }
+        continue;
+      }
       if (o.built < 1 || !o.on || !B[o.k].jobs) continue;
       const near = own ? 1 : 1 / (1 + Math.sqrt(d2(centre(o), a)) / 60);
       for (const r of A.ins(o.k)) {
@@ -174,7 +193,7 @@ window.ASH = window.ASH || {};
     G.crew ||= [];
     routeBudget = 30;
     const by = new Map();
-    for (const a of G.crew) { if (!by.has(a.o)) by.set(a.o, []); by.get(a.o).push(a); }
+    for (const a of G.crew) { const key = a.role === "build" ? "build" : a.o; if (!by.has(key)) by.set(key, []); by.get(key).push(a); }
     const keep = [];
     for (const o of G.blds) {
       if (o.built < 1 || !A.crewMode(o.k)) continue;
@@ -184,12 +203,22 @@ window.ASH = window.ASH || {};
       while (list.length < want) { const c = door(o); list.push({ id: (G.crewId = (G.crewId || 0) + 1), o, x: c.x, y: c.y, st: "start", load: {}, prog: {}, tgt: -1, pts: null, dir: 0, vx: 0, vy: 0, job: null }); }
       keep.push(...list);
     }
+    // builders: everyone without a job building, homed at the campfire or hall
+    const seat = A.seat(G), bl = (by.get("build") || []); by.delete("build");
+    const wantB = seat ? G.stats.builders || 0 : 0;
+    while (bl.length > wantB) { const a = bl.pop(); dropAll(G, a, null); }
+    while (bl.length < wantB) { const c = door(seat); bl.push({ id: (G.crewId = (G.crewId || 0) + 1), o: seat, role: "build", x: c.x + (Math.random() - 0.5) * 2, y: c.y, st: "start", load: {}, prog: {}, tgt: -1, pts: null, dir: 0, vx: 0, vy: 0, job: null, site: null }); }
+    for (const a of bl) a.o = seat;
+    keep.push(...bl);
     for (const [, list] of by) for (const a of list) dropAll(G, a, null); // their building was pulled down
     G.crew = keep;
     const bk = bookings(G);
     const alive = new Set(G.blds);
 
+    const carp = G.tech.includes("carpentry") ? 1.25 : 1;
+    const onSite = new Map(); for (const a of G.crew) if (a.site) onSite.set(a.site, (onSite.get(a.site) || 0) + 1);
     for (const a of G.crew) {
+      if (a.role === "build") { builder(G, a, dt, bk, alive, onSite, carp); continue; }
       const o = a.o, b = B[o.k], mode = A.crewMode(o.k), kinds = b.mine === "scrap" ? [T.RUIN_L, T.RUIN_D] : [T.FOREST, T.SCRUB];
       if (a.job && !alive.has(a.job.o)) { dropAll(G, a, null); a.job = null; a.pts = null; a.st = "start"; } // that building is gone
       if (a.job && a.job.store && !alive.has(a.job.store)) { a.job.store = nearestStore(G, a); if (!a.job.store) { dropAll(G, a, null); a.job = null; a.pts = null; a.st = "start"; } }
@@ -206,8 +235,9 @@ window.ASH = window.ASH || {};
             const c = centre(j.store); fx(G, { t: "take", x: c.x, y: c.y, load: { [j.r]: n } });
             a.st = walkTo(G, a, j.o, door(j.o)) ? "bring" : "bringWait";
           }
-        } else if (a.st === "bring") { // at the building: put it in its input
-          j.o.inv ||= {}; j.o.inv[j.r] = (j.o.inv[j.r] || 0) + (a.load[j.r] || 0);
+        } else if (a.st === "bring") { // at the building: put it in its input (or on the pile at a building site)
+          const box = j.o.built < 1 && j.o.need ? (j.o.got ||= {}) : (j.o.inv ||= {});
+          box[j.r] = (box[j.r] || 0) + (a.load[j.r] || 0);
           const c = centre(j.o); fx(G, { t: "drop", x: c.x, y: c.y, load: { [j.r]: a.load[j.r] || 0 }, into: true });
           a.load = {}; a.job = null; a.st = "start";
         } else if (a.st === "collect") { // at the building: take from its output
@@ -298,6 +328,62 @@ window.ASH = window.ASH || {};
       if (Math.random() < dt * (mode === "field" ? 3 : 2)) a.st = "start";
     }
   };
+  // A builder: pick the most important site that needs them, carry its materials there, then build it.
+  function builder(G, a, dt, bk, alive, onSite, carp) {
+    const leave = () => { if (a.site) onSite.set(a.site, (onSite.get(a.site) || 1) - 1); a.site = null; };
+    if (a.job && !alive.has(a.job.o)) { dropAll(G, a, null); a.job = null; a.pts = null; a.st = "start"; }
+    if (a.site && (!alive.has(a.site) || a.site.built >= 1)) { leave(); if (a.st === "go" || a.st === "build") { a.pts = null; a.st = "start"; } }
+    a.busy = false;
+    if (a.pts) { if (!move(G, a, dt)) return; a.arrived = true; } else { a.vx = a.vy = 0; }
+    if (a.arrived) {
+      a.arrived = false; const j = a.job;
+      if (a.st === "fetch") {
+        const n = Math.min(j.n, Math.floor(G.res[j.r] || 0));
+        if (n < 1) { a.job = null; a.st = "start"; }
+        else { G.res[j.r] -= n; a.load[j.r] = n; j.n = n; const c = centre(j.store); fx(G, { t: "take", x: c.x, y: c.y, load: { [j.r]: n } }); a.st = walkTo(G, a, j.o, door(j.o)) ? "bring" : "bringWait"; }
+      } else if (a.st === "bring") {
+        const box = j.o.built < 1 && j.o.need ? (j.o.got ||= {}) : (j.o.inv ||= {});
+        box[j.r] = (box[j.r] || 0) + (a.load[j.r] || 0);
+        const c = centre(j.o); fx(G, { t: "drop", x: c.x, y: c.y, load: { [j.r]: a.load[j.r] || 0 }, into: true });
+        a.load = {}; a.job = null; a.st = "start";
+      } else if (a.st === "go") a.st = "build";
+      else if (a.st === "home") a.st = "wait";
+    }
+    if (a.st === "bringWait") { if (walkTo(G, a, a.job.o, door(a.job.o))) a.st = "bring"; return; }
+    if (a.st === "wait") { if (Math.random() < dt * 60) a.st = "start"; return; }
+    if (a.st === "build") {
+      const o = a.site;
+      if (!o) { a.st = "start"; return; }
+      const cap = A.matFrac(o);
+      if (o.built >= cap - 1e-4) { leave(); a.st = "start"; return; } // used up what has been brought: go and fetch more
+      a.busy = true;
+      o.built = Math.min(cap, o.built + (G.workSpeed || 1) * carp * dt / Math.max(0.05, o.work || B[o.k].build || 0.5));
+      return;
+    }
+    if (a.st !== "start") return;
+    if (sumLoad(a)) { dropAll(G, a, null); }
+    // the most important site that has something for them to do; nearest first within the same priority
+    let best = null, bs = -1e9, bestJob = null;
+    for (const o of G.blds) {
+      if (o.built >= 1) continue;
+      const c = centre(o), sc = pri(o) * 1e5 - Math.sqrt(d2(c, a));
+      if (sc <= bs) continue;
+      let job = null;
+      if (o.need) for (const r in o.need) {
+        const rest = siteRest(o, bk, r);
+        if (rest >= 1 && (G.res[r] || 0) >= 1) { job = { kind: "in", o, r, n: Math.min(CARRY, Math.ceil(rest), Math.floor(G.res[r])) }; break; }
+      }
+      const canWork = o.built < A.matFrac(o) - 1e-4 && (onSite.get(o) || 0) < Math.max(3, Math.ceil(o.s / 2));
+      if (!job && !canWork) continue;
+      best = o; bs = sc; bestJob = job;
+    }
+    if (!best) { a.st = "wait"; if (d2(a, door(a.o)) > 9 && Math.random() < 0.05) { walkTo(G, a, a.o, door(a.o)); a.st = "home"; } return; }
+    if (bestJob) { startJob(G, a, bestJob, bk); return; }
+    // walk to a spot on the edge of the site (on a tile being cleared: right next to it) and get to work
+    const c = centre(best), ang = Math.random() * 6.283, r = best.k === "clear" || best.k === "road" ? 0.5 : best.s / 2 + 0.3;
+    if (walkTo(G, a, best, { x: c.x + Math.cos(ang) * r, y: c.y + Math.sin(ang) * r })) { a.site = best; onSite.set(best, (onSite.get(best) || 0) + 1); a.st = "go"; }
+  }
+
   // what is in people's hands, counted in with the stocks when saving
   A.crewLoads = G => { const out = {}; for (const a of G.crew || []) for (const r in a.load) out[r] = (out[r] || 0) + a.load[r]; return out; };
   // what a building held when it was pulled down goes back to the stores

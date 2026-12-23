@@ -328,9 +328,19 @@
     const b = B[o.k];
     const stat = (a, v) => `<div class="stat"><span>${a}</span><span>${v}</span></div>`;
     let h = `<h3>${b.name}</h3><p>${b.desc || ""}</p>`;
-    if (o.built < 1 && o.upFrom) h += `<p>Upgrading from ${B[o.upFrom].name.toLowerCase()}</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
-    else if (o.built < 1) h += `<p>Being built</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>` + stat("Builders working", G.stats.builders);
-    else {
+    const priRow = () => stat("Priority", `<span class="prio" role="group" aria-label="Priority">${["Low", "Normal", "High"].map((n, i) => `<button data-pri="${i}" class="${(o.pri ?? 1) === i ? "on" : ""}" aria-pressed="${(o.pri ?? 1) === i}">${n}</button>`).join("")}</span>`);
+    if (o.built < 1) {
+      const on = (G.crew || []).filter(a => a.site === o && a.st === "build").length, coming = (G.crew || []).filter(a => a.job && a.job.o === o).length;
+      h += `<p>${o.upFrom ? "Upgrading from " + B[o.upFrom].name.toLowerCase() : "Being built"}</p><div class="bar1"><i style="width:${Math.round(o.built * 100)}%"></i></div>`;
+      if (o.need && Object.keys(o.need).length) {
+        h += stat("Materials on site", `<span class="stock">${Object.entries(o.need).map(([r, v]) => `<span>${icon(r, resCol(r))}${Math.floor(Math.min(v, (o.got || {})[r] || 0))} / ${v}</span>`).join("")}</span>`);
+        const short = Object.entries(o.need).filter(([r, v]) => ((o.got || {})[r] || 0) < v && (G.res[r] || 0) < 1).map(([r]) => r);
+        if (short.length) h += `<p class="note">Waiting: no ${short.join(" or ")} in the stores</p>`;
+        else if (o.built >= A.matFrac(o) - 0.001) h += `<p class="note">Waiting for materials to be carried here</p>`;
+      }
+      h += stat("Builders here", on) + stat("People carrying for it", coming) + priRow();
+    } else {
+      if (b.jobs) h += priRow();
       if (o.note) h += `<p class="note">${esc(o.note)}</p>`;
       if (b.jobs) { const sl = o.slots ?? b.jobs; h += stat("Workers", `<span class="slots"><button id="iLess" aria-label="Fewer workers" ${sl <= 0 ? "disabled" : ""}>−</button>${o.staff} working · ${sl} wanted<button id="iMore" aria-label="More workers" ${sl >= b.jobs ? "disabled" : ""}>+</button></span>`); }
       const inv = A.ins(o.k), outs = A.outs(o.k);
@@ -364,6 +374,7 @@
     if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
     el.hidden = false;
     const t = $("iToggle"); if (t) t.onclick = () => { o.on = !o.on; info(); };
+    for (const pb of el.querySelectorAll("[data-pri]")) pb.onclick = () => { o.pri = +pb.dataset.pri; A.step(G, 0); info(); };
     const ls = $("iLess"); if (ls) ls.onclick = () => { o.slots = Math.max(0, (o.slots ?? b.jobs) - 1); A.step(G, 0); info(); };
     const mr = $("iMore"); if (mr) mr.onclick = () => { o.slots = Math.min(b.jobs, (o.slots ?? b.jobs) + 1); A.step(G, 0); info(); };
     const tu = $("iTurn"); if (tu) tu.onclick = () => A.turn(G, o, 1);
@@ -472,7 +483,8 @@
       <h3>Keep people alive</h3><p>Each settler eats and drinks a little every day. Rain catchers give clean water; pumps by rivers give a lot of dirty water that makes people sick until you build a purifier. Gardens grow food best on old farmland.</p>
       <h3>Gather</h3><p>Scavenger posts strip nearby ruins for scrap; woodcutters cut dead trees. Both run out, so move on or plant a tree nursery. Ruins, trees and scrub must be cleared before you can build on them: pick Tools, Clear land, and drag a box. Builders clear it and you keep the scrap and wood. Every building gets a paved plot and footpaths that join up with its neighbours and with roads, and settlers prefer to walk on roads and paths.</p>
       <h3>Workers</h3><p>Settlers fill jobs in buildings, food first. Anyone without a job builds. If nothing gets built, you need more people or fewer jobs: tap a building and use − and + to set how many work there, or pause it.</p>
-      <h3>Carrying</h3><p>Nothing moves by itself. Each building holds a little of what it needs and of what it makes. Workers carry supplies from the stores to their building, and carry what they make back to the stores; a building whose stock runs dry or fills up stops. A hauling post's haulers do nothing but carry, for every building, so the others can keep working. Stores near busy buildings save a lot of walking.</p>
+      <h3>Building</h3><p>Placing a building doesn't spend anything yet: builders and haulers carry its materials from the stores to the site, and it can only be built as far as the materials that have arrived. You'll see the walls go up inside a timber frame, with the delivered materials piled at the corner. Tap a site to see what has arrived and set its priority: high-priority sites get builders and deliveries first. Workplaces have a priority too: high-priority jobs are filled first.</p>
+            <h3>Carrying</h3><p>Nothing moves by itself. Each building holds a little of what it needs and of what it makes. Workers carry supplies from the stores to their building, and carry what they make back to the stores; a building whose stock runs dry or fills up stops. A hauling post's haulers do nothing but carry, for every building, so the others can keep working. Stores near busy buildings save a lot of walking.</p>
       <h3>Wellbeing</h3><p>Every need your people have met (food, water, clean water, beds, good homes, fun, health, care, clean air) adds to their wellbeing. High wellbeing means faster work and longer lives; tap the heart at the top to see what's missing.</p>
       <h3>Dangers</h3><p>Raiders attack every week or so: watchtowers, walls and militia keep them out. Rad storms cut water and make people sick. Green glow on the map is radiation; don't live in it.</p>
       <h3>Grow</h3><p>Free beds and happy people attract newcomers. When you have enough people, tap the orange button at the top to grow to the next tier. Your land grows with each tier.</p>

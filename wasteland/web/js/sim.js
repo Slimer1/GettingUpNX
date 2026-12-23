@@ -90,9 +90,18 @@
       if (k === "road" && W.road[i] === 4) return "Already a road";
     }
     if (b.need === "shore" && !nearWater(G, x, y, s)) return "Must be next to water";
-    for (const [r, v] of Object.entries(b.cost || {})) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
+    for (const [r, v] of Object.entries(b.cost || {})) if (A.spare(G, r) < v) return (G.res[r] || 0) >= v ? `Not enough ${r}: other building sites are waiting for it` : `Not enough ${r}`;
     return "";
   };
+  // Materials a building site still waits for (they stay in the stores until someone carries them over)
+  A.owed = G => {
+    const out = {};
+    for (const o of G.blds) if (o.built < 1 && o.need) for (const r in o.need) out[r] = (out[r] || 0) + Math.max(0, o.need[r] - ((o.got || {})[r] || 0));
+    for (const a of G.crew || []) if (a.job && a.job.o.built < 1 && a.job.o.need) for (const r in a.load) out[r] = (out[r] || 0) - a.load[r]; // already on the way
+    return out;
+  };
+  A.spare = (G, r) => (G.res[r] || 0) - Math.max(0, A.owed(G)[r] || 0);
+  const isSite = k => !B[k].line && !B[k].tool && k !== "road" && k !== "clear";
 
   const dropJob = (G, o) => { for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) if (G.jobs.get(idx(G, xx, yy)) === o) G.jobs.delete(idx(G, xx, yy)); };
   function place(G, k, x, y, done = false, rot = 0) {
@@ -118,9 +127,10 @@
     return o;
   }
 
+  A.finishSite = (G, o) => { o.got = { ...(o.need || {}) }; finish(G, o); A.recount(G); };
   function finish(G, o) {
     const W = G.world, b = B[o.k];
-    o.built = 1;
+    o.built = 1; delete o.need; delete o.got;
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
       if (o.k === "clear" && A.needsClear(c)) {
@@ -143,8 +153,10 @@
     const why = A.canPlace(G, k, x, y);
     if (why) return why;
     if (k === "remove") { A.demolish(G, x, y); return ""; }
-    for (const [r, v] of Object.entries(B[k].cost || {})) G.res[r] -= v;
-    place(G, k, x, y, false, rot);
+    // roads and walls are paid for at once; a building's materials are carried to its site by builders and haulers
+    if (!isSite(k)) for (const [r, v] of Object.entries(B[k].cost || {})) G.res[r] -= v;
+    const o = place(G, k, x, y, false, rot);
+    if (isSite(k)) { o.need = { ...(B[k].cost || {}) }; o.got = {}; }
     A.recount(G);
     return "";
   };
@@ -180,14 +192,14 @@
     if (o.built < 1) return "Still being built";
     if (B[to].tier > G.tier) return `Needs ${A.TIERS[B[to].tier].name}`;
     const sp = A.growSpot(G, o, to); if (typeof sp === "string") return sp;
-    for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
+    for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) if (A.spare(G, r) < v) return `Not enough ${r}`;
     return "";
   };
   A.upgrade = (G, o) => {
     const why = A.canUpgrade(G, o);
     if (why) return why;
     const to = B[o.k].up;
-    for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) G.res[r] -= v;
+    o.need = { ...A.upCost(o.k, to, G) }; o.got = {}; // the materials are carried over by builders
     const sp = A.growSpot(G, o, to), ns = B[to].size;
     o.old = { x: o.x, y: o.y, s: o.s };
     if (ns !== o.s) {
@@ -216,7 +228,8 @@
     const o = G.blds.find(b => b.id === id);
     if (!o) return;
     if (o.upFrom && o.built < 1) { // cancel an upgrade: refund it and put the old building back
-      for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k, G))) gain(G, r, v);
+      if (o.need) { for (const [r, v] of Object.entries(o.got || {})) gain(G, r, v); } else for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k, G))) gain(G, r, v);
+      delete o.need; delete o.got;
       o.k = o.upFrom; delete o.upFrom; o.built = 1; o.work = B[o.k].build || 0.5;
       if (o.old && o.old.s !== o.s) { // give back the ground it spread onto
         const ol = o.old;
@@ -228,7 +241,8 @@
     }
     if (B[o.k].seat) return;
     const b = B[o.k];
-    for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
+    if (o.built < 1 && o.need) { for (const [r, v] of Object.entries(o.got || {})) gain(G, r, v); } // a site gives back what was brought to it
+    else for (const [r, v] of Object.entries(b.cost || {})) gain(G, r, Math.floor(v * (o.built >= 1 ? 0.5 : 1)));
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) { G.occ[idx(G, xx, yy)] = 0; W.road[idx(G, xx, yy)] = PATH; G.dirty.push(idx(G, xx, yy)); }
     if (A.emptyBuilding) A.emptyBuilding(G, o); // what was in its own stock goes back to the stores
     G.blds.splice(G.blds.indexOf(o), 1);
@@ -298,7 +312,8 @@
     s.builders = pending.length ? Math.min(free, Math.min(pending.length * 3, Math.max(1, Math.ceil(able * 0.3)))) : 0;
     free -= s.builders;
     s.jobs = 0;
-    const staffed = done.filter(o => B[o.k].jobs).sort((a, b) => (PRIO[B[a.k].cat] ?? 5) - (PRIO[B[b.k].cat] ?? 5));
+    // jobs are filled by the player's priority first, then food and water before everything else
+    const staffed = done.filter(o => B[o.k].jobs).sort((a, b) => (b.pri ?? 1) - (a.pri ?? 1) || (PRIO[B[a.k].cat] ?? 5) - (PRIO[B[b.k].cat] ?? 5));
     for (const o of staffed) {
       const j = Math.min(B[o.k].jobs, o.slots ?? B[o.k].jobs); s.jobs += o.on ? j : 0; // the player can set fewer workers
       o.staff = o.on ? Math.min(j, free) : 0; free -= o.staff;
@@ -488,13 +503,8 @@
     }
 
     // --- construction
-    let crew = s.builders * mood * (has("carpentry") ? 1.25 : 1);
-    for (const o of pending) {
-      if (crew <= 0) break;
-      const hands = Math.min(3, crew); crew -= hands;
-      o.built += hands * dt / Math.max(0.05, o.work || B[o.k].build || 0.5);
-      if (o.built >= 1) { finish(G, o); A.recount(G); }
-    }
+    // builders are people (crew.js): they carry materials to sites and build them; here sites that are done are finished
+    for (const o of pending) if (o.built >= 0.999 && A.matFrac(o) >= 0.999) { finish(G, o); A.recount(G); }
 
     events(G, def);
   };
