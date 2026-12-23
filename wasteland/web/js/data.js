@@ -2,7 +2,7 @@
 window.ASH = window.ASH || {};
 (() => {
   const A = ASH;
-  A.VERSION = "0.9.0";
+  A.VERSION = "0.10.0";
 
   // Terrain codes, shared with tools/bake_map.py
   A.T = { DIRT: 0, SCRUB: 1, FOREST: 2, FARM: 3, WATER: 4, MARSH: 5, RUIN_L: 6, RUIN_D: 7, ROCK: 8, SNOW: 9 };
@@ -68,11 +68,15 @@ window.ASH = window.ASH || {};
     rain: { name: "Rain catcher", cat: "food", size: 1, cost: { wood: 4, scrap: 2 }, build: 0.5, jobs: 0, make: { water: 5 }, clean: true, tier: 0, desc: "Tarps and barrels. Clean water, a little at a time. Dries up in dust storms." },
     pump: { name: "Water pump", cat: "food", size: 1, cost: { wood: 6, scrap: 8 }, build: 1, jobs: 1, make: { water: 14 }, need: "shore", tier: 0, desc: "Pulls water from a river or lake. It is dirty until purified. Place next to water." },
     garden: { name: "Scrap garden", cat: "food", size: 2, cost: { wood: 8 }, build: 1, jobs: 2, make: { food: 11 }, use: { water: 1.5 }, soil: true, tier: 0, desc: "Mutant gourds in raised beds. Grows best on old farmland, badly on rubble." },
+    fisher: { name: "Fishing hut", cat: "food", size: 1, cost: { wood: 6, scrap: 2 }, build: 0.6, jobs: 2, make: { food: 7 }, need: "shore", tier: 0, desc: "Nets, rods and a smoking rack on the bank. Catches three-eyed carp. Place next to water." },
     hunter: { name: "Hunter's lodge", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 1, jobs: 2, make: { food: 6 }, area: 7, wild: true, tier: 0, desc: "Hunts mole-rats and wild hogs in forest and scrub nearby." },
+    cellar: { name: "Mushroom cellar", cat: "food", size: 1, cost: { wood: 10, scrap: 6 }, build: 1, jobs: 2, make: { food: 10 }, use: { water: 1 }, tier: 1, desc: "Glowing caps grown on rotten logs in a dug-out cellar. Works on any ground." },
+    coop: { name: "Hen coop", cat: "food", size: 1, cost: { wood: 12, scrap: 4 }, build: 1, jobs: 1, make: { food: 8 }, use: { water: 1 }, tier: 1, desc: "Scrawny two-headed hens in a wire run. Eggs every morning." },
     well: { name: "Dug well", cat: "food", size: 1, cost: { wood: 8, scrap: 4 }, build: 0.8, jobs: 1, make: { water: 8 }, clean: true, ground: true, tier: 0, desc: "A shaft down to the water table, with a bucket and windlass. Clean water, but radiation in the ground spoils it." },
     condenser: { name: "Moisture condenser", cat: "food", size: 1, cost: { scrap: 24, parts: 8 }, build: 2, jobs: 0, make: { water: 12 }, power: -3, clean: true, tier: 2, desc: "Pulls clean water out of the air, day and night, even in storms. Needs power." },
     purifier: { name: "Water purifier", cat: "food", size: 1, cost: { scrap: 20, parts: 4 }, build: 2, jobs: 1, power: -4, purify: 40, tier: 1, desc: "Makes up to 40 water a day safe to drink." },
     farm: { name: "Irrigated farm", cat: "food", size: 3, cost: { wood: 20, scrap: 10, parts: 4 }, build: 3, jobs: 4, make: { food: 36 }, use: { water: 6 }, soil: true, tier: 2, desc: "Big fields with ditches. Best on old farmland." },
+    orchard: { name: "Orchard", cat: "food", size: 2, cost: { wood: 24, scrap: 8, parts: 2 }, build: 3, jobs: 3, make: { food: 24 }, use: { water: 3 }, soil: true, tier: 2, desc: "Rows of hardy apple trees grafted from survivors. Best on old farmland." },
     waterworks: { name: "Waterworks", cat: "food", size: 2, cost: { scrap: 60, parts: 24, wood: 20 }, build: 6, jobs: 3, make: { water: 60 }, power: -10, clean: true, need: "shore", tier: 3, desc: "Settling tanks, sand filters and pumps. Lots of clean water from a river or lake. Place next to water." },
     hydro: { name: "Hydroponics", cat: "food", size: 2, cost: { scrap: 40, parts: 16 }, build: 5, jobs: 3, make: { food: 38 }, use: { water: 5 }, power: -8, tier: 3, desc: "Grows food anywhere, under lamps." },
 
@@ -137,7 +141,16 @@ window.ASH = window.ASH || {};
   // The map grid: each tile of the source maps is split into GRID x GRID game tiles. Footprints, work areas and land
   // radii above are written in source-map tiles and scaled here, so a 1-tile shack covers 3 x 3 game tiles.
   A.GRID = 3;
-  for (const b of Object.values(A.B)) { b.u = b.size; if (!b.line) b.size *= A.GRID; if (b.area) b.area *= A.GRID; }
+  // Footprints in game tiles. Models are drawn to fit them (b.u is the size a model is authored at).
+  const SIZE = {
+    hub: 6, hall: 6, townhall: 6, cityhall: 6,
+    tent: 1, shack: 2, house: 3, flats: 4, tower: 4,
+    rain: 2, pump: 2, fisher: 2, garden: 4, hunter: 3, cellar: 3, coop: 3, well: 2, condenser: 2, purifier: 3, farm: 8, orchard: 6, waterworks: 5, hydro: 5,
+    scav: 3, lumber: 3, store: 3, generator: 3, workshop: 4, nursery: 3, windmill: 2, depot: 5, reactor: 8,
+    archive: 3, lab: 5, clinic: 3, bar: 3, market: 5, school: 5, scrubber: 2, hospital: 6, capitol: 9,
+    watch: 2, turret: 2, barracks: 5,
+  };
+  for (const [k, b] of Object.entries(A.B)) { b.u = b.size; if (!b.line) b.size = SIZE[k] || b.size * A.GRID; if (b.area) b.area *= A.GRID; }
   for (const t of A.TIERS) t.radius *= A.GRID;
   // line tools are painted one fine tile at a time
   Object.assign(A.B.road, { cost: { scrap: 0.4 }, build: 0.02 });

@@ -513,7 +513,7 @@
       const x = Math.floor(t.x), y = Math.floor(t.y);
       if (x >= 0 && y >= 0 && x < world.w && y < world.h) {
         const i = y * world.w + x, c = world.cover[i], rad = world.rad[i];
-        const what = A.TERRAIN[c].name + (world.amt[i] ? ` · ${world.amt[i]} ${c === T.RUIN_L || c === T.RUIN_D ? "scrap" : "wood"}` : "") + (rad > 20 ? ` · radiation ${rad > 120 ? "deadly" : rad > 60 ? "high" : "low"}` : "") + (world.road[i] && world.road[i] < 4 ? " · old road" : "");
+        const what = A.TERRAIN[c].name + (A.amtAt(world, i) ? ` · ${A.amtAt(world, i)} ${c === T.RUIN_L || c === T.RUIN_D ? "scrap" : "wood"}` : "") + (rad > 20 ? ` · radiation ${rad > 120 ? "deadly" : rad > 60 ? "high" : "low"}` : "") + (world.road[i] && world.road[i] < 4 ? " · old road" : "");
         toast(what);
       }
     }

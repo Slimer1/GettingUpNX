@@ -23,7 +23,7 @@
     for (let y = Math.floor(hy + hs / 2 - cr); y < hy + hs / 2 + cr; y++) for (let x = Math.floor(hx + hs / 2 - cr); x < hx + hs / 2 + cr; x++) {
       if (x < 0 || y < 0 || x >= world.w || y >= world.h || (x + 0.5 - hx - hs / 2) ** 2 + (y + 0.5 - hy - hs / 2) ** 2 > cr * cr) continue;
       const i = y * world.w + x;
-      if (A.needsClear(world.cover[i])) { world.cover[i] = T.DIRT; world.amt[i] = 0; }
+      if (A.needsClear(world.cover[i])) A.clearCell(world, i);
     }
     place(G, "hub", hx, hy, true);
     A.say(G, `Your people make camp in the ruins of ${world.name.replace(/\.$/, "")}.`, "good");
@@ -94,15 +94,19 @@
     return "";
   };
 
+  const dropJob = (G, o) => { for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) if (G.jobs.get(idx(G, xx, yy)) === o) G.jobs.delete(idx(G, xx, yy)); };
   function place(G, k, x, y, done = false, rot = 0) {
-    const b = B[k], W = G.world, s = b.size;
+    const b = B[k], W = G.world;
+    let s = b.size;
+    // clearing a tile of a big ruin or stand of trees clears the whole thing
+    if (k === "clear" && W.big && W.big[idx(G, x, y)]) { const a = W.big[idx(G, x, y)] - 1; x = a % W.w; y = (a / W.w) | 0; s = 3; }
     const o = { id: G.nextId++, k, x, y, s, rot: b.line ? 0 : rot & 3, built: done ? 1 : 0, on: true, staff: 0, eff: 0, note: "", salv: { scrap: 0, wood: 0 }, work: b.build || 0.5 };
     for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
       if (k === "clear") {
         if (c === T.RUIN_L || c === T.RUIN_D) o.salv.scrap += W.amt[i];
         if (c === T.FOREST || c === T.SCRUB) o.salv.wood += W.amt[i];
-        o.work = 0.006 + W.amt[i] / 300; // a heap of rubble takes longer than a bush
+        o.work = 0.006 + (o.salv.scrap + o.salv.wood) / 300; // a big ruin takes far longer than a bush
       }
       if (k === "road" || k === "clear") G.jobs.set(i, o);
       if (k !== "road" && k !== "clear") { G.occ[i] = o.id; if (W.road[i] === PATH) W.road[i] = 0; G.dirty.push(i); }
@@ -120,14 +124,15 @@
     for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) {
       const i = idx(G, xx, yy), c = W.cover[i];
       if (o.k === "clear" && A.needsClear(c)) {
-        W.cover[i] = T.DIRT; W.amt[i] = 0; G.dirty.push(i);
+        W.cover[i] = T.DIRT; W.amt[i] = 0; if (W.big) W.big[i] = 0; G.dirty.push(i);
         if (!W.road[i] && nextToBuilding(G, xx, yy)) W.road[i] = PATH;
         G.roadVer++;
       }
       if (o.k === "road") { W.road[i] = 4; G.dirty.push(i); G.roadVer++; }
     }
     if (o.salv.scrap || o.salv.wood) { gain(G, "scrap", Math.round(o.salv.scrap)); gain(G, "wood", Math.round(o.salv.wood)); }
-    if (o.k === "road" || o.k === "clear") { G.blds.splice(G.blds.indexOf(o), 1); G.jobs.delete(idx(G, o.x, o.y)); return; }
+    if (o.k === "road" || o.k === "clear") { G.blds.splice(G.blds.indexOf(o), 1); dropJob(G, o); return; }
+    delete o.old;
     if (o.upFrom) { delete o.upFrom; A.say(G, b.seat ? `The ${b.name} is finished. Your people gather under its roof.` : `A ${b.name.toLowerCase()} is finished.`, "good"); }
     if (b.capitol && !G.won) A.say(G, "The Capitol is finished. Declare your nation!", "good");
   }
@@ -144,12 +149,37 @@
     return "";
   };
 
-  // ---- upgrades: a building turns into a better one on the same spot
+  // ---- upgrades: a building turns into a better one on the same spot, spreading onto free ground if the new one is bigger
+  // Where the bigger footprint can go: it must cover the old one; nearest to centred first. Returns {x, y} or a reason.
+  A.growSpot = (G, o, to) => {
+    const W = G.world, ns = B[to].size, d = ns - o.s;
+    if (d <= 0) return { x: o.x, y: o.y };
+    const c = [];
+    for (let dy = -d; dy <= 0; dy++) for (let dx = -d; dx <= 0; dx++) c.push([dx, dy, (dx + d / 2) ** 2 + (dy + d / 2) ** 2]);
+    c.sort((a, b) => a[2] - b[2]);
+    let why = "No room to grow here";
+    for (const [dx, dy] of c) {
+      const x = o.x + dx, y = o.y + dy; let bad = "";
+      for (let yy = y; yy < y + ns && !bad; yy++) for (let xx = x; xx < x + ns; xx++) {
+        if (xx >= o.x && xx < o.x + o.s && yy >= o.y && yy < o.y + o.s) continue;
+        if (xx < 0 || yy < 0 || xx >= W.w || yy >= W.h) { bad = "Off the map"; break; }
+        const i = idx(G, xx, yy), cv = W.cover[i];
+        if (!A.inLand(G, xx, yy)) { bad = "Outside your land"; break; }
+        if (G.occ[i] || A.jobAt(G, i)) { bad = "No room to grow: something is in the way"; break; }
+        if (cv === T.WATER) { bad = "No room to grow: water in the way"; break; }
+        if (A.needsClear(cv)) { bad = "Clear the land around it first"; break; }
+      }
+      if (!bad) return { x, y };
+      why = bad;
+    }
+    return why;
+  };
   A.canUpgrade = (G, o) => {
     const to = B[o.k].up;
     if (!to) return "Can't be upgraded";
     if (o.built < 1) return "Still being built";
     if (B[to].tier > G.tier) return `Needs ${A.TIERS[B[to].tier].name}`;
+    const sp = A.growSpot(G, o, to); if (typeof sp === "string") return sp;
     for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) if ((G.res[r] || 0) < v) return `Not enough ${r}`;
     return "";
   };
@@ -158,6 +188,13 @@
     if (why) return why;
     const to = B[o.k].up;
     for (const [r, v] of Object.entries(A.upCost(o.k, to, G))) G.res[r] -= v;
+    const sp = A.growSpot(G, o, to), ns = B[to].size;
+    o.old = { x: o.x, y: o.y, s: o.s };
+    if (ns !== o.s) {
+      for (let yy = sp.y; yy < sp.y + ns; yy++) for (let xx = sp.x; xx < sp.x + ns; xx++) { const i = idx(G, xx, yy); G.occ[i] = o.id; if (G.world.road[i] === PATH) G.world.road[i] = 0; G.dirty.push(i); }
+      o.x = sp.x; o.y = sp.y; o.s = ns; o.py = null; o.grown = true;
+      pathAround(G, o.x, o.y, o.s);
+    }
     o.upFrom = o.k; o.k = to; o.built = 0; o.work = (B[to].build || 1) * 0.75;
     o.staff = 0; o.eff = 0; o.made = {}; o.cur = null; o.note = "";
     G.roadVer++;
@@ -172,7 +209,7 @@
     const W = G.world, i = idx(G, x, y), id = G.occ[i];
     if (!id) {
       const job = A.jobAt(G, i);
-      if (job) { G.blds.splice(G.blds.indexOf(job), 1); G.jobs.delete(i); return; }
+      if (job) { G.blds.splice(G.blds.indexOf(job), 1); dropJob(G, job); return; }
       if (W.road[i] >= 4) { W.road[i] = 0; G.dirty.push(i); G.roadVer++; }
       return;
     }
@@ -181,6 +218,12 @@
     if (o.upFrom && o.built < 1) { // cancel an upgrade: refund it and put the old building back
       for (const [r, v] of Object.entries(A.upCost(o.upFrom, o.k, G))) gain(G, r, v);
       o.k = o.upFrom; delete o.upFrom; o.built = 1; o.work = B[o.k].build || 0.5;
+      if (o.old && o.old.s !== o.s) { // give back the ground it spread onto
+        const ol = o.old;
+        for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) if (!(xx >= ol.x && xx < ol.x + ol.s && yy >= ol.y && yy < ol.y + ol.s)) { const i = idx(G, xx, yy); G.occ[i] = 0; W.road[i] = PATH; G.dirty.push(i); }
+        o.x = ol.x; o.y = ol.y; o.s = ol.s; o.py = null;
+      }
+      delete o.old;
       G.roadVer++; A.recount(G); return;
     }
     if (B[o.k].seat) return;
@@ -234,7 +277,7 @@
     W.amtF = W.amtF || new Float32Array(W.amt.length);
     W.amtF[i] += t;
     if (W.amtF[i] >= 1) { const whole = Math.floor(W.amtF[i]); W.amt[i] = Math.max(0, W.amt[i] - whole); W.amtF[i] -= whole; }
-    if (W.amt[i] === 0) { W.cover[i] = T.DIRT; G.dirty.push(i); }
+    if (W.amt[i] === 0) { for (const j of A.clearCell(W, i)) G.dirty.push(j); }
     else if (Math.floor(before / 6) !== Math.floor(W.amt[i] / 6)) G.dirty.push(i); // ruins and trees visibly shrink as they're worked
     return t;
   }
@@ -550,23 +593,26 @@
     const W = G.world;
     const preset = A.PRESET_IDS.includes(W.id);
     return {
-      v: 2, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)),
+      v: 3, grid: A.GRID, map: preset ? { id: W.id } : W.src, cover: A.b64(A.rle(W.cover)), amt: A.b64(A.rle(W.amt)), road: A.b64(A.rle(W.road)), rad: A.b64(A.rle(W.rad)),
       craters: W.craters, hub: G.hub, tier: G.tier, day: G.day, speed: G.speed, res: G.res, pop: G.pop, sick: G.sick, happy: G.happy,
       deaths: G.deaths, blds: G.blds, nextId: G.nextId, tech: G.tech, log: G.log.slice(0, 20), ev: G.ev, frac: G.frac, won: G.won,
     };
   };
   A.deserialize = async S => {
-    if (S.v !== 2 || S.grid !== A.GRID) throw new Error("This save was made by an older version of Ashland, before the finer map grid, and can't be opened. Start a new game.");
+    if ((S.v !== 2 && S.v !== 3) || S.grid !== A.GRID) throw new Error("This save was made by an older version of Ashland, before the finer map grid, and can't be opened. Start a new game.");
     const src = S.map.id && A.PRESET_IDS.includes(S.map.id) ? await A.loadPreset(S.map.id) : S.map;
     const W = A.buildWorld(src), n = W.w * W.h;
     W.cover = A.unrle(A.unb64(S.cover), n); W.amt = A.unrle(A.unb64(S.amt), n); W.road = A.unrle(A.unb64(S.road), n); W.rad = A.unrle(A.unb64(S.rad), n); W.craters = S.craters || W.craters;
+    // big objects come from the map; ones already cleared are gone (saves from 0.9 kept every tile separate)
+    if (S.v < 3) W.big.fill(0);
+    else for (let i = 0; i < n; i++) if (W.big[i]) { const a = W.big[i] - 1; if (!A.needsClear(W.cover[a]) || !W.amt[a]) W.big[i] = 0; }
     const G = { ...A.newGame(W, S.hub.x, S.hub.y) };
     Object.assign(G, { tier: S.tier, day: S.day, speed: S.speed || 1, res: S.res, pop: S.pop, sick: S.sick, happy: S.happy, deaths: S.deaths,
       blds: S.blds, nextId: S.nextId, tech: S.tech || [], log: S.log || [], ev: S.ev, frac: S.frac, won: S.won, occ: new Int32Array(W.w * W.h) });
     G.jobs = new Map();
     for (const o of G.blds) if (o.k !== "road" && o.k !== "clear")
       for (let yy = o.y; yy < o.y + o.s; yy++) for (let xx = o.x; xx < o.x + o.s; xx++) G.occ[yy * W.w + xx] = o.id;
-    else G.jobs.set(o.y * W.w + o.x, o);
+    else for (let yy = o.y; yy < o.y + (o.s || 1); yy++) for (let xx = o.x; xx < o.x + (o.s || 1); xx++) G.jobs.set(yy * W.w + xx, o);
     G.res.research ||= 0;
     A.recount(G);
     return G;

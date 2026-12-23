@@ -118,9 +118,10 @@
     const rad = new Uint8Array(n);   // radiation 0..255
     const rnd = A.rng(seed + (d.id || "").length * 101);
     const per = G3 * G3;
+    // a single tile of trees or ruins holds a couple of pieces: quick to clear
     for (let i = 0; i < n; i++) {
-      const t = A.TERRAIN[cover[i]], base = t.scrap || t.wood || 0;
-      amt[i] = base ? Math.max(1, Math.round(base * (0.6 + rnd() * 0.8) / per)) : 0;
+      const c = cover[i];
+      amt[i] = c === T.FOREST ? 2 + (rnd() < 0.5) : c === T.SCRUB ? 1 + (rnd() < 0.4) : c === T.RUIN_D ? 2 + (rnd() < 0.5) : c === T.RUIN_L ? 2 : 0;
     }
     // Blast sites: a few hot craters on the densest ruins, plus a glow on marshes.
     const dense = [];
@@ -146,14 +147,36 @@
           if (dd < 0.28 + (A.noise(x / 4, y / 4, 9, 2) - 0.5) * 0.08 && cover[i] !== T.WATER) { cover[i] = T.ROCK; amt[i] = 0; road[i] = 0; }
         }
     }
+    // Big objects: a whole ruined building or a stand of old trees over 3 x 3 tiles, holding 50 to 100 pieces.
+    // big[i] is the object's corner tile + 1 on all nine tiles; the object's pieces are kept on the corner tile.
+    const big = new Int32Array(n);
+    const BIGP = { [T.RUIN_D]: 0.8, [T.RUIN_L]: 0.5, [T.FOREST]: 0.45 };
+    for (let by = 0; by < oh; by++) for (let bx = 0; bx < ow; bx++) {
+      const ax = bx * G3 + Math.floor(rnd() * 3) - 1, ay = by * G3 + Math.floor(rnd() * 3) - 1, r = rnd();
+      if (ax < 0 || ay < 0 || ax + 3 > w || ay + 3 > h) continue;
+      const c = cover[ay * w + ax]; if (!BIGP[c] || r > BIGP[c]) continue;
+      let ok = true;
+      for (let yy = ay; yy < ay + 3 && ok; yy++) for (let xx = ax; xx < ax + 3; xx++) { const i = yy * w + xx; if (cover[i] !== c || road[i] || big[i]) { ok = false; break; } }
+      if (!ok) continue;
+      const a = ay * w + ax;
+      for (let yy = ay; yy < ay + 3; yy++) for (let xx = ax; xx < ax + 3; xx++) { big[yy * w + xx] = a + 1; amt[yy * w + xx] = 0; }
+      amt[a] = c === T.RUIN_D ? 70 + Math.floor(rnd() * 31) : c === T.RUIN_L ? 50 + Math.floor(rnd() * 26) : 50 + Math.floor(rnd() * 41);
+    }
     for (let i = 0; i < n; i++) {
       if (cover[i] === T.MARSH) rad[i] = Math.max(rad[i], 50);
       if (cover[i] === T.WATER) rad[i] = Math.max(rad[i], 30);
     }
     const places = (d.places || []).map(p => ({ ...p, x: p.x * G3, y: p.y * G3 }));
-    return { id: d.id, name: d.name, blurb: d.blurb, lat: d.lat, lon: d.lon, tile: d.tile || 50, w, h, elev, cover, road, amt, rad,
+    return { id: d.id, name: d.name, blurb: d.blurb, lat: d.lat, lon: d.lon, tile: d.tile || 50, w, h, elev, cover, road, amt, rad, big,
       places, craters, roadSegs, emin: d.emin, emax: d.emax, src: d };
   };
+
+  // Big objects: the corner tile of the object a tile belongs to (or the tile itself), the pieces left there,
+  // and clearing a tile, which clears the whole object it belongs to. Returns the tiles that changed.
+  A.anchorOf = (W, i) => W.big && W.big[i] ? W.big[i] - 1 : i;
+  A.amtAt = (W, i) => W.amt[A.anchorOf(W, i)];
+  A.objTiles = (W, i) => { if (!W.big || !W.big[i]) return [i]; const a = W.big[i] - 1, ax = a % W.w, ay = (a / W.w) | 0, out = []; for (let y = ay; y < ay + 3; y++) for (let x = ax; x < ax + 3; x++) out.push(y * W.w + x); return out; };
+  A.clearCell = (W, i) => { const t = A.objTiles(W, i); for (const j of t) { W.cover[j] = A.T.DIRT; W.amt[j] = 0; if (W.big) W.big[j] = 0; } return t; };
 
   // Byte runs, to keep saves small: pairs of (count, value)
   A.rle = a => { const out = []; for (let i = 0; i < a.length;) { const v = a[i]; let k = 1; while (k < 255 && i + k < a.length && a[i + k] === v) k++; out.push(k, v); i += k; } return Uint8Array.from(out); };

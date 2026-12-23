@@ -3,7 +3,7 @@
 (() => {
   const A = ASH, T = A.T, B = A.B, THREE = window.THREE;
   const PX = 12;           // ground texture pixels per tile
-  const CHUNK = 96;        // game tiles per side of a ruins/trees chunk
+  const CHUNK = 120;       // game tiles per side of a ruins/trees chunk
   const V3 = THREE.Vector3, M4 = THREE.Matrix4, Q = THREE.Quaternion;
 
   const R = A.R = { cam: { x: 80, y: 80, z: 1.6, rot: 0.6 }, t: 0, walkers: [], dark: 0 };
@@ -354,6 +354,41 @@
       b.push(["c", 0x5a4632, 1.0, 0.04, 1.72, 0.03, 0.7, 0.03], ["b", 0x5a4632, 1.0, 0.52, 1.72, 0.44, 0.03, 0.03], ["b", 0x6a7a90, 1.0, 0.36, 1.72, 0.18, 0.2, 0.08], ["s", 0xc8b080, 1.0, 0.58, 1.72, 0.12, 0.13, 0.12], ["c", 0x6a5030, 1.0, 0.69, 1.72, 0.2, 0.015, 0.2], ["k", 0x6a5030, 1.0, 0.7, 1.72, 0.12, 0.1, 0.12]);
       b.push(["o", 0x1e1c1a, 0.25, 0.04, 1.75, 0.5, 0.5, 0.5], ["s", 0x7a9a48, 0.25, 0.08, 1.75, 0.18, 0.12, 0.18], ["c", 0x6f7a70, 1.75, 0.04, 1.75, 0.12, 0.12, 0.12], ["c", 0x6f7a70, 1.83, 0.1, 1.75, 0.02, 0.12, 0.02, 0, 0, -0.8], ["b", C.woodL, 1.6, 0.04, 1.85, 0.18, 0.12, 0.14]);
       return { body: b, glow: [] }; },
+    fisher: () => { const b = [["b", C.wood, 0.5, 0, 0.62, 0.9, 0.05, 0.7]]; // a plank jetty hut with nets drying, a rowing boat and a smoking rack
+      for (let k = 0; k < 6; k++) b.push(["b", k % 2 ? 0x7a5a3a : 0x8a6a44, 0.5, 0.05, 0.3 + k * 0.12, 0.9, 0.006, 0.1]);
+      b.push(["b", 0x6a5a48, 0.32, 0.05, 0.62, 0.42, 0.3, 0.36], ["r", 0x4a5040, 0.32, 0.35, 0.62, 0.5, 0.16, 0.44], ["b", 0x2a2420, 0.32, 0.05, 0.805, 0.12, 0.2, 0.01]);
+      b.push(["c", 0x5a4632, 0.72, 0.05, 0.42, 0.02, 0.4, 0.02], ["c", 0x5a4632, 0.72, 0.05, 0.82, 0.02, 0.4, 0.02], ["b", 0x5a4632, 0.72, 0.43, 0.62, 0.02, 0.02, 0.42], ["b", 0x9a9478, 0.72, 0.18, 0.62, 0.008, 0.25, 0.38, 0, 0.08]);
+      for (let k = 0; k < 3; k++) b.push(["b", 0x8a9a90, 0.86, 0.3 - k * 0.03, 0.5 + k * 0.1, 0.02, 0.1, 0.035]);
+      b.push(["c", 0x5a4632, 0.86, 0.05, 0.45, 0.015, 0.34, 0.015], ["c", 0x5a4632, 0.86, 0.05, 0.75, 0.015, 0.34, 0.015], ["b", 0x5a4632, 0.86, 0.38, 0.6, 0.015, 0.015, 0.32]);
+      b.push(["q", 0x5a6a5a, 0.42, 0.02, 0.12, 0.6, 0.12, 0.2], ["b", 0x6a5434, 0.42, 0.06, 0.12, 0.08, 0.01, 0.18], ["c", C.woodL, 0.38, 0.08, 0.12, 0.01, 0.4, 0.01, 0, 0, 1.3]);
+      b.push(["c", 0x3a3632, 0.1, 0.05, 0.88, 0.1, 0.12, 0.1], ["c", C.wood, 0.13, 0.05, 0.3, 0.012, 0.28, 0.012, 0, 0.6, 0.3]);
+      return { body: b, glow: [["b", C.win, 0.42, 0.18, 0.805, 0.08, 0.08, 0.01]] }; },
+    cellar: () => { const b = [["b", 0x5a4a38, 0.5, 0, 0.5, 0.92, 0.05, 0.92]]; // a turf-roofed cellar dug into a mound, logs of glowing mushrooms outside
+      b.push(["h", 0x5a5a38, 0.48, -0.06, 0.42, 0.82, 0.5, 0.7], ["b", 0x6a6a6a, 0.48, 0.03, 0.78, 0.34, 0.26, 0.06], ["b", 0x2a2018, 0.48, 0.03, 0.81, 0.18, 0.2, 0.02], ["r", C.wood, 0.48, 0.29, 0.78, 0.38, 0.08, 0.1]);
+      b.push(["c", C.metalD, 0.22, 0.2, 0.32, 0.04, 0.22, 0.04], ["c", C.metalD, 0.22, 0.42, 0.32, 0.06, 0.02, 0.06]);
+      for (let k = 0; k < 3; k++) { const z = 0.88 - k * 0.0, x = 0.14 + k * 0.03; b.push(["c", 0x6a5034, x + (k ? 0.62 : 0), 0.05, 0.62 + k * 0.1, 0.07, 0.34, 0.07, 0, 0, Math.PI / 2]); }
+      for (let k = 0; k < 7; k++) { const x = 0.72 + (k % 3) * 0.08, z = 0.6 + Math.floor(k / 3) * 0.1; b.push(["c", 0xd8d0b8, x, 0.08, z + 0.03, 0.012, 0.03, 0.012], ["h", k % 2 ? 0xc87a4a : 0xb8a080, x, 0.1, z + 0.03, 0.05, 0.03, 0.05]); }
+      b.push(["b", C.woodL, 0.12, 0.05, 0.86, 0.14, 0.1, 0.12], ["c", 0x5a6a50, 0.85, 0.05, 0.15, 0.08, 0.12, 0.08]);
+      return { body: b, glow: [["h", 0x9aff8a, 0.8, 0.12, 0.66, 0.05, 0.025, 0.05], ["h", 0x9aff8a, 0.88, 0.12, 0.76, 0.04, 0.02, 0.04], ["b", 0xffcf80, 0.48, 0.13, 0.815, 0.06, 0.06, 0.01]] }; },
+    coop: () => { const b = [["b", 0x6a5a40, 0.5, 0, 0.5, 0.92, 0.04, 0.92]]; // a raised hen house with a ramp, a wire run and hens
+      for (const [x, z] of [[0.15, 0.15], [0.55, 0.15], [0.15, 0.45], [0.55, 0.45]]) b.push(["b", C.wood, x, 0.04, z, 0.03, 0.18, 0.03]);
+      b.push(["b", 0x9a7a54, 0.35, 0.2, 0.3, 0.46, 0.24, 0.36], ["r", 0x7a3a2a, 0.35, 0.44, 0.3, 0.52, 0.16, 0.42], ["b", 0x2a2018, 0.35, 0.24, 0.485, 0.1, 0.1, 0.01], ["b", C.woodL, 0.35, 0.05, 0.6, 0.1, 0.01, 0.26, 0, 0.6]);
+      for (let k = 0; k < 5; k++) b.push(["c", 0x8a8a80, 0.1 + k * 0.2, 0.04, 0.92, 0.012, 0.22, 0.012], ["c", 0x8a8a80, 0.92, 0.04, 0.12 + k * 0.2, 0.012, 0.22, 0.012]);
+      b.push(["b", 0xb0b0a8, 0.5, 0.04, 0.92, 0.84, 0.18, 0.004], ["b", 0xb0b0a8, 0.92, 0.04, 0.5, 0.004, 0.18, 0.84]);
+      for (let k = 0; k < 5; k++) { const x = 0.25 + (k * 37 % 5) * 0.12, z = 0.66 + (k % 2) * 0.12, w = k % 3 ? 0xe8e0d0 : 0x9a6a40; b.push(["s", w, x, 0.04, z, 0.07, 0.06, 0.09], ["s", w, x, 0.08, z + 0.04, 0.04, 0.04, 0.04], ["b", 0xc8402e, x, 0.12, z + 0.05, 0.012, 0.015, 0.02]); }
+      b.push(["c", C.metal, 0.82, 0.04, 0.3, 0.12, 0.05, 0.12], ["c", 0x5a4632, 0.82, 0.04, 0.12, 0.08, 0.14, 0.08]);
+      return { body: b, glow: [] }; },
+    orchard: () => { const b = [["b", 0x6a5a36, 1, 0, 1, 1.94, 0.04, 1.94]]; // rows of gnarled apple trees, ladders, baskets and a cider press shed
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        if (i === 2 && j === 2) continue;
+        const x = 0.32 + i * 0.62, z = 0.32 + j * 0.6;
+        b.push(["c", 0x5a4632, x, 0.04, z, 0.05, 0.28, 0.05], ["s", (i + j) % 2 ? 0x6e8040 : 0x7a8a48, x, 0.24, z, 0.42, 0.3, 0.42], ["s", 0x86904a, x + 0.06, 0.34, z - 0.04, 0.26, 0.2, 0.26]);
+        for (let k = 0; k < 4; k++) b.push(["s", k % 2 ? 0xc84030 : 0xd8b040, x + Math.cos(k * 1.7) * 0.17, 0.3 + (k % 2) * 0.08, z + Math.sin(k * 1.7) * 0.17, 0.045, 0.045, 0.045]);
+      }
+      b.push(["b", 0x7a6044, 1.56, 0.04, 1.56, 0.46, 0.3, 0.38], ["r", 0x5a4a3a, 1.56, 0.34, 1.56, 0.52, 0.14, 0.44], ["b", 0x2a2018, 1.56, 0.04, 1.755, 0.14, 0.22, 0.01]);
+      b.push(["c", 0x7a5a3a, 1.2, 0.04, 1.85, 0.1, 0.08, 0.1], ["s", 0xc84030, 1.2, 0.1, 1.85, 0.08, 0.04, 0.08], ["c", 0x7a5a3a, 0.62, 0.04, 0.95, 0.1, 0.08, 0.1], ["s", 0xd8b040, 0.62, 0.1, 0.95, 0.08, 0.04, 0.08]);
+      b.push(["b", C.woodL, 0.94, 0.04, 0.62, 0.02, 0.4, 0.06, 0, 0.25], ["b", C.woodL, 0.94, 0.04, 0.7, 0.02, 0.4, 0.06, 0, 0.25]);
+      return { body: b, glow: [] }; },
     hunter: () => { const b = [], cz = 0.4, W = 0.62; // log cabin with antlers over the door, a hide on a frame and a meat rack
       for (let k = 0; k < 4; k++) b.push(["c", k % 2 ? C.wood : 0x8a6238, 0.45 + W / 2, 0.05 + k * 0.1, cz + 0.25, 0.1, W, 0.1, 0, 0, Math.PI / 2], ["c", k % 2 ? 0x8a6238 : C.wood, 0.45 + W / 2, 0.05 + k * 0.1, cz - 0.25, 0.1, W, 0.1, 0, 0, Math.PI / 2]);
       b.push(["b", C.wood, 0.45, 0, cz, W - 0.04, 0.42, 0.46], ["r", 0x4a3c2a, 0.45, 0.42, cz, W + 0.16, 0.28, 0.66], ["b", 0x3a2e22, 0.45, 0, cz + 0.26, 0.15, 0.3, 0.02]);
@@ -589,7 +624,7 @@
     found: () => ({ body: [["b", 0x6e695f, 0.5, 0, 0.5, 1, 1, 1]], glow: [] }),
   };
   // Height of a model, for scaffolds
-  const HEIGHT = { rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
+  const HEIGHT = { fisher: 0.55, cellar: 0.5, coop: 0.6, orchard: 0.6, rain: 0.85, purifier: 1.0, hunter: 0.75, scrubber: 0.8, well: 0.95, condenser: 1.05, waterworks: 0.8, archive: 1.3, lab: 1.5, hub: 0.7, hall: 1.35, townhall: 2.15, cityhall: 2.4, tent: 0.55, shack: 0.8, house: 0.95, tower: 4.3, flats: 1.95, hospital: 1.5, capitol: 2.7, reactor: 2.1, windmill: 2.4, watch: 1.85, scav: 1.1, depot: 1.15, barracks: 1.2, school: 1.55, workshop: 1.1, generator: 1.2, farm: 1.35 };
 
   const geoms = {}; // key -> { body, glow, anim: [{geom, pivot, axis, speed}] }
   R.model = k => {
@@ -694,7 +729,7 @@
       if (wn) { wl[v] = ws / wn; fy[v] = wn === n ? wl[v] - bd / wn : Math.min(s / n, wl[v] - 0.04); fwet[v] = 1; }
       else fy[v] = s / n + (vn1(x * TS, y * TS, 1.6, 700) - 0.5) * 0.07 * Math.min(1, (near * TS - 1 / 3) / 2) + (vn1(x * TS, y * TS, 5, 701) - 0.5) * 0.025 * Math.min(1, near * TS);
     }
-    R.fy = fy; R.wl = wl; R.fwet = fwet; R.fw = vw; R.fh = vh; R.flat = new Set(); R.pad = new Uint8Array(vw * vh);
+    R.fy = fy; R.wl = wl; R.fwet = fwet; R.fw = vw; R.fh = vh; R.flat = new Map(); R.roadNew = []; R.rset = null; R.pad = new Uint8Array(vw * vh);
 
     // ground mesh
     const tint = groundTint(W, fy);
@@ -745,7 +780,7 @@
     makeWater(W, th, S, dr, toWater, bedDepth);
 
     // ruins and trees in chunks
-    R.chunks = [];
+    R.chunks = []; R.chunkQ = new Set();
     for (let cy = 0; cy < Math.ceil(h / CHUNK); cy++) for (let cx = 0; cx < Math.ceil(w / CHUNK); cx++) R.chunks.push({ cx, cy, meshes: [] });
     for (const ch of R.chunks) buildChunk(ch);
     R.texDirty = false; R.texT = 0;
@@ -922,7 +957,7 @@
     for (const ch of R.chunks || []) for (const m of ch.meshes) { R.scene.remove(m); m.dispose(); }
     for (const k in pools) { R.scene.remove(pools[k].mesh); pools[k].mesh.dispose(); delete pools[k]; }
     smoke.length = 0;
-    for (const k of ["ghostGroup", "selBox", "ring", "walkMesh", "legMesh", "partMesh", "foot", "smoke", "flame", "flame2"]) if (R[k]) { R.scene.remove(R[k]); R[k] = null; }
+    for (const k of ["ghostGroup", "selBox", "ring", "walkMesh", "legMesh", "limbMesh", "armMesh", "partMesh", "foot", "smoke", "flame", "flame2"]) if (R[k]) { R.scene.remove(R[k]); R[k] = null; }
     for (const g of [R.toolMesh, R.carryMesh]) for (const k in g || {}) R.scene.remove(g[k]);
     R.toolMesh = R.carryMesh = null; R.parts = []; R.popups = [];
     R.walkers = [];
@@ -930,14 +965,18 @@
   };
 
   // Level the ground under a building (and ease the ground round it), like digging a pad. Water edges and other pads are left alone.
-  R.flat = new Set();
+  R.flat = new Map(); R.roadNew = [];
   R.flatten = (x, y, sz) => {
     const W = R.W0, fw = R.fw, fh = R.fh, fy = R.fy, wet = R.fwet, pad = R.pad, pos = R.ground.geometry.attributes.position;
     const X0 = x, Y0 = y, X1 = x + sz, Y1 = y + sz, ring = GR;
     let sum = 0, n = 0;
     for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) { if (X >= fw || Y >= fh) continue; const v = Y * fw + X; if (wet[v]) continue; sum += fy[v]; n++; }
     if (!n) return;
-    const avg = sum / n;
+    let avg = sum / n;
+    // settle near the level of pads already dug close by, so a street of buildings forms gentle terraces
+    let ps = 0, pn = 0;
+    for (let Y = Y0 - 3; Y <= Y1 + 3; Y++) for (let X = X0 - 3; X <= X1 + 3; X++) { if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; const v = Y * fw + X; if (pad[v] && !(X >= X0 && X <= X1 && Y >= Y0 && Y <= Y1)) { ps += fy[v]; pn++; } }
+    if (pn) { const pa = ps / pn; avg += Math.max(-0.25, Math.min(0.25, (pa - avg) * 0.6)); }
     for (let Y = Y0 - ring; Y <= Y1 + ring; Y++) for (let X = X0 - ring; X <= X1 + ring; X++) {
       if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; const v = Y * fw + X; if (wet[v]) continue;
       const inside = X >= X0 && X <= X1 && Y >= Y0 && Y <= Y1;
@@ -948,10 +987,40 @@
       (R.flatChunks ||= new Set()).add(Math.floor(Math.min(W.w - 1, X) / CHUNK) + Math.floor(Math.min(W.h - 1, Y) / CHUNK) * Math.ceil(W.w / CHUNK));
     }
     pos.needsUpdate = true; R.groundDirty = true;
+    R.settle(X0 - 5, Y0 - 5, X1 + 5, Y1 + 5);
+  };
+  // Even out the ground between pads and along roads and paths: the open ground near them relaxes into smooth ramps
+  // (pads, water and the edge of the area stay put)
+  R.settle = (x0, y0, x1, y1) => {
+    const W = R.W0, fw = R.fw, fh = R.fh, fy = R.fy, wet = R.fwet, pad = R.pad, pos = R.ground.geometry.attributes.position;
+    x0 = Math.max(1, x0); y0 = Math.max(1, y0); x1 = Math.min(fw - 2, x1); y1 = Math.min(fh - 2, y1);
+    if (x1 < x0 || y1 < y0) return;
+    const G = A.G && A.G.world === W ? A.G : null;
+    const busy = (tx, ty) => { if (tx < 0 || ty < 0 || tx >= W.w || ty >= W.h) return 0; const i = ty * W.w + tx; return W.road[i] >= 4 || (G && G.occ[i]) ? 1 : 0; };
+    const mv = [];
+    for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+      const v = Y * fw + X; if (pad[v] || wet[v]) continue;
+      // near a pad, or a corner of a road or path tile
+      let near = busy(X - 1, Y - 1) || busy(X, Y - 1) || busy(X - 1, Y) || busy(X, Y);
+      if (!near) for (let yy = Y - 2; yy <= Y + 2 && !near; yy++) for (let xx = X - 2; xx <= X + 2; xx++) if (xx >= 0 && yy >= 0 && xx < fw && yy < fh && pad[yy * fw + xx]) { near = 1; break; }
+      if (near) mv.push(v);
+    }
+    if (!mv.length) return;
+    const nx = new Float32Array(mv.length);
+    for (let it = 0; it < 30; it++) {
+      for (let k = 0; k < mv.length; k++) { const v = mv[k]; nx[k] = (fy[v - 1] + fy[v + 1] + fy[v - fw] + fy[v + fw]) * 0.25; }
+      for (let k = 0; k < mv.length; k++) fy[mv[k]] = fy[mv[k]] * 0.15 + nx[k] * 0.85;
+    }
+    for (const v of mv) { pos.setY(v, fy[v]); const X = v % fw, Y = (v / fw) | 0; (R.flatChunks ||= new Set()).add(Math.floor(Math.min(W.w - 1, X) / CHUNK) + Math.floor(Math.min(W.h - 1, Y) / CHUNK) * Math.ceil(W.w / CHUNK)); }
+    pos.needsUpdate = true; R.groundDirty = true; R.settled = true;
   };
   function flattenNew(G) {
     let any = false;
-    for (const o of G.blds) { const b = A.B[o.k]; if (!b || b.line || o.k === "road" || o.k === "clear" || R.flat.has(o.id)) continue; R.flat.add(o.id); R.flatten(o.x, o.y, o.s); any = true; }
+    for (const o of G.blds) { const b = A.B[o.k]; if (!b || b.line || o.k === "road" || o.k === "clear") continue;
+      const key = o.x + "," + o.y + "," + o.s; if (R.flat.get(o.id) === key) continue; // new, or grown by an upgrade
+      R.flat.set(o.id, key); R.flatten(o.x, o.y, o.s); any = true; }
+    if (!R.rset) { R.rset = new Uint8Array(G.world.w * G.world.h); for (let i = 0; i < R.rset.length; i++) if (G.world.road[i] >= 4) { R.rset[i] = 1; if (G.world.road[i] === 4) R.roadNew.push(i); } }
+    if (R.roadNew && R.roadNew.length) { for (const i of R.roadNew) { const x = i % G.world.w, y = (i / G.world.w) | 0; R.settle(x - 2, y - 2, x + 3, y + 3); } R.roadNew.length = 0; any = true; }
     if (any) for (const o of G.blds) o.py = null;
     if (any || R.groundDirty) { R.ground.geometry.computeVertexNormals(); R.ground.geometry.computeBoundingSphere(); R.groundDirty = false; }
     if (any && R.flatChunks) { for (const c of R.flatChunks) if (R.chunks[c]) buildChunk(R.chunks[c]); R.flatChunks.clear(); }
@@ -1078,8 +1147,9 @@
   }
 
   // ---------- ruins and trees ----------
-  const ruinGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const winTex = (() => { // facade texture: rows of dark, broken windows
+  // Every tile of ruins or trees holds something: one small thing on a tile (a junk heap, a car wreck, a lone tree), or a
+  // big thing over 3 x 3 tiles (a ruined block, a stand of old trees). Models are built once and drawn instanced.
+  const winTex = (() => { // facade texture: four floors of dark, broken windows; repeats up and along a wall
     const N = 128, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d");
     g.fillStyle = "#b8b0a4"; g.fillRect(0, 0, N, N);
     for (let k = 0; k < 900; k++) { const v = H(k, 1, 7); g.fillStyle = v > 0.5 ? `rgba(255,250,240,${(v - 0.5) * 0.25})` : `rgba(40,34,28,${v * 0.3})`; g.fillRect(H(k, 2, 7) * N, H(k, 3, 7) * N, 1 + H(k, 4, 7) * 4, 1 + H(k, 5, 7) * 3); }
@@ -1093,100 +1163,271 @@
         g.fillStyle = "rgba(30,26,22,0.35)"; g.fillRect(X - 1, Y + 20, 19, 6); // streaks under the sills
       }
     }
-    g.fillStyle = "rgba(0,0,0,0.2)"; g.fillRect(0, N - 8, N, 8);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    // a plain patch (top left) for roofs, slabs and rubble
+    g.fillStyle = "#b8b0a4"; g.fillRect(0, 0, 5, N);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   })();
-  const ruinMat = new THREE.MeshLambertMaterial({ map: winTex });
+  const PLAIN = [0.012, 0.5]; // uv of the plain patch
+  const FH = 0.11, FT = FH * 4; // floor height; one repeat of the facade texture
+
+  // noisy blobs for leaves and rubble: an icosahedron pushed in and out (the same push for shared corners, so it stays closed)
+  const blob = (detail, seed, amp) => () => {
+    const g = new THREE.IcosahedronGeometry(0.5, detail), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 - amp / 2 + amp * H(Math.round(x * 97) + 500, Math.round(y * 89) * 7 + Math.round(z * 83), seed);
+      p.setXYZ(i, x * k, y * k, z * k);
+    }
+    return g.translate(0, 0.5, 0);
+  };
+  PRIM.n = blob(1, 11, 0.45); // leaves
+  PRIM.m = blob(1, 23, 0.5);
+  PRIM.j = blob(0, 31, 0.6); // lumps of rubble
+  PRIM.u = () => new THREE.CylinderGeometry(0.3, 0.5, 1, 6).translate(0, 0.5, 0); // tapered trunk
+  // low-poly versions for the thousands of one-tile things
+  PRIM.N = blob(0, 11, 0.4); PRIM.M = blob(0, 23, 0.45);
+  PRIM.U = () => new THREE.CylinderGeometry(0.3, 0.5, 1, 5, 1, true).translate(0, 0.5, 0);
+  PRIM.C = () => new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true).translate(0, 0.5, 0);
+  PRIM.K = () => new THREE.ConeGeometry(0.5, 1, 6, 1, true).translate(0, 0.5, 0);
+  PRIM.W = () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2).translate(0, 0.5, 0);
+  PRIM.w = () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).rotateX(Math.PI / 2).translate(0, 0.5, 0); // wheel on its side
+
+  // faces of a box, with facade uvs that tile the window texture by world size (y0 may be below ground)
+  function facade(out, x0, y0, z0, x1, y1, z1, colr, top = true) {
+    const P = out.p, N = out.n, U = out.u, Cc = out.c; col.set(colr);
+    const quad = (a, b, c2, d, n, ua, ub) => {
+      for (const [v, uv] of [[a, ua[0]], [b, ua[1]], [c2, ua[2]], [a, ua[0]], [c2, ua[2]], [d, ua[3]]]) {
+        P.push(v[0], v[1], v[2]); N.push(n[0], n[1], n[2]); U.push(uv[0], uv[1]);
+        const sh = 0.92 + 0.08 * ((v[1] * 13.7 + v[0] * 7.1) % 1); Cc.push(col.r * sh, col.g * sh, col.b * sh);
+      }
+    };
+    const f = (s, y) => [s / FT, y / FT];
+    // +z, -z, +x, -x
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [f(x0, y0), f(x1, y0), f(x1, y1), f(x0, y1)]);
+    quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [f(-x1, y0), f(-x0, y0), f(-x0, y1), f(-x1, y1)]);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [f(-z1, y0), f(-z0, y0), f(-z0, y1), f(-z1, y1)]);
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [f(z0, y0), f(z1, y0), f(z1, y1), f(z0, y1)]);
+    if (top) { col.set(0x77726a); quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [PLAIN, PLAIN, PLAIN, PLAIN]); }
+  }
+  // join facade faces and ordinary parts into one geometry; parts get the plain patch of the texture
+  function build(fac, parts) {
+    const gs = [];
+    if (fac.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(fac.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(fac.n, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(fac.c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(fac.u, 2)); gs.push(g); }
+    if (parts.length) { const m = merge(parts), uv = m.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, PLAIN[0], PLAIN[1]); gs.push(m); }
+    let n = 0; for (const g of gs) n += g.attributes.position.count;
+    const out = new THREE.BufferGeometry();
+    for (const [k, w] of [["position", 3], ["normal", 3], ["color", 3], ["uv", 2]]) { const a = new Float32Array(n * w); let o = 0; for (const g of gs) { a.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, w)); }
+    out.computeBoundingSphere(); return out;
+  }
+
+  // A ruined block on a 3 x 3 plot (1 x 1 world unit, centred on 0, 0): four wings that broke off at different heights,
+  // floor slabs hanging out of the breaks, a shopfront, roof clutter and heaps of rubble round the foot
+  function ruinModel(seed, dense) {
+    const r = k => H(seed, k, 4242), fac = { p: [], n: [], u: [], c: [] }, parts = [];
+    const floors = dense ? 3 + Math.floor(r(1) * 7) : 1 + Math.floor(r(1) * 3);
+    const w = (dense ? 0.62 : 0.5) + r(2) * 0.22, d = (dense ? 0.58 : 0.46) + r(3) * 0.24, x0 = -w / 2 + (r(4) - 0.5) * 0.08, z0 = -d / 2 + (r(5) - 0.5) * 0.08;
+    const sx = x0 + w * (0.38 + r(6) * 0.24), sz = z0 + d * (0.38 + r(7) * 0.24);
+    const brick = !dense || r(8) > 0.7, wallC = brick ? [0xa88878, 0x9a8072, 0xb09486][Math.floor(r(9) * 3)] : [0xc8c2b8, 0xb4aea4, 0xa49e96][Math.floor(r(9) * 3)];
+    const quads = [[x0, z0, sx, sz], [sx, z0, x0 + w, sz], [x0, sz, sx, z0 + d], [sx, sz, x0 + w, z0 + d]];
+    let tallest = 0, tq = 0;
+    quads.forEach((q, j) => {
+      const broken = r(10 + j) < (dense ? 0.72 : 0.55);
+      const f = Math.max(1, floors - (broken ? 1 + Math.floor(r(20 + j) * floors * 0.7) : 0));
+      const ht = f * FH + (broken ? r(30 + j) * FH * 0.6 : 0);
+      facade(fac, q[0], -0.3, q[1], q[2], ht, q[3], wallC);
+      if (ht > tallest) { tallest = ht; tq = j; }
+      const cx = (q[0] + q[2]) / 2, cz = (q[1] + q[3]) / 2, qw = q[2] - q[0], qd = q[3] - q[1];
+      if (broken) {
+        // slabs and beams sticking out of the break, and a jagged stub of wall
+        for (let k = 0; k < 2; k++) parts.push(["b", 0x8e877c, cx + (r(40 + j * 3 + k) - 0.5) * qw * 0.5, ht - FH * (0.15 + k), cz + (r(50 + j * 3 + k) - 0.5) * qd * 0.5, qw * (0.7 + r(60 + j) * 0.4), 0.018, qd * (0.5 + r(61 + j) * 0.4), r(62 + j), (r(63 + j) - 0.5) * 0.5, (r(64 + j) - 0.5) * 0.6]);
+        parts.push(["b", brick ? 0x8a6a5a : 0x9a948a, q[0] + qw * 0.25, ht, cz, qw * 0.45, FH * (0.4 + r(70 + j) * 0.8), qd * 0.92]);
+        parts.push(["b", 0x2a2622, cx, ht - FH * 0.9, q[3] + 0.003, qw * 0.8, FH * 0.85, 0.006]); // soot over the break
+        for (let k = 0; k < 2; k++) parts.push(["b", 0x4a3a30, cx + (r(80 + j * 4 + k) - 0.5) * qw * 0.8, ht, cz + (r(90 + j * 4 + k) - 0.5) * qd * 0.8, 0.006, FH * (0.4 + r(100 + j * 4 + k)), 0.006, 0, (r(110 + k) - 0.5) * 0.8, (r(120 + k) - 0.5) * 0.8]);
+      } else {
+        // parapet round an intact roof
+        if (j === tq || r(65 + j) > 0.5) parts.push(["b", 0x9a9388, cx, ht, q[1] + 0.006, qw, 0.025, 0.012], ["b", 0x9a9388, q[0] + 0.006, ht, cz, 0.012, 0.025, qd]);
+      }
+    });
+    // shopfront: a dark band with a rusty awning frame along the front
+    parts.push(["b", 0x2e2a26, x0 + w / 2, 0, z0 + d + 0.004, w * 0.96, FH * 0.75, 0.01], ["b", 0x5a4c40, x0 + w / 2, FH * 0.78, z0 + d + 0.03, w * 0.9, 0.012, 0.06, 0, 0.25]);
+    if (!dense) { // a pitched roof, half fallen in
+      const q = quads[tq], hh = tallest;
+      parts.push(["r", 0x5a4038, (q[0] + q[2]) / 2, hh, (q[1] + q[3]) / 2, q[2] - q[0] + 0.03, 0.12 + r(130) * 0.06, q[3] - q[1] + 0.03, 0, 0, (r(131) - 0.5) * 0.3]);
+    } else if (r(132) > 0.45) { // a water tank on legs on the tallest wing
+      const q = quads[tq], cx = (q[0] + q[2]) / 2, cz = (q[1] + q[3]) / 2;
+      for (const [a, b2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push(["b", 0x3a332c, cx + a * 0.035, tallest, cz + b2 * 0.035, 0.008, 0.05, 0.008]);
+      parts.push(["c", 0x6a5a48, cx, tallest + 0.05, cz, 0.1, 0.08, 0.1], ["k", 0x5a4a3a, cx, tallest + 0.13, cz, 0.11, 0.035, 0.11]);
+    }
+    // rubble heaps round the foot, and a fallen slab
+    const nr = dense ? 4 + Math.floor(r(140) * 2) : 3 + Math.floor(r(140) * 2);
+    for (let k = 0; k < nr; k++) {
+      const a = r(150 + k) * 6.283, rr = 0.3 + r(160 + k) * 0.18, s = 0.1 + r(170 + k) * 0.16;
+      parts.push(["j", [0x8a8378, 0x7a736a, 0x9a7a64, 0x6e675e][k % 4], Math.cos(a) * rr, -0.04, Math.sin(a) * rr, s * 1.3, s * 0.55, s, r(180 + k) * 6]);
+    }
+    parts.push(["b", 0x948d82, (r(190) - 0.5) * 0.5, 0.0, 0.42, 0.28, 0.02, 0.14, r(191) * 3, 0.2, 0.15]);
+    return build(fac, parts);
+  }
+
+  // One-tile junk (1/3 x 1/3 world units, centred on 0, 0)
+  const SMALL_SCRAP = [
+    () => build({ p: [], n: [], u: [], c: [] }, [ // rubble heap with a slab and a pipe
+      ["j", 0x8a8378, -0.04, -0.02, 0.02, 0.2, 0.09, 0.16, 0.4], ["j", 0x7a736a, 0.07, -0.02, -0.04, 0.14, 0.07, 0.12, 1.3],
+      ["b", 0x948d82, 0.02, 0.04, 0.05, 0.16, 0.012, 0.09, 0.6, 0.3, 0.2], ["C", 0x7a5a44, -0.06, 0.03, -0.02, 0.016, 0.16, 0.016, 0.9, 0, 1.3]]),
+    () => build({ p: [], n: [], u: [], c: [] }, [ // burnt-out car
+      ["b", 0x6e5c4e, 0, 0.018, 0, 0.24, 0.05, 0.11], ["b", 0x5a4a40, -0.01, 0.068, 0, 0.12, 0.04, 0.1], ["b", 0x1e1c1a, 0.045, 0.07, 0, 0.005, 0.03, 0.09, 0, 0, -0.5],
+      ["b", 0x222020, -0.08, 0, 0, 0.045, 0.04, 0.125], ["b", 0x222020, 0.08, 0, 0, 0.045, 0.04, 0.125]]),
+    () => build({ p: [], n: [], u: [], c: [] }, [ // a stub of brick wall with a window hole
+      ["b", 0x8a7466, -0.07, 0, 0, 0.08, 0.17, 0.035], ["b", 0x8a7466, 0.07, 0, 0, 0.08, 0.12, 0.035], ["b", 0x8a7466, 0, 0, 0, 0.06, 0.06, 0.035], ["b", 0x7a6a5e, 0, 0.13, 0, 0.22, 0.02, 0.04, 0, 0, 0.1],
+      ["j", 0x8a8072, 0.02, -0.02, 0.06, 0.16, 0.06, 0.1]]),
+    () => build({ p: [], n: [], u: [], c: [] }, [ // barrels, a crate and bent sheet metal
+      ["C", 0x7a5a44, -0.06, 0, -0.03, 0.06, 0.09, 0.06], ["C", 0x5e6458, -0.01, 0, -0.07, 0.06, 0.09, 0.06], ["C", 0x7a5a44, 0.06, 0.03, 0.02, 0.06, 0.09, 0.06, 0, 1.5, 0.3],
+      ["b", C.woodL, 0.03, 0, 0.07, 0.07, 0.06, 0.07, 0.4], ["b", 0x7d776c, -0.03, 0.02, 0.05, 0.14, 0.006, 0.1, 0.3, 0.4, 0.2]]),
+  ];
+
+  // Trees. Small ones fit one tile (1/3 world unit); a stand fills 3 x 3 tiles. Origin at the foot, centred.
+  const LEAF = [0x5e6838, 0x6e7440, 0x7a7c44, 0x847c3c, 0x56603a];
+  const pine = (x, z, s, k, out, lp) => {
+    out.push([lp ? "U" : "u", 0x4a3a2a, x, 0, z, 0.03 * s, 0.34 * s, 0.03 * s]);
+    for (let j = 0; j < (lp ? 3 : 4); j++) out.push([lp ? "K" : "k", [0x4a5634, 0x55603a, 0x4e5a36][(j + k) % 3], x + (H(k, j, 5) - 0.5) * 0.01 * s, (0.07 + j * 0.065) * s, z, (0.22 - j * 0.045) * s, (0.15 - j * 0.015) * s, (0.22 - j * 0.045) * s, H(k, j, 6) * 3]);
+  };
+  const leafy = (x, z, s, k, out, lp) => {
+    out.push([lp ? "U" : "u", 0x5a4632, x, 0, z, 0.032 * s, 0.2 * s, 0.032 * s]);
+    if (!lp) out.push(["c", 0x5a4632, x, 0.13 * s, z, 0.014 * s, 0.12 * s, 0.014 * s, 0, 0, 0.6], ["c", 0x5a4632, x, 0.13 * s, z, 0.012 * s, 0.11 * s, 0.012 * s, 0, 0.5, -0.5]);
+    const nb = lp ? 3 : 4 + (k % 2);
+    for (let j = 0; j < nb; j++) { const a = j / nb * 6.283 + k, rr = j ? 0.06 : 0; out.push([lp ? (j % 2 ? "N" : "M") : j % 2 ? "n" : "m", LEAF[(j + k) % 5], x + Math.cos(a) * rr * s, (0.17 + (j ? 0 : 0.05) + H(k, j, 8) * 0.03) * s, z + Math.sin(a) * rr * s, (0.13 + H(k, j, 9) * 0.05) * s, (0.11 + H(k, j, 10) * 0.04) * s, (0.13 + H(k, j, 11) * 0.05) * s, H(k, j, 12) * 6]); }
+  };
+  const dead = (x, z, s, k, out, lp) => {
+    out.push([lp ? "U" : "u", 0x4a3c2e, x, 0, z, 0.03 * s, 0.32 * s, 0.03 * s, 0, 0.05, -0.04]);
+    for (let j = 0; j < (lp ? 4 : 5); j++) { const a = j * 2.4 + k; out.push([lp ? "C" : "c", 0x4a3c2e, x, (0.12 + j * 0.04) * s, z, 0.01 * s, (0.1 - j * 0.01) * s, 0.01 * s, a, 0.7 + H(k, j, 3) * 0.4, 0]); }
+  };
+  const SMALL_TREE = [
+    () => { const o = []; pine(0, 0, 1, 1, o, 1); return merge(o); },
+    () => { const o = []; leafy(0, 0, 1, 2, o, 1); return merge(o); },
+    () => { const o = []; dead(0, 0, 1, 3, o, 1); return merge(o); },
+    () => { const o = []; pine(-0.04, 0.03, 0.8, 4, o, 1); leafy(0.06, -0.04, 0.6, 5, o, 1); return merge(o); },
+  ];
+  const BUSH = () => merge([["N", 0x6e7040, -0.03, 0, 0.01, 0.12, 0.08, 0.1, 0.3], ["M", 0x7a7a44, 0.04, 0, -0.02, 0.1, 0.07, 0.09, 1.1], ["K", 0xa89a68, 0.06, 0, 0.05, 0.02, 0.07, 0.02]]);
+  const BIG_TREE = [
+    () => { // a great old oak with a wide crown
+      const o = [["u", 0x4a3a2a, 0, 0, 0, 0.11, 0.42, 0.11]];
+      for (let j = 0; j < 3; j++) { const a = j * 2.1; o.push(["k", 0x4a3a2a, Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, 0.08, 0.12, 0.05, -a, 0, 0.5]); }
+      for (let j = 0; j < 4; j++) { const a = j * 1.57 + 0.4; o.push(["c", 0x4a3a2a, 0, 0.3, 0, 0.035, 0.26, 0.035, -a, 0, 0.75]); }
+      for (let j = 0; j < 7; j++) { const a = j * 2.4 * 1.4, rr = j ? 0.18 + H(j, 1, 3) * 0.12 : 0; o.push([j % 2 ? "n" : "m", LEAF[j % 5], Math.cos(a) * rr, 0.42 + (j ? H(j, 2, 3) * 0.12 : 0.18), Math.sin(a) * rr, 0.3 + H(j, 3, 3) * 0.1, 0.24 + H(j, 4, 3) * 0.08, 0.3 + H(j, 5, 3) * 0.1, a]); }
+      return merge(o);
+    },
+    () => { const o = []; [[-0.22, -0.18, 1.9], [0.15, -0.25, 1.5], [0.25, 0.12, 2.1], [-0.12, 0.22, 1.6], [0.02, 0, 2.4], [-0.32, 0.05, 1.2]].forEach(([x, z, s], j) => pine(x, z, s, j, o, 1)); return merge(o); }, // a stand of pines
+    () => { const o = []; dead(0, 0, 2.6, 7, o); leafy(-0.25, 0.2, 1.4, 8, o, 1); leafy(0.24, -0.18, 1.2, 9, o, 1); pine(0.25, 0.25, 1.3, 2, o, 1); dead(-0.22, -0.26, 1.5, 4, o, 1); return merge(o); }, // a dead giant among younger trees
+  ];
+
+  const DENSE_N = 4, LIGHT_N = 3;
+  const ruinGeos = [...Array(DENSE_N)].map((_, k) => ruinModel(k * 31 + 7, true)).concat([...Array(LIGHT_N)].map((_, k) => ruinModel(k * 17 + 3, false)));
+  const smallScrapGeos = SMALL_SCRAP.map(f => f()), smallTreeGeos = SMALL_TREE.map(f => f()), bushGeo = BUSH(), bigTreeGeos = BIG_TREE.map(f => f());
+  const ruinMat = new THREE.MeshLambertMaterial({ map: winTex, vertexColors: true });
+  // trees sway in the wind
+  const windU = { uTime: { value: 0 } };
+  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  treeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = windU.uTime;
+    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec2 ip = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
+      #else
+        vec2 ip = vec2(0.0);
+      #endif
+      float sw = max(0.0, transformed.y - 0.06);
+      transformed.x += sin(uTime * 1.7 + ip.x * 3.1 + ip.y * 1.3) * 0.05 * sw * sw * 6.0;
+      transformed.z += sin(uTime * 1.3 + ip.y * 2.7) * 0.03 * sw * sw * 6.0;`);
+  };
+  const scrapMat = new THREE.MeshLambertMaterial({ map: winTex, vertexColors: true, flatShading: true });
   const rubbleGeo = new THREE.ConeGeometry(0.5, 1, 5).translate(0, 0.5, 0);
-  const rubbleMat = new THREE.MeshLambertMaterial({ color: 0x766f66, flatShading: true });
-  const trunkGeo = (() => { const a = new THREE.CylinderGeometry(0.02, 0.045, 1, 5).translate(0, 0.5, 0); return a; })();
-  const branchGeo = (() => { const parts = [["c", 0x4a3c2a, 0, 0.45, 0, 0.025, 0.4, 0.025, 0, 0, 0.8], ["c", 0x4a3c2a, 0, 0.6, 0, 0.02, 0.3, 0.02, 1.4, 0, -0.7], ["c", 0x4a3c2a, 0, 0.7, 0, 0.018, 0.25, 0.018, 2.6, 0.6, 0.5]]; return merge(parts); })();
-  const crownGeo = new THREE.IcosahedronGeometry(0.28, 0).translate(0, 0.75, 0);
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3c2a });
   const rockMat = new THREE.MeshLambertMaterial({ color: 0x8a8274, flatShading: true });
   const tuftGeo = merge([0, 1, 2, 3, 4].map(k => ["k", 0xb0a070, Math.cos(k * 1.3) * 0.03, 0, Math.sin(k * 1.3) * 0.03, 0.025, 0.1 + (k % 3) * 0.03, 0.025, 0, Math.cos(k * 1.3) * 0.35, Math.sin(k * 1.3) * 0.35]));
   const tuftMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const AXY = new V3(0, 1, 0);
-  const crownMat = new THREE.MeshLambertMaterial({ color: 0x6e7440, flatShading: true });
-  const branchMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
   function buildChunk(ch) {
     for (const m of ch.meshes) { R.scene.remove(m); m.dispose(); }
     ch.meshes = [];
     const W = R.W0, x0 = ch.cx * CHUNK, y0 = ch.cy * CHUNK, x1 = Math.min(W.w, x0 + CHUNK), y1 = Math.min(W.h, y0 + CHUNK);
-    const ruins = [], rubble = [], trees = [], crowns = [], rocks = [], tufts = [];
+    const lists = { ruin: ruinGeos.map(() => []), scrap: smallScrapGeos.map(() => []), tree: smallTreeGeos.map(() => []), bush: [], big: bigTreeGeos.map(() => []), rocks: [], tufts: [] };
     const m = new M4(), q = new Q(), e = new THREE.Euler(), v3 = new V3(), s3 = new V3();
     const G = A.G && A.G.world === W ? A.G : null;
-    const cov = (x, y) => x >= 0 && y >= 0 && x < W.w && y < W.h ? W.cover[y * W.w + x] : -1;
     const hidden = i => G && (() => { const j = A.jobAt(G, i); return j && j.k === "clear" && j.built > 0.5; })();
-    const isRuin = c => c === T.RUIN_L || c === T.RUIN_D;
-    // a big old building over a 2 x 2 block of ruin tiles, now and then
-    const big = (bx, by) => { const c = cov(bx * 2, by * 2); if (!isRuin(c) || H(bx, by, 9) < (c === T.RUIN_D ? 0.7 : 0.82)) return false;
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = (by * 2 + dy) * W.w + bx * 2 + dx; if (cov(bx * 2 + dx, by * 2 + dy) !== c || hidden(i) || (G && G.occ[i])) return false; } return true; };
-    const SPR = TS; // world size of one game tile
+    const low = R.gfx === "low";
+    const put = (list, x, y, ry, sx, sy, sz, tilt = 0.04, sink = 0.02) => {
+      e.set((H(x, y, 76) - 0.5) * tilt, ry, (H(x, y, 78) - 0.5) * tilt);
+      m.compose(v3.set(x, R.heightAt(x, y) - sink, y), q.setFromEuler(e), s3.set(sx, sy, sz)); list.push(m.clone());
+    };
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const i = y * W.w + x, c = W.cover[i];
-      if (hidden(i)) continue;
-      const wx = (x + 0.5) * SPR, wy = (y + 0.5) * SPR;
-      if (isRuin(c)) {
-        const dense = c === T.RUIN_D, full = A.TERRAIN[c].scrap / (GR * GR) * 1.2, left = Math.min(1, W.amt[i] / full);
-        const gy = R.heightAt(wx, wy), inBig = big(x >> 1, y >> 1);
-        if (inBig ? (x % 2 === 0 && y % 2 === 0) : H(x, y, 3) < (dense ? 0.46 : 0.24)) {
-          const span = inBig ? 2 : 1, sz = (inBig ? 1.35 + H(x, y, 30) * 0.45 : 0.6 + H(x, y, 30) * 0.32) * SPR;
-          const ht = (dense ? (inBig ? 0.6 + H(x, y, 40) ** 2 * 3.2 : 0.3 + H(x, y, 40) ** 2 * 1.5) : (inBig ? 0.3 + H(x, y, 40) * 0.8 : 0.16 + H(x, y, 40) * 0.42)) * (0.35 + 0.65 * left);
-          const cx = (x + span / 2) * SPR + (H(x, y, 10) - 0.5) * (span * SPR - sz) * 0.8, cy = (y + span / 2) * SPR + (H(x, y, 20) - 0.5) * (span * SPR - sz) * 0.8;
-          e.set(0, (H(x, y, 50) - 0.5) * 0.3, (H(x, y, 60) - 0.5) * 0.06);
-          m.compose(v3.set(cx, R.heightAt(cx, cy) - 0.05, cy), q.setFromEuler(e), s3.set(sz, ht, sz * (0.8 + H(x, y, 70) * 0.4)));
-          ruins.push(m.clone(), H(x, y, 80));
+      const ruin = c === T.RUIN_L || c === T.RUIN_D, wood = c === T.FOREST || c === T.SCRUB;
+      if (ruin || wood) {
+        if (W.big && W.big[i]) {
+          const a = W.big[i] - 1; if (a !== i || hidden(i)) continue; // drawn once, from its corner tile
+          const cx = (x + 1.5) * TS, cy = (y + 1.5) * TS, ry = Math.floor(H(x, y, 3) * 4) * Math.PI / 2 + (H(x, y, 4) - 0.5) * 0.2;
+          const left = Math.min(1, W.amt[i] / (c === T.RUIN_D ? 85 : 65));
+          if (ruin) { const v = c === T.RUIN_D ? Math.floor(H(x, y, 5) * DENSE_N) : DENSE_N + Math.floor(H(x, y, 5) * LIGHT_N), hs = (0.85 + H(x, y, 6) * 0.35) * (0.35 + 0.65 * left);
+            put(lists.ruin[v], cx, cy, ry, 1, hs, 1, 0.02, 0.04); }
+          else { const s = (0.85 + H(x, y, 6) * 0.3) * (0.5 + 0.5 * left); put(lists.big[Math.floor(H(x, y, 5) * bigTreeGeos.length)], cx, cy, H(x, y, 7) * 6.28, s, s, s); }
+          continue;
         }
-        if (H(x, y, 4) < (dense ? 0.13 : 0.09)) {
-          m.compose(v3.set(wx + (H(x, y, 5) - 0.5) * 0.15, gy - 0.04, wy + (H(x, y, 6) - 0.5) * 0.15), q.setFromAxisAngle(AXY, H(x, y, 7) * 6), s3.set(0.36 + H(x, y, 8) * 0.18, 0.12 + 0.14 * left, 0.36 + H(x, y, 9) * 0.18));
-          rubble.push(m.clone());
-        }
+        if (hidden(i) || !W.amt[i]) continue;
+        if (low && H(x, y, 9) < 0.4) continue;
+        const px = (x + 0.5 + (H(x, y, 61) - 0.5) * 0.25) * TS, py = (y + 0.5 + (H(x, y, 71) - 0.5) * 0.25) * TS, ry = H(x, y, 77) * 6.28;
+        if (ruin) {
+          if (W.road[i]) { if (H(x, y, 8) < 0.25) put(lists.scrap[1], px, py, ry, 1, 1, 1); continue; } // a wreck left on the old road
+          const v = H(x, y, 8), kind = v < 0.5 ? 0 : v < 0.62 ? 1 : v < 0.75 ? 2 : 3; // mostly heaps of rubble
+          put(lists.scrap[kind], px, py, ry, 0.7 + H(x, y, 10) * 0.25, 0.65 + H(x, y, 11) * 0.4, 0.7 + H(x, y, 12) * 0.25);
+        } else if (c === T.SCRUB) { const s = 0.8 + H(x, y, 75) * 0.5; put(lists.bush, px, py, ry, s, s * (0.8 + W.amt[i] * 0.15), s); }
+        else { const s = 0.85 + H(x, y, 75) * 0.35; put(lists.tree[Math.floor(H(x, y, 8) * smallTreeGeos.length)], px, py, ry, s, s * (0.9 + H(x, y, 79) * 0.3), s, 0.2); }
       } else if ((c === T.DIRT || c === T.ROCK || c === T.FARM || c === T.MARSH) && !W.road[i] && !(G && G.occ[i])) {
-        // loose stones, junk and dead grass on open ground
-        if (H(x, y, 500) < (c === T.ROCK ? 0.08 : 0.03)) { const px = (x + 0.2 + H(x, y, 501) * 0.6) * SPR, py = (y + 0.2 + H(x, y, 502) * 0.6) * SPR, s = 0.08 + H(x, y, 503) * (c === T.ROCK ? 0.25 : 0.12);
-          e.set(0, H(x, y, 504) * 6, 0); m.compose(v3.set(px, R.heightAt(px, py) - 0.02, py), q.setFromEuler(e), s3.set(s * 1.3, s * 0.7, s)); rocks.push(m.clone()); }
+        // loose stones and dead grass on open ground
+        if (H(x, y, 500) < (c === T.ROCK ? 0.08 : 0.03)) { const px = (x + 0.2 + H(x, y, 501) * 0.6) * TS, py = (y + 0.2 + H(x, y, 502) * 0.6) * TS, s = 0.08 + H(x, y, 503) * (c === T.ROCK ? 0.25 : 0.12);
+          e.set(0, H(x, y, 504) * 6, 0); m.compose(v3.set(px, R.heightAt(px, py) - 0.02, py), q.setFromEuler(e), s3.set(s * 1.3, s * 0.7, s)); lists.rocks.push(m.clone()); }
         if (c !== T.ROCK && H(x, y, 510) < (c === T.MARSH ? 0.34 : c === T.FARM ? 0.2 : 0.13)) {
-          const px = (x + 0.15 + H(x, y, 520) * 0.7) * SPR, py = (y + 0.15 + H(x, y, 530) * 0.7) * SPR, s = 0.6 + H(x, y, 540) * 0.7;
-          e.set(0, H(x, y, 550) * 6, 0); m.compose(v3.set(px, R.heightAt(px, py) - 0.01, py), q.setFromEuler(e), s3.set(s, s, s)); tufts.push(m.clone());
-        }
-      } else if (c === T.FOREST || c === T.SCRUB) {
-        if (H(x, y, 60) < (c === T.FOREST ? (W.amt[i] > 2 ? 0.42 : 0.3) : 0.13)) {
-          const px = (x + 0.2 + H(x, y, 61) * 0.6) * SPR, py = (y + 0.2 + H(x, y, 71) * 0.6) * SPR, gy = R.heightAt(px, py);
-          const s = c === T.FOREST ? 0.65 + H(x, y, 75) * 0.5 : 0.3 + H(x, y, 75) * 0.2;
-          e.set((H(x, y, 76) - 0.5) * 0.25, H(x, y, 77) * 6, (H(x, y, 78) - 0.5) * 0.25);
-          m.compose(v3.set(px, gy - 0.02, py), q.setFromEuler(e), s3.set(s, s, s));
-          trees.push(m.clone());
-          if (H(x, y, 80) > (c === T.FOREST ? 0.45 : 0.2)) crowns.push(m.clone());
+          const px = (x + 0.15 + H(x, y, 520) * 0.7) * TS, py = (y + 0.15 + H(x, y, 530) * 0.7) * TS, s = 0.6 + H(x, y, 540) * 0.7;
+          e.set(0, H(x, y, 550) * 6, 0); m.compose(v3.set(px, R.heightAt(px, py) - 0.01, py), q.setFromEuler(e), s3.set(s, s, s)); lists.tufts.push(m.clone());
         }
       }
     }
-    const make = (geo, mat, list, colorFn) => {
+    const tint = new THREE.Color();
+    const make = (geo, mat, list, colorFn, small) => {
       if (!list.length) return;
+      if (small) { const key = list.map((mm, j) => [H(Math.round(mm.elements[12] * 300), Math.round(mm.elements[14] * 300), 17), j]).sort((a, b) => a[0] - b[0]); list = key.map(k => list[k[1]]); } // shuffled, so drawing the first part thins them evenly
       const im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.userData.small = !!small; im.userData.total = list.length; if (small) im.castShadow = false;
       list.forEach((mm, j) => im.setMatrixAt(j, mm));
-      if (colorFn) { list.forEach((mm, j) => im.setColorAt(j, colorFn(j))); }
-      im.castShadow = true; im.receiveShadow = true;
+      if (colorFn) list.forEach((mm, j) => im.setColorAt(j, colorFn(j, mm)));
+      if (!small) im.castShadow = true; im.receiveShadow = true;
       im.computeBoundingSphere?.();
       R.scene.add(im); ch.meshes.push(im);
     };
-    const rm = [], rc = [];
-    for (let j = 0; j < ruins.length; j += 2) { rm.push(ruins[j]); rc.push(ruins[j + 1]); }
-    const tint = new THREE.Color();
-    make(ruinGeo, ruinMat, rm, j => { const v = rc[j]; return v > 0.85 ? tint.setRGB(0.62, 0.42, 0.34) : tint.setRGB(0.55 + v * 0.3, 0.53 + v * 0.28, 0.5 + v * 0.26); });
-    make(rubbleGeo, rubbleMat, rubble);
-    make(rubbleGeo, rockMat, rocks);
-    make(tuftGeo, tuftMat, tufts, j => tint.setRGB(0.55 + H(j, 5, 6) * 0.25, 0.5 + H(j, 7, 8) * 0.18, 0.3));
-    make(trunkGeo, trunkMat, trees);
-    make(branchGeo, branchMat, trees);
-    make(crownGeo, crownMat, crowns, j => tint.setRGB(0.42 + H(j, 1, 2) * 0.2, 0.45 + H(j, 3, 4) * 0.12, 0.25));
+    const vary = (a, b) => (j, mm) => { const v = H(Math.round(mm.elements[12] * 50), Math.round(mm.elements[14] * 50), 3); return tint.setRGB(a + v * b, a + v * b * 0.95, a + v * b * 0.9); };
+    lists.ruin.forEach((l, k) => make(ruinGeos[k], ruinMat, l, vary(0.72, 0.36)));
+    lists.scrap.forEach((l, k) => make(smallScrapGeos[k], scrapMat, l, vary(0.75, 0.3), true));
+    lists.tree.forEach((l, k) => make(smallTreeGeos[k], treeMat, l, vary(0.8, 0.35), true));
+    lists.big.forEach((l, k) => make(bigTreeGeos[k], treeMat, l, vary(0.82, 0.3)));
+    make(bushGeo, treeMat, lists.bush, vary(0.8, 0.35), true);
+    make(rubbleGeo, rockMat, lists.rocks, null, true);
+    make(tuftGeo, tuftMat, lists.tufts, j => tint.setRGB(0.55 + H(j, 5, 6) * 0.25, 0.5 + H(j, 7, 8) * 0.18, 0.3), true);
+    ch.lod = null;
   }
+  // Small things are only drawn near the camera; from far away the big ruins and trees carry the look
+  function lod() {
+    // zoomed out a little, only some of them are drawn
+    const d = DIST(R.cam.z), cx = R.cam.x, cy = R.cam.y, CW = CHUNK * TS, reach = d < 32 ? d * 0.85 + 4 : -1, frac = Math.round(Math.min(1, Math.max(0.25, (R.cam.z - 2.2) / 2.5)) * 20) / 20;
+    for (const ch of R.chunks || []) {
+      const dx = Math.max(ch.cx * CW - cx, 0, cx - (ch.cx + 1) * CW), dy = Math.max(ch.cy * CW - cy, 0, cy - (ch.cy + 1) * CW), near = Math.hypot(dx, dy) < reach ? frac : 0;
+      if (ch.lod === near) continue; ch.lod = near;
+      for (const m of ch.meshes) if (m.userData.small) { m.visible = near > 0; m.count = Math.ceil(m.userData.total * near); }
+    }
+  }
+  R.windU = windU;
 
   // Apply tile changes from the simulation: repaint the ground, rebuild touched chunks
   R.flushDirty = G => {
     const W = R.W0;
     if (G.dirty.length) {
+      if (R.rset) for (const i of G.dirty) if (W.road[i] >= 4 && !R.rset[i]) { R.rset[i] = 1; R.roadNew.push(i); }
       if (R.coverTex) { const cd = R.coverTex.image.data; for (const i of G.dirty) if (i >= 0 && i < cd.length) cd[i] = W.cover[i]; R.coverTex.needsUpdate = true; }
       const seen = new Set(), chunks = new Set();
       for (const i of G.dirty) for (const d of [0, 1, -1, W.w, -W.w]) {
@@ -1194,10 +1435,12 @@
         seen.add(j); paintTile(j);
         chunks.add(Math.floor((j % W.w) / CHUNK) + Math.floor(((j / W.w) | 0) / CHUNK) * Math.ceil(W.w / CHUNK));
       }
-      for (const c of chunks) buildChunk(R.chunks[c]);
+      for (const c of chunks) (R.chunkQ ||= new Set()).add(c);
       G.dirty.length = 0;
       R.texDirty = true;
     }
+    // rebuild changed chunks of trees and ruins one at a time, a few times a second, so clearing doesn't stutter
+    if (R.chunkQ && R.chunkQ.size && R.t - (R.chunkT || 0) > 0.12) { const c = R.chunkQ.values().next().value; R.chunkQ.delete(c); if (R.chunks[c]) buildChunk(R.chunks[c]); R.chunkT = R.t; }
     if (R.texDirty && R.t - R.texT > 0.3) { R.tex.needsUpdate = true; R.texDirty = false; R.texT = R.t; }
   };
   // A clearing job hides the tile's ruins/trees once half done; rebuild those chunks when jobs change
@@ -1299,8 +1542,24 @@
   // Every visible person has a job: workers walk out to the tree or ruin their building is working, chop or dig,
   // and carry the load home; builders go from site to site; farmers tend their beds; guards patrol; the rest commute.
   // The goods they "deliver" are what the simulation really produced since the last delivery.
-  const walkGeo = merge([["c", 0xffffff, 0, 0.1, 0, 0.15, 0.2, 0.13], ["c", 0xffffff, -0.085, 0.13, 0, 0.04, 0.15, 0.04], ["c", 0xffffff, 0.085, 0.13, 0, 0.04, 0.15, 0.04]]);
-  const legGeo = merge([["c", 0x3e352a, -0.035, 0, 0, 0.05, 0.12, 0.05], ["c", 0x3e352a, 0.035, 0, 0, 0.05, 0.12, 0.05], ["s", 0xd9b994, 0, 0.29, 0, 0.13, 0.13, 0.13], ["c", 0x5a4a38, 0, 0.36, 0, 0.15, 0.03, 0.15]]);
+  // People: a jointed figure. The body (tinted per person) and the head are drawn whole; arms and legs swing from the
+  // shoulders and hips. Sizes are for the whole figure before it is scaled by PS.
+  const PS = 0.5, HIP = 0.15, SHO = 0.275, LEG = 0.15, ARM = 0.13;
+  const walkGeo = merge([
+    ["t", 0xffffff, 0, HIP - 0.005, 0, 0.13, 0.15, 0.09, 0, 0, Math.PI], // jacket, wider at the shoulders
+    ["b", 0x3a3026, 0, HIP - 0.01, 0, 0.12, 0.025, 0.085], // belt
+    ["b", 0xdcd6cc, 0, SHO - 0.04, 0.042, 0.05, 0.04, 0.01], // collar of a shirt
+    ["b", 0x8a7a60, 0, HIP + 0.02, -0.06, 0.09, 0.11, 0.045], ["b", 0x6a5a44, 0, HIP + 0.13, -0.06, 0.1, 0.03, 0.05], // pack with a bedroll
+  ]);
+  const headGeo = merge([
+    ["c", 0xc9a888, 0, SHO - 0.01, 0, 0.035, 0.03, 0.035], ["s", 0xd9b994, 0, SHO + 0.01, 0, 0.085, 0.095, 0.085], // neck and head
+    ["b", 0x2a2420, -0.02, SHO + 0.055, 0.04, 0.012, 0.01, 0.005], ["b", 0x2a2420, 0.02, SHO + 0.055, 0.04, 0.012, 0.01, 0.005], // eyes
+    ["c", 0x6a5640, 0, SHO + 0.085, 0, 0.13, 0.012, 0.13], ["c", 0x5a4a38, 0, SHO + 0.085, 0, 0.08, 0.045, 0.08], // hat
+    ["b", 0x8a3a2a, 0, SHO - 0.02, 0.01, 0.07, 0.025, 0.07], // scarf
+  ]);
+  // limbs hang down from their joint at 0, 0, 0
+  const legGeo = merge([["c", 0x4a4036, 0, -LEG, 0, 0.045, LEG, 0.045], ["b", 0x2a2420, 0, -LEG - 0.005, 0.012, 0.05, 0.03, 0.07]]);
+  const armGeo = merge([["c", 0xffffff, 0, -ARM, 0, 0.036, ARM, 0.036], ["s", 0xd9b994, 0, -ARM - 0.02, 0, 0.034, 0.034, 0.034]]);
   const walkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const WCOL = [0xd6c4a0, 0x8a6a4a, 0xb05a3a, 0x6c7a5a, 0x5a6a80, 0x9a8a70].map(c => new THREE.Color(c));
   // tools are drawn pointing up from the hand (pivot at 0,0,0)
@@ -1311,6 +1570,7 @@
     hoe: merge([["c", 0x6b4a2a, 0, 0, 0, 0.018, 0.26, 0.018], ["b", 0x888888, 0.025, 0.25, 0, 0.06, 0.015, 0.03]]),
     rifle: merge([["b", 0x3a2e22, 0, 0, 0, 0.025, 0.24, 0.03], ["b", 0x555555, 0, 0.18, 0, 0.015, 0.12, 0.015]]),
     wrench: merge([["b", 0x8a8a8a, 0, 0, 0, 0.02, 0.14, 0.02], ["b", 0x8a8a8a, 0, 0.13, 0, 0.05, 0.03, 0.02]]),
+    rod: merge([["c", 0x8a6a40, 0, 0, 0, 0.012, 0.42, 0.012], ["c", 0xd0d0c0, 0, 0.42, 0, 0.002, 0.16, 0.002, 0, 0.5, 0]]),
   };
   const CARRY = {
     wood: merge([["c", 0x8a6238, 0, 0, 0, 0.05, 0.26, 0.05, 0, 0, Math.PI / 2], ["c", 0x9b7146, 0, 0.04, 0.03, 0.045, 0.22, 0.045, 0, 0, Math.PI / 2]]),
@@ -1318,6 +1578,7 @@
     food: merge([["c", 0x9b7146, 0, 0, 0, 0.13, 0.07, 0.13], ["s", 0x88a650, -0.02, 0.05, 0, 0.06, 0.05, 0.06], ["s", 0xc9a24a, 0.03, 0.05, 0.02, 0.06, 0.05, 0.06]]),
     meat: merge([["b", 0x8a3a2a, 0, 0, 0, 0.16, 0.06, 0.07]]),
     water: merge([["c", 0x4e7684, 0, 0, 0, 0.08, 0.11, 0.08]]),
+    fish: merge([["c", 0x7a8a8a, 0, 0, 0, 0.03, 0.16, 0.05, 0, 0, Math.PI / 2], ["c", 0x8a9a90, 0, 0.03, 0.02, 0.03, 0.14, 0.05, 0, 0, Math.PI / 2]]),
   };
   for (const k in TOOLS) TOOLS[k].scale(1.5, 1.5, 1.5);
   for (const k in CARRY) CARRY[k].scale(1.4, 1.4, 1.4);
@@ -1328,6 +1589,10 @@
     scav: { mode: "mine", tool: "pick", carry: "scrap", res: ["scrap", "wood"], fx: 0x9a948a },
     lumber: { mode: "mine", tool: "axe", carry: "wood", res: ["wood"], fx: 0x8a6238 },
     hunter: { mode: "roam", tool: "rifle", carry: "meat", res: ["food"], wild: true },
+    fisher: { mode: "post", tool: "rod", carry: "fish", res: ["food"] },
+    cellar: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
+    coop: { mode: "field", tool: "hoe", carry: "food", res: ["food"] },
+    orchard: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
     garden: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
     farm: { mode: "field", tool: "hoe", carry: "food", res: ["food"], fx: 0x6b5532 },
     nursery: { mode: "field", tool: "hoe", fx: 0x6b5532 },
@@ -1407,10 +1672,10 @@
         if (!p) { a.walking = false; a.arrived = true; }
         else {
           const ti = Math.floor(a.y * GR) * W.w + Math.floor(a.x * GR), onRoad = W.road[ti] > 0 || G.occ[ti] > 0;
-          const sp = (onRoad ? 2.4 : 1.25) * gdt * (a.carry ? 0.85 : 1);
+          const sp = (onRoad ? 1.6 : 0.85) * gdt * (a.carry ? 0.85 : 1);
           const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy);
           if (d <= sp) { a.x = p.x; a.y = p.y; a.k++; } else { a.x += dx / d * sp; a.y += dy / d * sp; a.dir = Math.atan2(dx, dy); }
-          a.phase += gdt * 10;
+          a.phase += Math.min(sp, d) * 40; // a stride for every so far walked
           continue;
         }
       }
@@ -1506,50 +1771,67 @@
   function drawWalkers(dt) {
     const n = Math.min(MAX_AGENTS, R.walkers.length);
     if (!R.walkMesh) {
-      R.walkMesh = new THREE.InstancedMesh(walkGeo, walkMat, MAX_AGENTS); R.walkMesh.castShadow = true; R.walkMesh.frustumCulled = false;
-      R.legMesh = new THREE.InstancedMesh(legGeo, toolMat, MAX_AGENTS); R.legMesh.castShadow = true; R.legMesh.frustumCulled = false; R.scene.add(R.legMesh);
-      R.toolMesh = {}; for (const k in TOOLS) { const m = new THREE.InstancedMesh(TOOLS[k], toolMat, MAX_AGENTS); m.frustumCulled = false; m.castShadow = true; R.toolMesh[k] = m; R.scene.add(m); }
-      R.carryMesh = {}; for (const k in CARRY) { const m = new THREE.InstancedMesh(CARRY[k], toolMat, MAX_AGENTS); m.frustumCulled = false; m.castShadow = true; R.carryMesh[k] = m; R.scene.add(m); }
-      R.partMesh = new THREE.InstancedMesh(partGeo, partMat, 260); R.partMesh.frustumCulled = false; R.scene.add(R.partMesh);
-      R.scene.add(R.walkMesh);
+      const mk = (geo, mat, cap, shadow = true) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.castShadow = shadow; m.frustumCulled = false; R.scene.add(m); return m; };
+      R.walkMesh = mk(walkGeo, walkMat, MAX_AGENTS); R.legMesh = mk(headGeo, toolMat, MAX_AGENTS);
+      R.limbMesh = mk(legGeo, toolMat, MAX_AGENTS * 2); R.armMesh = mk(armGeo, walkMat, MAX_AGENTS * 2);
+      R.toolMesh = {}; for (const k in TOOLS) R.toolMesh[k] = mk(TOOLS[k], toolMat, MAX_AGENTS);
+      R.carryMesh = {}; for (const k in CARRY) R.carryMesh[k] = mk(CARRY[k], toolMat, MAX_AGENTS);
+      R.partMesh = mk(partGeo, partMat, 260, false);
     }
-    const m = new M4(), q = new Q(), up = new V3(0, 1, 0), tc = {}, cc = {};
+    const m = new M4(), base = new M4(), j = new M4(), rx = new M4(), q = new Q(), up = new V3(0, 1, 0), tc = {}, cc = {}, sc = new V3(PS, PS, PS);
     for (const k in TOOLS) tc[k] = 0; for (const k in CARRY) cc[k] = 0;
-    let k = 0;
+    let k = 0, l = 0;
+    const limb = (mesh, idx, x, y, ang, side) => { j.copy(base).multiply(m.makeTranslation(x, y, 0)).multiply(rx.makeRotationX(ang)); mesh.setMatrixAt(idx, j); if (side !== undefined && mesh === R.armMesh) mesh.setColorAt(idx, side); return j; };
     for (const a of R.walkers) {
       if (k >= n) break;
       if (!a.walking && (a.state === "rest" || a.state === "x")) continue; // indoors
       if (a.role === "commute" && a.state === "stay") continue;
-      const gy = R.heightAt(a.x, a.y), bob = a.walking ? Math.abs(Math.sin(a.phase)) * 0.03 : 0;
-      q.setFromAxisAngle(up, a.dir || 0);
-      m.compose(new V3(a.x, gy + bob, a.y), q, new V3(1, 1, 1));
-      R.walkMesh.setMatrixAt(k, m); R.walkMesh.setColorAt(k, a.c); R.legMesh.setMatrixAt(k, m); k++;
-      // tool in hand: swings while working, held upright on the shoulder while walking
+      const gy = R.heightAt(a.x, a.y), wk = a.walking ? 1 : 0, ph = a.phase || 0;
+      const bob = wk ? Math.abs(Math.cos(ph)) * 0.012 : Math.sin(R.t * 1.6 + a.x * 9) * 0.002;
+      // pose: legs and arms swing opposite when walking; a worker's arms follow the tool; a load is held up overhead
+      const step = wk ? Math.sin(ph) * 0.6 : 0;
+      let armL = wk ? -step * 0.8 : Math.sin(R.t * 1.1 + a.y * 7) * 0.05, armR = wk ? step * 0.8 : -armL, lean = wk ? 0.08 : 0;
       const tool = a.carry ? null : a.tool;
+      if (a.carry) { armL = armR = -2.75; lean = 0.03; }
+      else if (a.swing && !wk) {
+        const u = ((a.swingPh || 0) % (Math.PI * 2)) / (Math.PI * 2), raise = u < 0.7 ? u / 0.7 : 1 - (u - 0.7) / 0.3;
+        armR = -0.35 - 2.5 * raise * a.swing; armL = tool === "wrench" || tool === "hammer" ? -0.4 : armR; lean = 0.12 * raise * a.swing;
+      } else if (tool === "rifle" || tool === "rod") { armR = -0.9; armL = -0.6; }
+      else if (tool && wk) armR = -0.5; // tool over the shoulder
+      q.setFromAxisAngle(up, a.dir || 0);
+      base.compose(new V3(a.x, gy + bob, a.y), q, sc);
+      // body and head lean forward a little from the hips
+      const body = new M4().copy(base).multiply(m.makeTranslation(0, HIP, 0)).multiply(rx.makeRotationX(lean)).multiply(new M4().makeTranslation(0, -HIP, 0));
+      R.walkMesh.setMatrixAt(k, body); R.walkMesh.setColorAt(k, a.c); R.legMesh.setMatrixAt(k, body);
+      limb(R.limbMesh, l, -0.032, HIP, step); limb(R.limbMesh, l + 1, 0.032, HIP, -step);
+      const save = base.clone(); base.copy(body);
+      limb(R.armMesh, l, -0.085, SHO - 0.02, armL, a.c);
+      const hand = limb(R.armMesh, l + 1, 0.085, SHO - 0.02, armR, a.c).clone();
+      base.copy(save); l += 2; k++;
+      // tool in the right hand, at right angles to the arm (pointing ahead when the arm hangs down)
       if (tool && TOOLS[tool]) {
-        const sw = a.swing ? Math.max(0, Math.sin(a.swingPh || 0)) * 1.8 * a.swing : 0.3;
-        const hand = new M4().compose(new V3(a.x + Math.sin(a.dir) * 0.08 + Math.cos(a.dir) * 0.09, gy + 0.18 + bob, a.y + Math.cos(a.dir) * 0.08 - Math.sin(a.dir) * 0.09), q, new V3(1, 1, 1));
-        hand.multiply(new M4().makeRotationX(sw - 0.2));
+        hand.multiply(m.makeTranslation(0, -ARM - 0.015, 0)).multiply(rx.makeRotationX(tool === "rod" ? 2.2 : tool === "rifle" ? 1.2 : Math.PI / 2)).multiply(m.makeScale(0.67, 0.67, 0.67));
         R.toolMesh[tool].setMatrixAt(tc[tool]++, hand);
       }
       if (a.carry && CARRY[a.carry]) {
-        m.compose(new V3(a.x, gy + 0.46 + bob, a.y), q, new V3(1, 1, 1));
-        R.carryMesh[a.carry].setMatrixAt(cc[a.carry]++, m);
+        j.copy(body).multiply(m.makeTranslation(0, SHO + 0.17, 0.02)).multiply(m.makeScale(0.7, 0.7, 0.7));
+        R.carryMesh[a.carry].setMatrixAt(cc[a.carry]++, j);
       }
     }
-    R.walkMesh.count = k; R.walkMesh.instanceMatrix.needsUpdate = true; R.legMesh.count = k; R.legMesh.instanceMatrix.needsUpdate = true; if (R.walkMesh.instanceColor) R.walkMesh.instanceColor.needsUpdate = true;
+    for (const mesh of [R.walkMesh, R.legMesh]) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const mesh of [R.limbMesh, R.armMesh]) { mesh.count = l; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
     for (const t in tc) { R.toolMesh[t].count = tc[t]; R.toolMesh[t].instanceMatrix.needsUpdate = true; }
     for (const t in cc) { R.carryMesh[t].count = cc[t]; R.carryMesh[t].instanceMatrix.needsUpdate = true; }
     // flying chips, dust and sparks
-    let j = 0; const col2 = new THREE.Color();
+    let pj = 0; const col2 = new THREE.Color();
     R.parts = R.parts.filter(p => (p.t += dt) < 0.7);
     for (const p of R.parts) {
       p.vy -= 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       const s = 1 - p.t / 0.7;
       m.compose(new V3(p.x, p.y, p.z), q.identity(), new V3(s, s, s));
-      R.partMesh.setMatrixAt(j, m); R.partMesh.setColorAt(j, col2.set(p.c)); j++;
+      R.partMesh.setMatrixAt(pj, m); R.partMesh.setColorAt(pj, col2.set(p.c)); pj++;
     }
-    R.partMesh.count = j; R.partMesh.instanceMatrix.needsUpdate = true; if (R.partMesh.instanceColor) R.partMesh.instanceColor.needsUpdate = true;
+    R.partMesh.count = pj; R.partMesh.instanceMatrix.needsUpdate = true; if (R.partMesh.instanceColor) R.partMesh.instanceColor.needsUpdate = true;
   }
   // advance tool swings; a "hit" is the moment the tool comes down
   function swingAll(dt, G) {
@@ -1609,11 +1891,14 @@
   // ---------- buildings ----------
   const tmp = new M4(), tq = new Q(), AX = { x: new V3(1, 0, 0), y: new V3(0, 1, 0), z: new V3(0, 0, 1) };
   // A building's model matrix: models are authored with their front facing +z; rot turns them in quarter turns about the plot centre
-  const bm = (out, x, y, s, rot, hi, sy = 1) => out.makeTranslation(x + s / 2, hi, y + s / 2).multiply(R3.makeRotationY((rot || 0) * Math.PI / 2)).multiply(S3.makeScale(1, sy, 1)).multiply(T3.makeTranslation(-s / 2, 0, -s / 2));
+  // f scales a model authored for a footprint of b.u old tiles to the footprint it really has
+  const bm = (out, x, y, s, rot, hi, sy = 1, f = 1) => out.makeTranslation(x + s / 2, hi, y + s / 2).multiply(R3.makeRotationY((rot || 0) * Math.PI / 2)).multiply(S3.makeScale(f, sy * f, f)).multiply(T3.makeTranslation(-s / f / 2, 0, -s / f / 2));
+  const fOf = (k, s) => s * TS / ((B[k] && B[k].u) || 1);
+  R.fOf = fOf;
   const R3 = new M4(), S3 = new M4(), T3 = new M4();
   // a point given in model space (px, pz), turned with the building, in world tiles
   // (o is in game tiles; px, pz and the result are in world units)
-  const turnPt = (o, px, pz) => { const S = o.s * TS, a = (o.rot || 0) * Math.PI / 2, dx = px - S / 2, dz = pz - S / 2, c = Math.cos(a), sn = Math.sin(a); return [o.x * TS + S / 2 + dx * c + dz * sn, o.y * TS + S / 2 - dx * sn + dz * c]; };
+  const turnPt = (o, px, pz) => { const f = o.k ? fOf(o.k, o.s) : 1; px *= f; pz *= f; const S = o.s * TS, a = (o.rot || 0) * Math.PI / 2, dx = px - S / 2, dz = pz - S / 2, c = Math.cos(a), sn = Math.sin(a); return [o.x * TS + S / 2 + dx * c + dz * sn, o.y * TS + S / 2 - dx * sn + dz * c]; };
   R.turnPt = turnPt;
   function drawBuildings(G) {
     for (const k in pools) pools[k].n = 0;
@@ -1627,22 +1912,23 @@
       const mdl = R.model(k);
       // foundation, and a soft contact shadow round the base
       const X = o.x * TS, Z = o.y * TS, S = o.s * TS, wall = o.k === "wall";
+      const ft = oldStage && o.old ? o.old : o, MX = ft.x * TS, MZ = ft.y * TS, MS = ft.s * TS, f = MS / ((B[k] && B[k].u) || 1);
       tmp.compose(new V3(X, lo - 0.15, Z), tq.identity(), new V3(S, hi - lo + 0.17, S));
       add("found", R.model("found").body, MAT.body, tmp, false);
       tmp.compose(new V3(X + S / 2, hi + 0.012, Z + S / 2), tq.identity(), new V3(S + 0.3, 1, S + 0.3));
       if (!wall) add("ao", aoGeo, aoMat, tmp, false);
       const sy = built >= 1 || oldStage ? 1 : o.upFrom ? Math.max(0.04, (built - 0.5) * 2) : Math.max(0.04, built);
       if (wall) tmp.makeTranslation(X + S / 2, hi, Z + S / 2).multiply(S3.makeScale(0.7, sy, 0.7)).multiply(T3.makeTranslation(-0.5, 0, -0.5));
-      else bm(tmp, X, Z, S, o.rot, hi, sy);
+      else bm(tmp, MX, MZ, MS, o.rot, hi, sy, f);
       add(k + ".b", mdl.body, MAT.body, tmp);
       if (oldStage) add(k + ".g", mdl.glow, MAT.glow, tmp, false);
       if (built >= 1) {
-        for (const p of SMOKE[o.k] || []) if (B[o.k].house || o.eff > 0) { const [wx, wz] = turnPt(o, p[0], p[2]); smokeFrom(wx, hi + p[1], wz, p[3] || 1, o.id); }
+        for (const p of SMOKE[o.k] || []) if (B[o.k].house || o.eff > 0) { const [wx, wz] = turnPt(o, p[0], p[2]); smokeFrom(wx, hi + p[1] * f, wz, (p[3] || 1) * Math.sqrt(f), o.id); }
         add(o.k + ".g", mdl.glow, MAT.glow, tmp, false);
         mdl.anim.forEach((a, j) => {
           const on = o.eff > 0 || o.k === "windmill" || a.swing;
           const ang = a.swing ? Math.sin(R.t * a.speed + o.id) * 1.6 : a.rock ? (on ? Math.sin(R.t * a.speed + o.id) * a.rock : 0) : (on ? R.t * a.speed + o.id : o.id);
-          const m = bm(new M4(), X, Z, S, o.rot, hi).multiply(new M4().makeTranslation(a.pivot[0], a.pivot[1], a.pivot[2])).multiply(new M4().makeRotationAxis(AX[a.axis], ang));
+          const m = bm(new M4(), X, Z, S, o.rot, hi, 1, f).multiply(new M4().makeTranslation(a.pivot[0], a.pivot[1], a.pivot[2])).multiply(new M4().makeRotationAxis(AX[a.axis], ang));
           add(o.k + ".a" + j, a.geom, MAT.body, m);
         });
         if (o.k === "wall") for (const [dx, dy, r] of [[1, 0, 0], [0, 1, -Math.PI / 2], [-1, 0, Math.PI], [0, -1, Math.PI / 2]]) {
@@ -1650,7 +1936,7 @@
           if (n && n.k === "wall") { tmp.compose(new V3(X + S / 2, hi, Z + S / 2), tq.setFromAxisAngle(AX.y, r), new V3(S * 1.02, 0.8, 1)); add("wallseg", R.model("wallseg").body, MAT.body, tmp); }
         }
       } else {
-        const ht = Math.max(HEIGHT[o.k] || 1, o.upFrom ? HEIGHT[o.upFrom] || 1 : 0);
+        const ht = Math.max((HEIGHT[o.k] || 1) * fOf(o.k, o.s), o.upFrom && o.old ? (HEIGHT[o.upFrom] || 1) * fOf(o.upFrom, o.old.s) : 0);
         tmp.compose(new V3(X, hi, Z), tq.identity(), new V3(S, (wall ? 0.5 : ht) * Math.min(1, built + 0.35), S));
         add("scaffold", R.model("scaffold").body, MAT.body, tmp, false);
       }
@@ -1663,7 +1949,7 @@
     if (R.flame) R.flame.visible = R.flame2.visible = !!fp;
     if (!fp) R.fire.intensity = 0;
     if (fp) {
-      const y = (hub.py || plotY(hub.x, hub.y, hub.s)).hi + fp[1];
+      const y = (hub.py || plotY(hub.x, hub.y, hub.s)).hi + fp[1] * fOf(hub.k, hub.s);
       const [fx, fz] = turnPt(hub, fp[0], fp[2]);
       if (!R.flame) {
         R.flame = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 6).translate(0, 0.17, 0), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
@@ -1696,7 +1982,7 @@
       const q = new THREE.Mesh(footGeo, why ? footBad : footMat); q.position.set(p.x * TS, hi + 0.04, p.y * TS); q.scale.set(s * TS, 1, s * TS); q.renderOrder = 3; grp.add(q);
       if (!b.tool && k !== "road" && k !== "wall" && tiles.length < 40) {
         const mdl = R.model(k);
-        const g = new THREE.Mesh(mdl.body, MAT.ghost); g.matrixAutoUpdate = false; bm(g.matrix, p.x * TS, p.y * TS, s * TS, ui.rot, hi); grp.add(g);
+        const g = new THREE.Mesh(mdl.body, MAT.ghost); g.matrixAutoUpdate = false; bm(g.matrix, p.x * TS, p.y * TS, s * TS, ui.rot, hi, 1, fOf(k, s)); grp.add(g);
         if (mdl.glow) { const gg = new THREE.Mesh(mdl.glow, MAT.ghostGlow); gg.matrixAutoUpdate = false; gg.matrix.copy(g.matrix); grp.add(gg); }
         mdl.anim.forEach(a => { const am = new THREE.Mesh(a.geom, MAT.ghost); am.matrixAutoUpdate = false; am.matrix.copy(g.matrix).multiply(new M4().makeTranslation(...a.pivot)); grp.add(am); });
         // an arrow on the ground shows which way the front faces
@@ -1721,7 +2007,7 @@
     }
     if (!R.selBox) { R.selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5)), new THREE.LineBasicMaterial({ color: 0xf3d08a, fog: false })); R.scene.add(R.selBox); }
     R.selBox.visible = !!o;
-    if (o) { const { hi, lo } = o.py || plotY(o.x, o.y, o.s); R.selBox.position.set(o.x * TS - 0.05, lo - 0.1, o.y * TS - 0.05); R.selBox.scale.set(o.s * TS + 0.1, hi - lo + (o.k === "wall" ? 0.6 : HEIGHT[o.k] || 1) + 0.2, o.s * TS + 0.1); }
+    if (o) { const { hi, lo } = o.py || plotY(o.x, o.y, o.s); R.selBox.position.set(o.x * TS - 0.05, lo - 0.1, o.y * TS - 0.05); R.selBox.scale.set(o.s * TS + 0.1, hi - lo + (o.k === "wall" ? 0.6 : (HEIGHT[o.k] || 1) * fOf(o.k, o.s)) + 0.2, o.s * TS + 0.1); }
   }
 
   // ---------- 2D overlay: labels and rain ----------
@@ -1760,7 +2046,7 @@
   // ---------- frame ----------
   R.frame = (G, ui, dt) => {
     if (!R.W0) return;
-    R.t += dt; R.lastDt = dt;
+    R.t += dt; R.lastDt = dt; windU.uTime.value = R.t; lod();
     if (R.waterU) R.waterU.uTime.value = R.t % 1000;
     R.stepWater(dt, G);
     if (G) { clearJobs(G); R.flushDirty(G); if (G.radDirty) { G.radDirty = false; R.radVer = (R.radVer || 0) + 1; } }
@@ -1774,7 +2060,7 @@
       drawPlacement(G, ui); drawSelection(G, ui);
     } else {
       for (const k in pools) pools[k].mesh.count = 0;
-      if (R.walkMesh) { R.walkMesh.count = 0; R.legMesh.count = 0; for (const k in R.toolMesh) R.toolMesh[k].count = 0; for (const k in R.carryMesh) R.carryMesh[k].count = 0; R.partMesh.count = 0; }
+      if (R.walkMesh) { R.walkMesh.count = 0; R.legMesh.count = 0; R.limbMesh.count = 0; R.armMesh.count = 0; for (const k in R.toolMesh) R.toolMesh[k].count = 0; for (const k in R.carryMesh) R.carryMesh[k].count = 0; R.partMesh.count = 0; }
       if (R.flame) R.flame.visible = R.flame2.visible = false;
       if (R.smoke) R.smoke.geometry.setDrawRange(0, 0);
       R.fire.intensity = 0;
