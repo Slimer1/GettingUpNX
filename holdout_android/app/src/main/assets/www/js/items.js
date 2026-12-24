@@ -1,6 +1,6 @@
 // Everything you can carry: names, values, small models, weapon mods, perks, skill books and recipes.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js'; import { pickMaker, ELEM } from './makers.js';
 const { PI, random, floor } = Math;
 
 // ---------- little model builder: coloured primitives merged into one mesh, y = 0 is the underside
@@ -59,6 +59,8 @@ const POOL = Object.fromEntries(Object.entries(P).map(([k, s]) => [k, s.split(' 
 export function roll(pool, R = random) { const l = POOL[pool]; let t = l.reduce((s, x) => s + x[1], 0) * R(); for (const [id, w] of l) if ((t -= w) <= 0) return id; return l[0][0]; }
 export const pools = POOL;
 let uid = floor(Date.now() / 1000) % 1e7 * 100;
-export function newWeapon(base, lvl = 1, R = random, o = {}) { const q = R(), w = { uid: ++uid, base, q: q < .3 ? 0 : q < .8 ? 1 : 2, mods: {}, n: 0 }; if (R() < .05 + lvl * .008) w.leg = Object.keys(LEGEND)[floor(R() * 6)]; if (R() < .12 + lvl * .02) { const s = Object.keys(MODS)[floor(R() * 4)], l = Object.keys(MODS[s]).filter(m => !MODS[s][m].on || MODS[s][m].on.includes(base)); w.mods[s] = l[floor(R() * l.length)]; } return Object.assign(w, o); }
+/** R: chance itself, or a seeded roll marked .roll when the same gun must turn up every time */
+export function newWeapon(base, lvl = 1, R = random, o = {}) { const live = R === random || R.roll, q = R() + (live ? Math.min(.1, lvl * .005) : 0), w = { uid: ++uid, base, q: q < .28 ? 0 : q < .72 ? 1 : q < .91 ? 2 : q < .985 ? 3 : 4, mods: {}, n: 0, lv: Math.max(1, Math.round(lvl + (live ? R() * 2 - 1 : 0))), mk: live ? pickMaker(base, R) : 'calder' }; if (w.mk === 'lumen' || live && lvl > 4 && w.mk !== 'calder' && R() < .08) w.el = Object.keys(ELEM)[floor(R() * 3)]; if (R() < .05 + lvl * .008) w.leg = Object.keys(LEGEND)[floor(R() * 6)]; if (R() < .12 + lvl * .02) { const s = Object.keys(MODS)[floor(R() * 4)], l = Object.keys(MODS[s]).filter(m => !MODS[s][m].on || MODS[s][m].on.includes(base)); w.mods[s] = l[floor(R() * l.length)]; } return Object.assign(w, o); }
 export function newArmor(kind, up = 0) { return { uid: ++uid, armor: kind, up }; }
-export const QUALITY = [['Worn', .85, .6], ['', 1, 1], ['Fine', 1.12, 1.5]];
+/** name, damage, price, colour in lists */
+export const QUALITY = [['Worn', .85, .6, '#a39a8c'], ['', 1, 1, '#f3ead9'], ['Fine', 1.12, 1.5, '#93d58c'], ['Superior', 1.26, 2.5, '#7cc0ff'], ['Masterwork', 1.42, 4.2, '#d59bff']];

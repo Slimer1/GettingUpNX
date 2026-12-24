@@ -1,6 +1,6 @@
 // The weapon in your hands: hip, sights, sprint, recoil, reloads. Lives in its own scene in camera space.
 import * as THREE from 'three';
-import { makeGun } from './guns.js';
+import { makeGun } from './guns.js'; import { ELEM } from './makers.js';
 const { PI, sin, cos, min, max, abs, exp } = Math, cl = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const bump = (a, b, x) => x < a || x > b ? 0 : sin((x - a) / (b - a) * PI);
 class Spring { constructor(k, d) { this.k = k; this.d = d; this.x = this.v = 0; } step(dt) { const n = Math.ceil(dt / .006); dt /= n; for (let i = 0; i < n; i++) { this.v += (-this.k * this.x - this.d * this.v) * dt; this.x += this.v * dt; } return this.x; } }
@@ -15,7 +15,8 @@ export class View {
     this.kz = new Spring(260, 24); this.kp = new Spring(210, 20); this.kr = new Spring(170, 17); this.ky = new Spring(170, 18); this.bolt = new Spring(900, 60); this.swx = new Spring(90, 14); this.swy = new Spring(90, 14); this.land = new Spring(150, 16);
     this.ads = 0; this.sprint = 0; this.bob = 0; this.raise = 1; this.flashT = 0; this.cycle = 0; this.t = 0; this.melee = 0; this.lob = 0;
   }
-  equip(id) { if (this.cur) this.cur.root.visible = false; const g = this.guns[id] ??= makeGun(id, this.res.mats); if (!g.root.parent) this.rig.add(g.root); g.root.visible = true; this.cur = g; this.id = id; this.raise = 1; this.cycle = 0; const p = g.info.pistol; this.P.visible = !!p; this.L.visible = !p; this.quiet(0); }
+  /** w: the weapon itself, when it has a maker */
+  equip(id, w) { if (this.cur) this.cur.root.visible = false; const k = id + '|' + (w?.mk || '') + '|' + (w?.el || ''), g = this.guns[k] ??= makeGun(id, this.res.mats, w?.mk, w?.el); delete this.guns[k]; this.guns[k] = g; for (const o of Object.keys(this.guns).slice(0, -9)) { const q = this.guns[o]; this.rig.remove(q.root); q.root.traverse(m => m.geometry?.dispose()); delete this.guns[o]; } this.flashMat.color.setRGB(...(w?.el ? ELEM[w.el].col.map(v => v * 1.3 + .6) : [5, 4.2, 3.2])); if (!g.root.parent) this.rig.add(g.root); g.root.visible = true; this.cur = g; this.id = id; this.raise = 1; this.cycle = 0; const p = g.info.pistol; this.P.visible = !!p; this.L.visible = !p; this.quiet(0); }
   quiet(on) { this.sup ??= (() => { const g = new THREE.LatheGeometry([[0, 0], [.014, 0], [.0165, .003], [.0165, .147], [.0145, .15], [.005, .15], [0, .14]].map(p => new THREE.Vector2(...p)), 22); g.rotateX(-PI / 2); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: .6, roughness: .48 })); this.rig.add(m); return m; })(); this.sup.visible = this.muted = !!on; const i = this.cur.info; this.sup.position.set(0, i.muzzle[1], -i.muzzle[0] + .02); }
   fire(power) { this.shots = (this.shots || 0) + 1; const s = 1 - this.ads * .45; this.kz.v += power * 1.5 * s; this.kp.v += power * (this.cur.info.pistol ? 6.5 : 3.1) * s; this.kr.v += (Math.random() - .5) * power * 4 * s; this.ky.v += (Math.random() - .5) * power * 1.6 * s; this.bolt.x = 1; this.flashT = .045; this.flash.rotation.z = Math.random() * 6; const k = .75 + Math.random() * .5; this.flash.scale.set(k, k, k); if (this.id === 'shotgun' || this.id === 'sniper') this.cycle = 1; }
   /** o: {ads, sprint, speed, ground, dx, dy, reload (0..1 or -1), kind, crouch, shade} */

@@ -1,6 +1,7 @@
 // Every gun is modelled here in metres. Side-view coordinates: f = forward along the bore, y = up from the bore, x = right.
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
+import { FINISH, ELEM } from './makers.js';
 
 const { PI } = Math;
 export const gunMats = tex => {
@@ -18,19 +19,20 @@ export const gunMats = tex => {
 const T = { blk: [[.052, .053, .057], .30], recv: [[.075, .076, .082], .36], dark: [[.02, .02, .022], .05], poly: [[.045, .046, .048], .07], tan: [[.36, .27, .175], .10],
   steel: [[.45, .45, .46], .4], bright: [[.68, .67, .65], .2], wood: [[.62, .66, .7], .12], brass: [[.85, .58, .22], .2], red: [[.24, .018, .014], .1], rub: [[.024, .024, .025], .03], park: [[.10, .10, .098], .34], olive: [[.15, .155, .10], .10] };
 
+let CUR = null, HOT = 0; const FACE = new Set(['recv', 'park', 'tan']);
 class B {
   constructor() { this.parts = {}; }
   put(part, mat, geo, tint, axis = 'x', uvs = 4) {
     let g = geo.index ? geo.toNonIndexed() : geo; g = toCreasedNormals(g, .62);
     const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2);
-    const [rgb, wear] = T[tint];
+    if (CUR && HOT && tint === 'blk' && mat !== 'poly') tint = 'recv'; const [rgb, wear] = CUR?.t[tint] || T[tint]; if (CUR && mat === 'wood' && !CUR.wood) { mat = 'poly'; if (tint === 'wood') axis = 'x'; }
     for (let i = 0; i < p.count; i++) {
       const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i)), X = p.getX(i), Y = p.getY(i), Z = p.getZ(i);
       const m = axis === 'x' ? nx : nz, bev = m > .2 && m < .93 ? 1 : 0, w = bev * wear * (.55 + .45 * Math.sin(Z * 91 + Y * 57 + X * 200));
       for (let k = 0; k < 3; k++) c[i * 3 + k] = rgb[k] * (1 - w) + (tint === 'wood' ? 1.4 : .55) * w;
       if (nx >= ny && nx >= nz) { uv[i * 2] = Z * uvs; uv[i * 2 + 1] = Y * uvs; } else if (ny >= nz) { uv[i * 2] = Z * uvs; uv[i * 2 + 1] = X * uvs; } else { uv[i * 2] = X * uvs; uv[i * 2 + 1] = Y * uvs; }
     }
-    const o = new THREE.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('normal', n); o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('normal', n); o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (CUR) o.setAttribute('pt', new THREE.BufferAttribute(new Float32Array(p.count).fill(FACE.has(tint) ? 1 : 0), 1));
     ((this.parts[part] ??= {})[mat] ??= []).push(o); return this;
   }
   static shape(pts) { // [a,b,r?] corners, rounded by r
@@ -261,8 +263,29 @@ G.scrap = (b, m) => { // built in a shed: pipe, plank, hose clamps
   b.box('body', 'steel', 'steel', -.076, -.070, .016, .036, .006, -.0062); b.box('body', 'steel', 'steel', -.076, -.070, .016, .036, .006, .0062); b.box('body', 'steel', 'steel', -.076, -.070, .015, .028, .018); b.post('body', 'steel', 'steel', .462, 0, .008, .0345, .0016);
   return { muzzle: [.494, 0], sight: [-.073, .0338], eye: .15, eject: [.04, .003], gripR: [-.070, -.082], gripL: [.200, -.018], hip: [.074, -.096, -.235] };
 };
-export function makeGun(id, mats) {
-  const b = new B(), info = G[id](b, mats), g = b.done(mats);
+/** each maker's finish is a pattern laid over the bare metal in the shader, in gun space */
+const PAT = ['', 'float k = step(.5, fract((vP.z * .8 + vP.y) * 26.)) * step(.35, fract(vP.z * 5.3 + .2)); c = mix(pA, pB, k);', 'float k = mod(floor(vP.z * 95.) + floor(vP.y * 95.), 2.); c = mix(c, mix(pA, pB, k), step(-.0165, vP.y) * step(vP.y, .0045));',
+  'vec2 q = vP.zy * vec2(26., 34.); float n = sin(q.x + sin(q.y * 1.7) * 1.3) + sin(q.y * 1.3 - q.x * .6 + 2.), m = sin(q.x * 1.9 - 1.) + sin(q.y * 2.3 + q.x); c = mix(mix(c, pA, step(.45, n)), pB, step(.9, m));', 'vec2 q = vP.zy * vec2(31., 47.); float n = sin(q.x * 1.3 + sin(q.y)) * sin(q.y * 1.1 + sin(q.x * 2.1)); c = mix(c, pA, smoothstep(.1, .5, n)); c = mix(c, pB, smoothstep(.35, .7, -n));',
+  'vec2 q = vP.zy * 330.; float n = abs(sin(q.x + 2.2 * sin(q.y * .5)) + cos(q.y + 2.2 * cos(q.x * .45))); c *= mix(.42, 1., smoothstep(.05, .3, n));', 'c = mix(c, pA, step(.72, fract(vP.z * 9.)) ); c = mix(c, pB, step(.985, fract(sin(dot(floor(vP.zy * 420.), vec2(12.9, 78.2))) * 43758.5)));'];
+function matsFor(mats, mk, el) {
+  const F = FINISH[mk], C = mats.by ??= {}, m = C[mk] ??= (() => { const o = { ...mats }; for (const k of ['metal', 'steel', 'poly', 'wood']) { const s = o[k] = mats[k].clone(); if (!F.pat) continue; s.onBeforeCompile = q => { q.uniforms.pA = { value: new THREE.Color(...F.a) }; q.uniforms.pB = { value: new THREE.Color(...F.b) }; q.vertexShader = 'attribute float pt; varying vec3 vP; varying float vPt;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPt = pt;'); q.fragmentShader = 'uniform vec3 pA, pB; varying vec3 vP; varying float vPt;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vPt > .5) { vec3 c = vColor.rgb; ' + PAT[F.pat] + ' diffuseColor.rgb *= c / max(vColor.rgb, vec3(.004)); }'); }; s.customProgramCacheKey = () => 'mk' + F.pat; } return o; })();
+  const g = C['g' + el] ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(...(el ? ELEM[el].col : [2.2, 2, 1.6])).multiplyScalar(.7) }); return { ...m, glow: g };
+}
+/** the parts that tell you across a room who made it */
+function dress(b, id, mk, i) {
+  const [f, y] = i.muzzle, hand = i.pistol, s = hand ? .86 : 1, P = 'body', near = hand ? .045 : id === 'smg' ? .07 : .13, w = hand ? .0142 : .0192, rings = (t, m, at, r, ri, l = .006) => at.forEach(a => b.ring(P, m, t, f - a, f - a + l, r, ri, y, 0, 24));
+  if (mk === 'brannigan') { rings('brass', 'steel', hand ? [.004, .012] : [.006, .055, near], hand ? .0125 : .0138, .006, .008); if (!hand) b.lathe(P, 'metal', 'recv', [[f - near, .006], [f - near, .0122], [f - .01, .0112], [f - .01, .006]], y, 0, 8); b.pin(P, 'steel', 'brass', hand ? -.02 : -.045, hand ? -.02 : -.022, .0075, w * 2 + .003, 0, 20); }
+  if (mk === 'rasp') { const n = 6, r = .0125 * s; rings('recv', 'metal', [.012, near], .0215 * s, .006, .012); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + .5; b.tube(P, 'steel', 'steel', f - near - .012, f + .008, .0047 * s, y + Math.sin(a) * r, Math.cos(a) * r, 10); } rings('rub', 'poly', [near * .55], .0195 * s, .006, .01); i.muzzle = [f + .008, y]; }
+  if (mk === 'scrap') { for (const a of hand ? [.012] : [.03, .10]) for (let k = 0; k < 3; k++) b.ring(P, 'poly', k % 2 ? 'rub' : 'tan', f - a - k * .008, f - a - k * .008 + .0085, .0142 + (k % 2) * .0012, .006, y, 0, 16); if (!hand) { b.box(P, 'metal', 'park', -.01, .075, -.012, .016, .003, w + .001); for (const [a, c] of [[-.004, -.007], [.068, -.007], [-.004, .011], [.068, .011]]) b.screw(P, a, c, .0032, w + .0032); if (b.parts.mag && id !== 'shotgun' && id !== 'sniper') { b.pin('mag', 'metal', 'park', .1, -.105, .05, .046, 0, 28); b.pin('mag', 'steel', 'steel', .1, -.105, .014, .05, 0, 16); for (let k = 0; k < 5; k++) b.pin('mag', 'poly', 'dark', .1 + Math.cos(k * 1.257) * .031, -.105 + Math.sin(k * 1.257) * .031, .008, .048, 0, 12); } } else if (id === 'pistol') b.box('mag', 'metal', 'park', -.078, -.034, -.17, -.118, .022); }
+  if (mk === 'thumper') { const R = hand ? .0175 : .0225; b.ring(P, 'metal', 'recv', f - near * .6, f + .026, R, R * .62, y, 0, 24); for (const a of [near * .5, .002]) b.ring(P, 'poly', 'rub', f - a, f - a + .012, R + .0022, R * .62, y, 0, 24); i.muzzle = [f + .026, y]; if (!hand) b.box(P, 'metal', 'recv', .13, .2, y - .045, y - .02, .03, 0, .003); }
+  if (mk === 'lumen') { const n = hand ? 3 : 6; for (let k = 0; k < n; k++) { const a = .012 + k * (hand ? .013 : .021); b.ring(P, 'glow', 'bright', f - a, f - a + .0035, hand ? .0108 : .0128, .006, y, 0, 20); b.ring(P, 'metal', 'recv', f - a - .0068, f - a, hand ? .0122 : .0148, .006, y, 0, 20); } for (const x of [-1, 1]) b.box(P, 'glow', 'bright', hand ? .015 : -.05, hand ? .085 : .07, hand ? .006 : -.002, hand ? .0085 : .002, .0012, x * (hand ? .0132 : w), 0); }
+  if (mk === 'everyday') { b.ring(P, 'poly', 'recv', f - .02, f + .006, hand ? .0128 : .0152, .0065, y, 0, 18); for (const x of [-1, 1]) { const a = hand ? .02 : -.03, l = hand ? .055 : .085, h = hand ? .009 : .013; b.box(P, 'poly', 'poly', a, a + l, -h * .6, h, .0014, x * (w - (hand ? .001 : 0)), 0); for (const [u, v] of [[.08, .42], [.5, .62], [.72, .92]]) b.box(P, 'poly', 'rub', a + l * u, a + l * v, -h * .25, h * .6, .0018, x * (w - (hand ? .001 : 0)), 0); } }
+  if (mk === 'halcyon') { const R = hand ? .0195 : .0265, H = hand ? [.014, .038] : [.012, .06, .108]; for (const a of H) b.ring(P, 'metal', 'recv', f - a, f - a + .005, R, R - .0032, y - (hand ? .003 : 0), 0, 36, .0004); for (let k = 0; k < 3; k++) { const a = k * 2.094 - 1.57, x = Math.cos(a) * (R - .002), v = Math.sin(a) * (R - .002) - (hand ? .003 : 0); b.tube(P, 'steel', 'recv', f - H[H.length - 1], f - H[0] + .005, .0017, y + v, x, 8); } for (const x of [-1, 1]) b.pin(P, 'glow', 'bright', hand ? .0 : -.02, .002, .0026, .001, x * (hand ? .0136 : w + .0004), 14); }
+  if (mk === 'meridian') { if (hand) { b.box(P, 'poly', 'poly', .045, .098, -.036, -.016, .021, 0, .002); b.ring(P, 'steel', 'bright', .098, .101, .0078, .001, -.026, 0, 18); } else { b.box(P, 'poly', 'poly', .16, .225, y + .004, y + .026, .016, .0275, .002); b.ring(P, 'steel', 'bright', .225, .228, .0066, .001, y + .015, .0275, 18); b.box(P, 'poly', 'tan', -.05, .02, .0, .014, .009, -(w + .003), .0015); } }
+}
+/** mk: one of the makers, el: element of a Lumen or a lucky find */
+export function makeGun(id, src, mk, el) {
+  const F = FINISH[mk], b = new B(); CUR = F || null; HOT = id === 'pistol' || id === 'shotgun' || id === 'revolver'; let info, g, mats = src; try { info = G[id](b, src); if (F) { mats = matsFor(src, mk, el); dress(b, id, mk, info); } else if (el) { mats = { ...src, glow: matsFor(src, 'lumen', el).glow }; } if (el && mk !== 'lumen') b.ring('body', 'glow', 'bright', info.muzzle[0] - .034, info.muzzle[0] - .030, info.pistol ? .0135 : .0165, .006, info.muzzle[1], 0, 22); g = b.done(mats); } finally { CUR = null; }
   if (info.dot) { const d = dotMesh(mats, info.dot[2]); d.position.set(0, info.dot[1], -info.dot[0]); d.renderOrder = 9; d.visible = false; g.root.add(d); g.dot = d; }
   return Object.assign(g, { info });
 }

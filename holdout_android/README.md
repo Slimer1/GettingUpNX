@@ -2,10 +2,14 @@
 
 A first-person open-world RPG shooter for Android, with the original wave defence mode still in the menu.
 
-- **The valley:** about 300 m across, with a ruined town, a settlement, a farm, a freight depot, a relay hill, a raider camp, a
-  lake and a bunker. Day turns to night over 24 real minutes.
+- **The country:** 10 by 10 miles, with about 200 settlements joined by roads, hundreds of smaller places between them, and the
+  hand-built valley in the middle. It loads around you as you go. Day turns to night over 24 real minutes.
+- **Settlements:** roughly 90 are friendly, with traders, healers and bounties. The rest belong to raiders, the Company or the hollow.
+  Clear one, raise your flag there, bring people in and build it up through five sizes. Settlers pay a little every day.
+- **Pick-up truck:** parked by the gate of the first settlement. It follows you when you fast travel from beside it.
 - **Loot:** hundreds of loose items to pick up, plus containers, bodies, locked boxes and doors, notes and skill books. Weight matters.
-- **Weapons:** eight guns with quality levels, legendary effects and workbench mods such as suppressors and receivers.
+- **Weapons:** eight kinds of gun from nine makers, with levels, five qualities, legendary effects and workbench mods. Calder Arms
+  builds realistic guns; the others spin up, fire bursts, explode, burn, shock, or get thrown away instead of reloaded.
 - **Character:** levels, perks, armour, food and medicine, cooking, sneaking, lockpicking and a stamina-driven focus mode.
 - **People and quests:** a main quest with two endings, side quests, repeatable bounties, a trader and a healer.
 - **Danger:** a new game starts inside the settlement. Clearing a place is permanent and also keeps wandering packs away from it.
@@ -39,6 +43,7 @@ To play in a desktop browser, serve `app/src/main/assets/www` with any static we
 | Grenade, melee | buttons | G, V | RB, right stick press |
 | Use, take, talk (mortars in wave mode) | tap the prompt | E | LB |
 | Heal, focus, light | buttons at the top | H, Z, F | D-pad down, left, up |
+| Drive the truck | left stick, buttons for brake and lights | WASD, Space, F, E to get out | left stick, A, D-pad up, LB |
 | Bag, perks, quests, map (armoury in wave mode) | button at the top | Tab or B | Back |
 
 The menus need touch, a mouse or a keyboard.
@@ -47,7 +52,8 @@ The menus need touch, a mouse or a keyboard.
 
 `www/js`: `main.js` match and player, `enemy.js` AI, `world.js` map, collision and pathfinding, `guns.js` gun models, `view.js` first-person
 animation, `models.js` soldier rig, `fx.js` particles, `post.js` image effects, `audio.js` sound, `input.js` controls.
-Open world: `wild.js` terrain and places, `sky.js` day and night, `items.js` item, weapon, perk and recipe tables, `quests.js` quests,
+Open world: `atlas.js` the map plan, `wild.js` streamed terrain and the valley, `towns.js` generated settlements, `realm.js` owning settlements,
+the map and travel, `car.js` the truck, `makers.js` gun makers, `sky.js` day and night, `items.js` item, weapon, perk and recipe tables, `quests.js` quests,
 notes and dialogue, `rpg.js` the role-playing systems and their screens.
 
 Re-bake the art with `python3 tools/bake_textures.py app/src/main/assets/www/tex`, `python3 tools/bake_rpg.py app/src/main/assets/www/tex` (numpy, scipy, Pillow) and
