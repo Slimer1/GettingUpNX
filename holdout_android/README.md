@@ -8,6 +8,8 @@ A first-person open-world RPG shooter for Android, with the original wave defenc
 - **Weapons:** eight guns with quality levels, legendary effects and workbench mods such as suppressors and receivers.
 - **Character:** levels, perks, armour, food and medicine, cooking, sneaking, lockpicking and a stamina-driven focus mode.
 - **People and quests:** a main quest with two endings, side quests, repeatable bounties, a trader and a healer.
+- **Danger:** a new game starts inside the settlement. Clearing a place is permanent and also keeps wandering packs away from it.
+  Health returns slowly after six seconds without being hit.
 - **Saving:** automatic every minute out of combat, on sleeping, on fast travel, from the pause menu and on leaving the app. One slot.
 - **Wave defence:** hold the town square, buy guns and upgrades between waves.
 
