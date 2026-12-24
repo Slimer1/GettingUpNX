@@ -2,13 +2,15 @@
 
 A first-person open-world RPG shooter for Android, with the original wave defence mode still in the menu.
 
-- **The country:** 10 by 10 miles, with about 200 settlements joined by roads, hundreds of smaller places between them, and the
+- **Look:** hand-inked cartoon. Light falls in flat steps, shade is hatched with pen strokes, everything has a dark outline, and the
+  textures are painted.
+- **The country:** 10 by 10 miles, with about 600 settlements joined by roads, hundreds of smaller places between them, and the
   hand-built valley in the middle. It loads around you as you go. Day turns to night over 24 real minutes.
-- **Settlements:** roughly 90 are friendly, with traders, healers and bounties. The rest belong to raiders, the Company or the hollow.
+- **Settlements:** roughly 260 are friendly, with traders, healers and bounties. The rest belong to raiders, the Company or the hollow.
   Clear one, raise your flag there, bring people in and build it up through five sizes. Settlers pay a little every day.
 - **Pick-up truck:** parked by the gate of the first settlement. It follows you when you fast travel from beside it.
 - **Loot:** hundreds of loose items to pick up, plus containers, bodies, locked boxes and doors, notes and skill books. Weight matters.
-- **Weapons:** eight kinds of gun from nine makers, with levels, five qualities, legendary effects and workbench mods. Calder Arms
+- **Weapons:** eight kinds of gun from nine makers, 72 separate models in all, with levels, five qualities, legendary effects and workbench mods. Calder Arms
   builds realistic guns; the others spin up, fire bursts, explode, burn, shock, or get thrown away instead of reloaded.
 - **Character:** levels, perks, armour, food and medicine, cooking, sneaking, lockpicking and a stamina-driven focus mode.
 - **People and quests:** a main quest with two endings, side quests, repeatable bounties, a trader and a healer.
@@ -50,11 +52,12 @@ The menus need touch, a mouse or a keyboard.
 
 ## Code
 
-`www/js`: `main.js` match and player, `enemy.js` AI, `world.js` map, collision and pathfinding, `guns.js` gun models, `view.js` first-person
-animation, `models.js` soldier rig, `fx.js` particles, `post.js` image effects, `audio.js` sound, `input.js` controls.
+`www/js`: `main.js` match and player, `enemy.js` AI, `world.js` map, collision and pathfinding, `guns.js` the gun builder and Calder's guns,
+`arsenal.js` the other makers' 64 guns, `toon.js` flat light, hatching and the signal for the ink lines, `view.js` first-person
+animation, `models.js` soldier rig, `fx.js` particles, `post.js` ink lines and image effects, `audio.js` sound, `input.js` controls.
 Open world: `atlas.js` the map plan, `wild.js` streamed terrain and the valley, `towns.js` generated settlements, `realm.js` owning settlements,
 the map and travel, `car.js` the truck, `makers.js` gun makers, `sky.js` day and night, `items.js` item, weapon, perk and recipe tables, `quests.js` quests,
 notes and dialogue, `rpg.js` the role-playing systems and their screens.
 
-Re-bake the art with `python3 tools/bake_textures.py app/src/main/assets/www/tex`, `python3 tools/bake_rpg.py app/src/main/assets/www/tex` (numpy, scipy, Pillow) and
+Re-bake the art with `python3 tools/bake_toon.py app/src/main/assets/www/tex` (numpy, scipy, Pillow) and
 `node tools/bake_models.mjs app/src/main/assets/www/model`.

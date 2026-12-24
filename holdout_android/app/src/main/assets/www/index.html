@@ -61,7 +61,12 @@ label{display:flex;align-items:center;gap:12px;min-height:40px;font-size:16px}la
 .ride [data-a=jump] svg{transform:rotate(180deg)}#speed{display:none}.ride #speed{display:block;position:absolute;right:var(--r);bottom:var(--b);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}.touch.ride #speed{right:auto;left:50%;transform:translateX(-50%)}.ride #x,.ride #ammo,.ride #ap,.ride #tip,.ride #sneak,.ride [data-a=fire],.ride [data-a=fire2],.ride [data-a=ads],.ride [data-a=crouch],.ride [data-a=reload],.ride [data-a=swap],.ride [data-a=nade],.ride [data-a=melee],.ride [data-a=focus]{display:none!important}.ride [data-a=jump]{width:84px!important;height:84px!important;right:calc(var(--r) + 60px)!important;bottom:calc(var(--b) + 50px)!important}.touch.ride #hp{bottom:calc(var(--b) + 48px)}
 #bb.map #bl{overflow:hidden;position:relative}.zoom{position:absolute;right:6px;top:6px;display:grid;gap:6px}.zoom .b{min-height:44px;width:52px;padding:0;text-align:center;background:#1a130ed0}#big{touch-action:none;cursor:grab}
 @media(max-height:460px){.cats button{padding:6px 8px}#tabs button{padding:5px 11px}#bx{min-height:36px}.r{min-height:37px}#menu h1{font-size:46px;margin:0}#menu .b{min-height:40px}#pause label{min-height:34px}#pause>div{gap:5px}#pause .seg button{min-height:34px}}
-button{font-family:inherit}</style>
+button{font-family:inherit}/* ink: heavy outlines and slanted bars, to go with the picture */
+#ammo,#obj,#foe,#msg,#sneak,#wave,#cash,#pops,#tip{-webkit-text-stroke:3.5px #120b07;paint-order:stroke fill;text-shadow:none}#msg b,#ammo b{-webkit-text-stroke-width:7px;font-style:italic;font-weight:900}
+#hp div,#ap,#foe div{height:9px;border:2px solid #120b07;border-radius:0;transform:skewX(-18deg);background:#120b07a0;box-sizing:content-box}#hp div{height:8px}#ap{height:4px}
+[data-a]{border:3px solid #120b07;background:#f3ead92e;box-shadow:inset 0 0 0 1.5px #f3ead980}#stick{border:3px solid #120b07;box-shadow:inset 0 0 0 1.5px #f3ead970}
+button.b{border:2.5px solid #120b07;border-radius:3px}h1,h2{font-style:italic;font-weight:900;letter-spacing:-.01em}
+</style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
 <body><canvas id="c"></canvas><div id="g">
 <div id="hud" class="hide"><div id="scope" class="hide"><i style="top:56vh"></i><i style="top:62vh"></i><i style="top:68vh"></i></div><canvas id="map" width="236" height="236"></canvas><div id="wave"><b></b><span></span></div><div id="cash"><div></div><div id="pops"></div></div><div id="fps"></div>

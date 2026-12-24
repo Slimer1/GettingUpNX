@@ -9,12 +9,17 @@ export async function loadBin(url, uvScale) {
   if (skinned) { g.setAttribute('skinIndex', new THREE.BufferAttribute(take(Uint8Array, n * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(take(Uint8Array, n * 4), 4, true)); }
   g.setIndex(new THREE.BufferAttribute(take(big ? Uint32Array : Uint16Array, ni), 1));
   const uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const nx = abs(nor[i * 4]), ny = abs(nor[i * 4 + 1]), nz = abs(nor[i * 4 + 2]), x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; uv[i * 2] = (nx > nz ? z : x) * uvScale; uv[i * 2 + 1] = (ny > nx && ny > nz ? z : y) * uvScale; }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (skinned) chunky(g); return g;
+}
+/** heroic proportions: large head, hands and boots on a narrower waist. widths change, bone lengths do not */
+function chunky(g) {
+  const p = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, o = V(), q = V(), c = V(), d = V(), end = [null, null, null, null, B.el, B.wr, null, B.el, B.wr, null, B.kn, B.an, null, B.kn, B.an, null], w = [.98, .95, 1.05, 1.20, 1.12, 1.24, 1.34, 1.12, 1.24, 1.34, 1.04, 1.20, 1.26, 1.04, 1.20, 1.26];
+  for (let i = 0; i < p.count; i++) { o.fromBufferAttribute(p, i); q.set(0, 0, 0); for (let k = 0; k < 4; k++) { const b = I.getComponent(i, k), f = W.getComponent(i, k); if (!f) continue; const a = BIND[b], s = b < 10 && b > 3 && b < 7 || b > 9 && b < 13 ? -1 : 1; c.copy(a); if (end[b]) { d.copy(mir(end[b], s)).sub(a); const L = d.lengthSq(); c.addScaledVector(d, cl(o.clone().sub(a).dot(d) / L)); } else if (b === 12 || b === 15) c.y = 0; else if (b < 3) c.y = o.y; q.addScaledVector(d.copy(o).sub(c), f * (w[b] - 1)); } p.setXYZ(i, o.x + q.x, o.y + q.y, o.z + q.z); }
 }
 /** baked bodies keep roughness in the colour's alpha */
 export function bodyMat(tex, extra) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: tex('cloth_n'), normalScale: new THREE.Vector2(.9, .9), roughness: 1, metalness: 0, ...extra });
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb * 1.9; diffuseColor.a = 1.;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a;'); }; return m;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: tex('cloth_n'), normalScale: new THREE.Vector2(.9, .9), roughness: 1, metalness: 0, ...extra }); m.defines = { ...m.defines, RIM: '1.6', NW: '(.26 * (1. - smoothstep(4., 13., vViewPosition.z)))' };
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '{ vec3 q = vColor.rgb * vColor.rgb; float l = dot(q, vec3(.3, .6, .1)); diffuseColor.rgb *= clamp(mix(vec3(l), q, 1.22), 0., 1.) * 2.5; } diffuseColor.a = 1.;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a;'); }; return m;
 }
 const B = { hips: V(0, .98, 0), spine: V(0, 1.10, .005), chest: V(0, 1.28, .01), head: V(0, 1.53, 0), sh: V(.185, 1.445, .01), el: V(.315, 1.195, .015), wr: V(.43, .965, -.01), hip: V(.095, .945, 0), kn: V(.112, .515, -.012), an: V(.122, .095, .02) };
 const mir = (v, s) => V(v.x * s, v.y, v.z), BIND = [B.hips, B.spine, B.chest, B.head, mir(B.sh, -1), mir(B.el, -1), mir(B.wr, -1), B.sh, B.el, B.wr, mir(B.hip, -1), mir(B.kn, -1), mir(B.an, -1), B.hip, B.kn, B.an];

@@ -1,10 +1,10 @@
 // The map: a shelled market town. Everything is boxes, profiles and turned shapes merged per material, plus a list of boxes to collide with.
 import * as THREE from 'three';
-import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils.js'; import { HATCH, SHAPE, NOINK } from './toon.js';
 const { PI, sin, cos, min, max, abs, floor, hypot } = Math, cl = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 let seed = 7; export const reseed = n => { seed = n; }, seedNow = () => seed; export const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R(), pick = a => a[floor(R() * a.length)];
 export const SUN = new THREE.Vector3(cos(.297) * sin(2.45), sin(.297), cos(.297) * cos(2.45)).normalize(); // 17 degrees up, as painted in the sky
-export const U = { sunView: { value: new THREE.Vector3() }, occ: { value: null }, sunFog: { value: new THREE.Color(1.5, .82, .42) }, time: { value: 0 }, span: { value: 96 }, gnd: { value: null }, gs: { value: new THREE.Vector2(0, .5) }, inn: { value: .74 }, cen: { value: new THREE.Vector3(0, 0, 1e9) }, near: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export const U = { sunView: { value: new THREE.Vector3() }, occ: { value: null }, sunFog: { value: new THREE.Color(1.5, .82, .42) }, time: { value: 0 }, span: { value: 96 }, gnd: { value: null }, gs: { value: new THREE.Vector2(0, .5) }, inn: { value: .6 }, cen: { value: new THREE.Vector3(0, 0, 1e9) }, near: { value: new THREE.Vector4(0, 0, 0, 0) } };
 
 /** shared surface shader: contact shade and dim interiors from a top-down map, haze that glows toward the sun, sand on the ground */
 export function patch(m, o = {}) {
@@ -13,8 +13,8 @@ export function patch(m, o = {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 q = vec4(transformed, 1.); vec3 qn = objectNormal;\n#ifdef USE_INSTANCING\nq = instanceMatrix * q; qn = mat3(instanceMatrix) * qn;\n#endif\nvWP = (modelMatrix * q).xyz; vWN = normalize(mat3(modelMatrix) * qn); }');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform vec3 uSunV, uSunFog; uniform sampler2D uOcc, uGnd; uniform float uSpan, uInn; uniform vec2 uGs; uniform vec3 uCen; uniform vec4 uNear; ${o.head || ''}`)
       .replace('#include <aomap_fragment>', `{ vec2 cq = abs(vWP.xz - uCen.xy); float inw = step(max(cq.x, cq.y), uCen.z); vec4 oc = mix(vec4(0., 1., 0., 0.), texture2D(uOcc, (vWP.xz + vWN.xz * .35) / uSpan + .5), inw); float hy = mix(6., vWP.y - texture2D(uGnd, vWP.xz * uGs.x + uGs.y).r, inw); float gnd = smoothstep(1.7, 0., hy); float a = 1. - oc.r * .62 * gnd * (.45 + .55 * vWN.y * vWN.y); a *= mix(.55, 1., smoothstep(-.1, .55, hy + abs(vWN.y)));
-        float roof = oc.g * 12.; float inn = smoothstep(roof + .05, roof - .35, hy) * oc.b; a *= 1. - uInn * inn; reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1., a, .35); }`)
-      .replace('#include <fog_fragment>', `{ float d = vFogDepth; float ff = 1. - exp(-pow(d * fogDensity, 1.35)); ff *= mix(1., .55, smoothstep(2., 26., vWP.y)); float g = pow(max(dot(normalize(-vViewPosition), uSunV), 0.), 5.); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uSunFog, g * .75), ff); }`);
+        float roof = oc.g * 12.; float inn = smoothstep(roof + .05, roof - .35, hy) * oc.b; a *= 1. - uInn * inn; reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a; reflectedLight.directDiffuse *= mix(1., a, .35); }${o.key === 'body' || o.key === 'leaf' ? '' : HATCH}`)
+      .replace('#include <fog_fragment>', `{ float d = vFogDepth; float ff = 1. - exp(-pow(d * fogDensity, 1.35)); ff *= mix(1., .55, smoothstep(2., 26., vWP.y)); float g = pow(max(dot(normalize(-vViewPosition), uSunV), 0.), 5.); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uSunFog, g * .75), ff); }${o.key === 'leaf' ? NOINK : SHAPE}`);
     if (o.body) f = o.body(f); if (o.far) f = f.replace('void main() {', 'void main() { if (vWP.x > uNear.x && vWP.z > uNear.y && vWP.x < uNear.z && vWP.z < uNear.w) discard;'); s.fragmentShader = f;
   }; m.customProgramCacheKey = () => (o.key || 'w'); return m;
 }
