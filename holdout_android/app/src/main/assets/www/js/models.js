@@ -24,7 +24,7 @@ const basis = (m, d, p) => { t1.copy(d).normalize(); t2.copy(p).addScaledVector(
 function aimQ(q, bd, bp, d, p) { basis(m2, bd, bp).transpose(); basis(m1, d, p).multiply(m2); return q.setFromRotationMatrix(m1); }
 const FW = V(0, 0, -1), DN = V(0, -1, 0), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V();
 export class Soldier {
-  constructor(kind, res, scene) {
+  constructor(kind, res, scene) { this.arms = kind === 'feral' ? 'claw' : ['settler', 'keeper', 'trader'].includes(kind) ? 'idle' : 'gun';
     this.kind = kind; this.root = new THREE.Group(); this.tilt = new THREE.Group(); this.root.add(this.tilt); this.bones = BIND.map((b, i) => { const o = new THREE.Bone(); o.position.copy(b); this.tilt.add(o); return o; });
     const inv = BIND.map(b => new THREE.Matrix4().makeTranslation(-b.x, -b.y, -b.z)), sk = new THREE.Skeleton(this.bones, inv);
     this.hi = new THREE.SkinnedMesh(res[kind], res.mat); this.lo = new THREE.SkinnedMesh(res[kind + '_lo'], res.mat); for (const m of [this.hi, this.lo]) { m.bind(sk, new THREE.Matrix4()); m.frustumCulled = false; this.tilt.add(m); }
@@ -47,7 +47,7 @@ export class Soldier {
     const w = S.phase * PI * 2, cr = S.crouch * (1 - D), mvx = sp > .05 ? S.mv.x / sp : 0, mvz = sp > .05 ? S.mv.z / sp : -1;
     // body
     const hip = b[0].position.set(sin(w) * .018 * cl(sp), .965 - cr * .36 - run * .045 + abs(cos(w)) * .035 * cl(sp / 3) - D * .1, cr * .08); b[0].quaternion.setFromEuler(e1.set(-run * .12 - cr * .15 + D * .1 * S.fall, sin(w) * .10 * cl(sp / 3), sin(w) * .03 * cl(sp)));
-    const lean = -(.07 + run * .24 + cr * .22) * (1 - D) + S.kick * .05 + S.flinch * .35, tw = (-.42 * S.ready - .15) * (1 - D) - sin(w) * .10 * run;
+    const lean = -((S.arms === 'claw' ? .30 : S.arms === 'idle' ? .02 : .07) + run * .24 + cr * .22) * (1 - D) + S.kick * .05 + S.flinch * .35, tw = (S.arms === 'gun' ? -.42 * S.ready - .15 : 0) * (1 - D) - sin(w) * .10 * run;
     const joint = (i, p, o, x, y, z) => { b[i].position.copy(BIND[i]).sub(BIND[p]).applyQuaternion(b[p].quaternion).add(b[p].position); b[i].quaternion.setFromEuler(e1.set(x, y, z, 'YXZ')); };
     joint(1, 0, 0, lean * .6 + pitch * .15, tw * .4, 0); joint(2, 1, 0, lean + pitch * .3 + D * S.fall * .25, tw, -.03 * S.ready); joint(3, 2, 0, pitch * .8 * (1 - D) - .03 + D * S.fall * .45, D * .7, -.10 * S.ready * (1 - D) + D * .2);
     // legs
@@ -63,12 +63,13 @@ export class Soldier {
     if (S.dead < 0) {
       t1.set(mix(.13, .135, r), mix(1.17, 1.43, r), mix(-.27, -.36, r)).sub(BIND[2]).applyQuaternion(q1.setFromEuler(e1.set(lean * .8 + pitch * .5, tw * .25, 0))).add(ch.position); g.position.copy(t1); g.position.z += S.kick * .05;
       g.quaternion.setFromEuler(e1.set(mix(-.45, pitch, r) + S.kick * .06, mix(.75, .02, r), mix(-.2, 0, r), 'YXZ'));
-    } else if (S.dead < 1.2) { if (!S.gv) { S.gv = V((Math.random() - .5) * 1.2, .6, -.7); } S.gv.y -= 9 * dt; g.position.addScaledVector(S.gv, dt); g.rotateZ(dt * 3 * (g.position.y > .1 ? 1 : 0)); if (g.position.y < .03) { g.position.y = .03; S.gv.set(0, 0, 0); g.rotation.set(0, g.rotation.y, PI / 2); } }
+    } else if (S.dead < 1.2 && S.arms === 'gun') { if (!S.gv) { S.gv = V((Math.random() - .5) * 1.2, .6, -.7); } S.gv.y -= 9 * dt; g.position.addScaledVector(S.gv, dt); g.rotateZ(dt * 3 * (g.position.y > .1 ? 1 : 0)); if (g.position.y < .03) { g.position.y = .03; S.gv.set(0, 0, 0); g.rotation.set(0, g.rotation.y, PI / 2); } }
     for (const s of [-1, 1]) {
       const i = s < 0 ? 4 : 7, sh = mir(B.sh, s).sub(BIND[2]).applyQuaternion(ch.quaternion).add(ch.position); let tg;
-      if (S.dead < 0) { tg = (s > 0 ? V(.012, -.085, .067) : V(-.01, -.035, -.21)).applyQuaternion(g.quaternion).add(g.position); tg.add(t1.set(s * .018, -.015, .075).applyQuaternion(g.quaternion)); } else { const l = S.fall; tg = V(s * mix(.35, .62, D), mix(1.1, s > 0 ? 1.55 : 1.05, D), mix(-.3, .06 * l - .02, D)); }
+      if (S.arms !== 'gun' && S.dead < 0) { g.visible = false; const sw = sin(w + (s > 0 ? 0 : PI)) * cl(sp) * mix(.14, .32, run), hit = S.kick, br = sin((S.clk = (S.clk || 0) + dt * .5) * 2) * .012; if (S.arms === 'claw') tg = V(s * mix(.30, .15, r), mix(.95, 1.30, r) + sw * .3 * r - hit * .35 * (s > 0 ? 1 : .4), mix(-.16, -.46, r) + sw * .5 - hit * .16); else { const q = (S.talk || 0) * (s > 0 ? 1 : .55); tg = V(s * mix(.29, .20, q), mix(.93, 1.16 + sin(S.clk * 7 + s) * .06, q) + br, mix(-.05 + sw, -.33, q)); } }
+      else if (S.dead < 0) { tg = (s > 0 ? V(.012, -.085, .067) : V(-.01, -.035, -.21)).applyQuaternion(g.quaternion).add(g.position); tg.add(t1.set(s * .018, -.015, .075).applyQuaternion(g.quaternion)); } else { const l = S.fall; tg = V(s * mix(.35, .62, D), mix(1.1, s > 0 ? 1.55 : 1.05, D), mix(-.3, .06 * l - .02, D)); }
       const e = S.limb(i, sh, tg, a5.clone().set(s * mix(.55, 1.1, D), -1 + D * .6, mix(.35, .1, D)), L1, L2, AD1[s], AD2[s], AP); b[i + 2].position.copy(e); const hb = b[i + 2].quaternion.copy(b[i + 1].quaternion);
-      if (S.dead < 0 && s < 0) hb.premultiply(q1.setFromAxisAngle(a5.set(1, 0, 0), .5));
+      if (S.dead < 0 && s < 0 && S.arms === 'gun') hb.premultiply(q1.setFromAxisAngle(a5.set(1, 0, 0), .5));
     }
     if (S.dead >= 0) { const t = S.dead, a = t < .72 ? (t / .72) ** 2.1 : 1 - .035 * Math.exp(-(t - .72) * 9) * sin((t - .72) * 22), y = .16 * cl(t / .7); S.tilt.rotation.x = S.fall * a * PI * .5 * 1; S.tilt.position.y = y; }
   }

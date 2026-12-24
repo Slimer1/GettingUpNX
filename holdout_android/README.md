@@ -1,11 +1,15 @@
 # Holdout
 
-A first-person wave shooter for Android: hold a ruined market town against soldiers coming in from four roads.
+A first-person open-world RPG shooter for Android, with the original wave defence mode still in the menu.
 
-- **Guns:** carbine, AKM, pump shotgun, bolt-action sniper and pistol, each with its own sights, recoil, reload and sound.
-- **Enemies:** riflemen who use cover and throw grenades, rushers from wave 2 and armoured heavies from wave 4.
-- **Between waves:** the armoury sells guns, ammo, upgrades, armour, stims and mortar strikes. Ten kills in a row also earn a strike.
-- **Settings:** three graphics levels, sensitivity, aim assist, automatic fire, three difficulties.
+- **The valley:** about 300 m across, with a ruined town, a settlement, a farm, a freight depot, a relay hill, a raider camp, a
+  lake and a bunker. Day turns to night over 24 real minutes.
+- **Loot:** hundreds of loose items to pick up, plus containers, bodies, locked boxes and doors, notes and skill books. Weight matters.
+- **Weapons:** eight guns with quality levels, legendary effects and workbench mods such as suppressors and receivers.
+- **Character:** levels, perks, armour, food and medicine, cooking, sneaking, lockpicking and a stamina-driven focus mode.
+- **People and quests:** a main quest with two endings, side quests, repeatable bounties, a trader and a healer.
+- **Saving:** automatic every minute out of combat, on sleeping, on fast travel, from the pause menu and on leaving the app. One slot.
+- **Wave defence:** hold the town square, buy guns and upgrades between waves.
 
 Everything is made in this folder: guns are modelled in code, soldiers and textures are baked by the scripts in `tools/`, and
 sound is synthesised at start-up. The only third-party code is [three.js](https://threejs.org) (MIT), in `www/vendor`.
@@ -28,15 +32,21 @@ To play in a desktop browser, serve `app/src/main/assets/www` with any static we
 | Move, sprint | left stick, push far up to sprint | WASD, Shift | left stick, press to sprint |
 | Look | drag on the right | mouse | right stick |
 | Fire, aim | buttons (drag them to look too) | left, right button | RT, LT |
-| Reload, switch | buttons | R, Q or 1 to 5 | X, Y |
-| Jump, crouch | buttons | Space, C | A, B |
-| Grenade, melee, mortars | buttons | G, V, E | RB, right stick press, LB |
-| Armoury, next wave | buttons at the top between waves | B, Enter | Back, D-pad up |
+| Reload, switch | buttons | R, Q or 1 to 8 | X, Y |
+| Jump, crouch or sneak | buttons | Space, C | A, B |
+| Grenade, melee | buttons | G, V | RB, right stick press |
+| Use, take, talk (mortars in wave mode) | tap the prompt | E | LB |
+| Heal, focus, light | buttons at the top | H, Z, F | D-pad down, left, up |
+| Bag, perks, quests, map (armoury in wave mode) | button at the top | Tab or B | Back |
+
+The menus need touch, a mouse or a keyboard.
 
 ## Code
 
 `www/js`: `main.js` match and player, `enemy.js` AI, `world.js` map, collision and pathfinding, `guns.js` gun models, `view.js` first-person
 animation, `models.js` soldier rig, `fx.js` particles, `post.js` image effects, `audio.js` sound, `input.js` controls.
+Open world: `wild.js` terrain and places, `sky.js` day and night, `items.js` item, weapon, perk and recipe tables, `quests.js` quests,
+notes and dialogue, `rpg.js` the role-playing systems and their screens.
 
-Re-bake the art with `python3 tools/bake_textures.py app/src/main/assets/www/tex` (numpy, scipy, Pillow) and
+Re-bake the art with `python3 tools/bake_textures.py app/src/main/assets/www/tex`, `python3 tools/bake_rpg.py app/src/main/assets/www/tex` (numpy, scipy, Pillow) and
 `node tools/bake_models.mjs app/src/main/assets/www/model`.

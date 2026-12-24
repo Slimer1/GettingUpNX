@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'app.holdout.game'
     compileSdk 35
-    defaultConfig { applicationId 'app.holdout.game'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+    defaultConfig { applicationId 'app.holdout.game'; minSdk 26; targetSdk 35; versionCode 2; versionName '2.0' }
     // A shared key for side-loaded builds, so a newer APK installs over an older one. Make a private one for a store release.
     signingConfigs { side { storeFile file('sideload.keystore'); storePassword 'android'; keyAlias 'holdout'; keyPassword 'android' } }
     buildTypes { release { signingConfig signingConfigs.side; minifyEnabled false } ; debug { signingConfig signingConfigs.side } }
