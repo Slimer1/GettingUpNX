@@ -1,0 +1,20 @@
+{
+  "name": "furthest-field",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test test/logic.test.mjs",
+    "test:play": "node test/playthrough.mjs",
+    "apk": "npm run build && cd android && gradle assembleDebug"
+  },
+  "dependencies": {
+    "@fontsource/alfa-slab-one": "^6.0.0",
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
