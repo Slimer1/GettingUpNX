@@ -1,7 +1,8 @@
 // Every gun is modelled here in metres. Side-view coordinates: f = forward along the bore, y = up from the bore, x = right.
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
-import { FINISH, ELEM } from './makers.js'; import { kit, ARMS } from './arsenal.js';
+import { FINISH, ELEM } from './makers.js'; import { kit, ARMS } from './arsenal.js'; import { kit2 } from './kit2.js'; import { STEAM } from './steam.js'; import { BROOD } from './alien.js'; import { NEON } from './neon.js'; import { TUBES } from './launchers.js';
+for (const [k, v] of Object.entries({ brannigan: STEAM, halcyon: BROOD, lumen: NEON })) ARMS[k] = v; for (const [k, f] of Object.entries(TUBES)) if (ARMS[k]) ARMS[k].launcher = f;
 
 const { PI } = Math;
 export const gunMats = tex => {
@@ -19,11 +20,13 @@ export const gunMats = tex => {
 const T = { blk: [[.052, .053, .057], .30], recv: [[.075, .076, .082], .36], dark: [[.02, .02, .022], .05], poly: [[.045, .046, .048], .07], tan: [[.36, .27, .175], .10],
   steel: [[.45, .45, .46], .4], bright: [[.68, .67, .65], .2], wood: [[.62, .66, .7], .12], brass: [[.85, .58, .22], .2], red: [[.24, .018, .014], .1], rub: [[.024, .024, .025], .03], park: [[.10, .10, .098], .34], olive: [[.15, .155, .10], .10] };
 
-let CUR = null; const FACE = new Set(['recv', 'park', 'tan']);
+T.dial = [[.86, .80, .64], 0]; T.eyeb = [[.86, .78, .35], 0]; T.chk = [[.045, .048, .056], .05];
+let CUR = null; const FACE = { recv: 1, park: 1, tan: 1, chk: 2 };
 class B {
   constructor() { this.parts = {}; }
   put(part, mat, geo, tint, axis = 'x', uvs = 4) {
     let g = geo.index ? geo.toNonIndexed() : geo; g = toCreasedNormals(g, .62);
+    if (CUR?.wide && axis === 'x' && mat !== 'glass') { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * CUR.wide); }
     const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2);
     const [rgb, wear] = CUR?.t[tint] || T[tint]; if (CUR && mat === 'wood' && !CUR.wood) { mat = 'poly'; if (tint === 'wood') axis = 'x'; }
     for (let i = 0; i < p.count; i++) {
@@ -32,7 +35,7 @@ class B {
       for (let k = 0; k < 3; k++) c[i * 3 + k] = rgb[k] * (1 - w) + (tint === 'wood' ? 1.4 : rgb[k] * 1.5 + .16) * w;
       if (nx >= ny && nx >= nz) { uv[i * 2] = Z * uvs; uv[i * 2 + 1] = Y * uvs; } else if (ny >= nz) { uv[i * 2] = Z * uvs; uv[i * 2 + 1] = X * uvs; } else { uv[i * 2] = X * uvs; uv[i * 2 + 1] = Y * uvs; }
     }
-    const o = new THREE.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('normal', n); o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (CUR) o.setAttribute('pt', new THREE.BufferAttribute(new Float32Array(p.count).fill(FACE.has(tint) ? 1 : 0), 1));
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('normal', n); o.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (CUR) o.setAttribute('pt', new THREE.BufferAttribute(new Float32Array(p.count).fill(FACE[tint] || 0), 1));
     ((this.parts[part] ??= {})[mat] ??= []).push(o); return this;
   }
   static shape(pts) { // [a,b,r?] corners, rounded by r
@@ -267,9 +270,17 @@ G.scrap = (b, m) => { // built in a shed: pipe, plank, hose clamps
 const PAT = ['', 'float k = step(.5, fract((vP.z * .8 + vP.y) * 26.)) * step(.35, fract(vP.z * 5.3 + .2)); c = mix(pA, pB, k);', 'float k = mod(floor(vP.z * 95.) + floor(vP.y * 95.), 2.); c = mix(c, mix(pA, pB, k), step(-.0165, vP.y) * step(vP.y, .0045));',
   'vec2 q = vP.zy * vec2(26., 34.); float n = sin(q.x + sin(q.y * 1.7) * 1.3) + sin(q.y * 1.3 - q.x * .6 + 2.), m = sin(q.x * 1.9 - 1.) + sin(q.y * 2.3 + q.x); c = mix(mix(c, pA, step(.45, n)), pB, step(.9, m));', 'vec2 q = vP.zy * vec2(31., 47.); float n = sin(q.x * 1.3 + sin(q.y)) * sin(q.y * 1.1 + sin(q.x * 2.1)); c = mix(c, pA, smoothstep(.1, .5, n)); c = mix(c, pB, smoothstep(.35, .7, -n));',
   'vec2 q = vP.zy * 330.; float n = abs(sin(q.x + 2.2 * sin(q.y * .5)) + cos(q.y + 2.2 * cos(q.x * .45))); c *= mix(.42, 1., smoothstep(.05, .3, n));', 'c = mix(c, pA, step(.72, fract(vP.z * 9.)) ); c = mix(c, pB, step(.985, fract(sin(dot(floor(vP.zy * 420.), vec2(12.9, 78.2))) * 43758.5)));'];
+PAT[7] = 'vec2 q = vP.zy * 46. + vec2(0., 7.3), i = floor(q), f = fract(q) - .5; float h = fract(sin(dot(i, vec2(12.9, 78.2))) * 43758.5), d = h < .24 ? abs(f.y) : h < .40 ? abs(f.x) : h < .52 ? abs(f.x - f.y) * .7 : h < .60 ? abs(length(f) - .14) : 1.; float k = 1. - smoothstep(.035, .075, d); c = mix(c, c * .8, 1. - smoothstep(.05, .13, d)); gI = k * .55;';
+PAT[8] = 'float q = abs(dot(normalize(vNormal), normalize(vViewPosition))); c = mix(pB, c, smoothstep(.18, .62, q)); c = mix(c, pA, smoothstep(.80, .99, q) * .55); vec2 u = vP.zy * 74.; u.x += step(1., mod(u.y, 2.)) * .5; vec2 w = fract(u) - vec2(.5, .15); c *= mix(1., .62, smoothstep(.40, .52, length(w * vec2(1., .85))));';
+PAT[9] = 'vec2 g = vP.zy * vec2(17., 23.); g.x += sin(floor(g.y) * 3.7) * 1.3; vec2 i = floor(g), f = fract(g); float h = fract(sin(dot(i, vec2(41.3, 17.1))) * 9173.7); c = h < .30 ? pA : h < .52 ? pB : h < .68 ? vec3(.50, .47, .40) : h < .78 ? vec3(.42, .05, .03) : c; c *= .78 + .3 * fract(h * 7.); vec2 e = min(f, 1. - f) / vec2(17., 23.); c *= mix(.35, 1., smoothstep(.0008, .0016, min(e.x, e.y))); vec2 r = abs(f - .5) - vec2(.36, .33); c = mix(c, vec3(.55), 1. - smoothstep(.0011, .0017, length(r / vec2(17., 23.)))); float n = sin(vP.z * 160. + sin(vP.y * 210.)) * sin(vP.y * 170. + vP.z * 60.); c = mix(c, vec3(.20, .075, .03), smoothstep(.35, .8, n));';
+PAT[10] = 'vec2 i = floor(vP.zy * 150.); float n = sin(i.x * .23 + sin(i.y * .31) * 1.7) + sin(i.y * .37 - i.x * .11 + 2.), m = sin(i.x * .33 - 1.) + sin(i.y * .29 + i.x * .13), j = fract(sin(dot(i, vec2(12.9, 78.2))) * 43758.5) * .7; c = mix(mix(c, pA, step(.55, n + j)), pB, step(1.15, m + j));';
+PAT[11] = 'c = mix(c, pA, step(.5, fract((vP.z - vP.y * .6) * 7.))); vec2 b = vec2(vP.z * 260., vP.y); float t = step(-.012, b.y) * step(b.y, .012) * step(.80, fract(vP.z * 4.6 + .1)); c = mix(c, vec3(.8), t); c = mix(c, vec3(.02), t * step(.45, fract(sin(floor(b.x) * 7.7) * 91.3)) * step(-.008, b.y));';
+const NEONC = { fire: [1.9, .42, .03], shock: [.08, .62, 1.9], acid: [.36, 1.75, .06] };
+const CHK = 'vec2 q = vP.zy * 300.; vec2 d = abs(fract(vec2(q.x + q.y, q.x - q.y) * .5) - .5); c *= mix(.45, 1.9, smoothstep(.06, .40, min(d.x, d.y)));';
 function matsFor(mats, mk, el) {
-  const F = FINISH[mk], C = mats.by ??= {}, m = C[mk] ??= (() => { const o = { ...mats }; for (const k of ['metal', 'steel', 'poly', 'wood']) { const s = o[k] = mats[k].clone(); if (!F.pat) continue; s.onBeforeCompile = q => { q.uniforms.pA = { value: new THREE.Color(...F.a) }; q.uniforms.pB = { value: new THREE.Color(...F.b) }; q.vertexShader = 'attribute float pt; varying vec3 vP; varying float vPt;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPt = pt;'); q.fragmentShader = 'uniform vec3 pA, pB; varying vec3 vP; varying float vPt;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vPt > .5) { vec3 c = vColor.rgb; ' + PAT[F.pat] + ' diffuseColor.rgb *= c / max(vColor.rgb, vec3(.004)); }'); }; s.customProgramCacheKey = () => 'mk' + F.pat; } return o; })();
-  const g = C['g' + el] ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(...(el ? ELEM[el].col : [2.2, 2, 1.6])).multiplyScalar(.7) }); return { ...m, glow: g };
+  const F = FINISH[mk], C = mats.by ??= {}, gc = new THREE.Color(...(el ? NEONC[el] : F.glowc || [1.5, 1.4, 1.1])), key = F.pat === 7 ? mk + el : mk;
+  const m = C[key] ??= (() => { const o = { ...mats }; for (const k of ['metal', 'steel', 'poly', 'wood']) { const s = o[k] = mats[k].clone(); Object.assign(s, F.mat?.[k]); if (!F.pat) continue; s.onBeforeCompile = q => { q.uniforms.pA = { value: new THREE.Color(...F.a) }; q.uniforms.pB = { value: new THREE.Color(...F.b) }; q.uniforms.pG = { value: gc }; q.vertexShader = 'attribute float pt; varying vec3 vP; varying float vPt;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vPt = pt;'); q.fragmentShader = 'uniform vec3 pA, pB, pG; varying vec3 vP; varying float vPt; float gI = 0.;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vPt > .5) { vec3 c = vColor.rgb; if (vPt > 1.5) { ' + CHK + ' } else { ' + PAT[F.pat] + ' } diffuseColor.rgb *= c / max(vColor.rgb, vec3(.004)); }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += pG * gI;'); }; s.customProgramCacheKey = () => 'mk' + F.pat; } return o; })();
+  const g = C['g' + mk + el] ??= new THREE.MeshBasicMaterial({ color: gc }); g.userData.c ??= gc.clone(); return { ...m, glow: g };
 }
 const INK = new THREE.MeshBasicMaterial({ color: 0x050407, side: THREE.BackSide });
 /** an ink line round every separate piece: the same shape a hair larger, seen from the inside */
@@ -283,14 +294,25 @@ function hull(list, w = .00085) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); return new THREE.Mesh(g, INK);
 }
-kit(B);
+kit(B); kit2(B);
 /** mk: one of the makers, el: element of a Lumen or a lucky find */
 export function makeGun(id, src, mk, el) {
-  const F = FINISH[mk], b = new B(); CUR = F || null; let info, g, mats = src; try { info = (ARMS[mk]?.[id] || G[id])(b, src); if (F) mats = matsFor(src, mk, el); else if (el) mats = { ...src, glow: matsFor(src, 'lumen', el).glow }; if (el && mk !== 'lumen') b.ring('body', 'glow', 'bright', info.muzzle[0] - .034, info.muzzle[0] - .030, info.pistol ? .0135 : .0165, .006, info.muzzle[1], 0, 22); g = b.done(mats); } finally { CUR = null; }
+  const F = FINISH[mk], b = new B(); CUR = F || null; b.at = 'body'; let info, g, mats = src; try { info = (ARMS[mk]?.[id] || G[id] || TUBES.calder)(b, src); if (F) mats = matsFor(src, mk, el); else if (el) mats = { ...src, glow: matsFor(src, 'lumen', el).glow }; if (el && mk !== 'lumen') b.ring('body', 'glow', 'bright', info.muzzle[0] - .034, info.muzzle[0] - .030, info.pistol ? .0135 : .0165, .006, info.muzzle[1], 0, 22); g = b.done(mats); } finally { CUR = null; }
   for (const k of ['mag', 'bolt']) if (!g.parts[k]) g.root.add(g.parts[k] = new THREE.Group());
   if (F && !info.pistol) { const q = new THREE.Box3().setFromObject(g.parts.mag); if (info.magAt) info.magOff = [-.16, .26, .08]; else if (!q.isEmpty()) { const m = q.getCenter(new THREE.Vector3()), side = q.max.x - q.min.x > q.max.y - q.min.y; info.magAt = side ? [q.min.x + .03, -.03, m.z] : [-.005, Math.min(-.08, q.min.y + .05), m.z]; if (side) info.magOff = [-.40, -.14, .08]; } }
+  g.cogs = b.cogs; g.glow = mats.glow;
   if (info.dot) { const d = dotMesh(mats, info.dot[2]); d.position.set(0, info.dot[1], -info.dot[0]); d.renderOrder = 9; d.visible = false; g.root.add(d); g.dot = d; }
-  return Object.assign(g, { info });
+  return Object.assign(g, { info, mk });
+}
+/** somebody else's gun: the real model with its moving parts welded on, one mesh, shared by everyone who carries the same kind */
+const HELD = new Map();
+export function gunFor(res, w) {
+  const key = w.base + '|' + (w.mk || '') + '|' + (w.el || ''); let t = HELD.get(key); if (t) { HELD.delete(key); HELD.set(key, t); return t; }
+  const g = makeGun(w.base, res.mats, w.mk, w.el), by = new Map(); g.root.updateMatrixWorld(true); if (g.dot) g.root.remove(g.dot);
+  g.root.traverse(o => { if (!o.isMesh || !o.visible || o.material.side === THREE.BackSide) return; const G = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); G.applyMatrix4(o.matrixWorld); G.clearGroups?.(); (by.get(o.material) || by.set(o.material, []).get(o.material)).push(G); });
+  const mats = [], geos = []; for (const [m, l] of by) { const keep = Object.keys(l[0].attributes).filter(a => l.every(x => x.attributes[a])); for (const x of l) for (const a of Object.keys(x.attributes)) if (!keep.includes(a)) x.deleteAttribute(a); geos.push(mergeGeometries(l)); mats.push(m); }
+  const mesh = new THREE.Group(); geos.forEach((G, i) => { const m = new THREE.Mesh(G, mats[i]); mesh.add(m); }); g.root.traverse(o => o.geometry?.dispose());
+  t = { mesh, info: g.info, use: 0 }; HELD.set(key, t); if (HELD.size > 18) for (const [k, o] of HELD) if (!o.use && o !== t) { o.mesh.traverse(m => m.geometry?.dispose()); HELD.delete(k); break; } return t;
 }
 /** one merged, cheap mesh for soldiers and the floor: drops the smallest details */
 export function gunGeoLow() {
