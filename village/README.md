@@ -1,0 +1,33 @@
+# First Timber
+
+A 3D first-person game about building a village. You start alone with a tent, an axe and a workbench. You fell trees,
+saw the logs into planks and nail up the first cabin one piece at a time. Finished homes bring people, people take jobs,
+and the camp grows: homestead, hamlet, village, town, city.
+
+It runs in a web browser and has nothing to do with the Switch port in the rest of this repository.
+
+## Running it
+
+It needs a web server, because browsers don't load modules from `file://`:
+
+```sh
+cd village
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. There is no build step. three.js is included in `lib/` (MIT licence).
+
+## Where things are
+
+| File | What it holds |
+|---|---|
+| `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
+| `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
+| `js/main.js` | The player: moving, carrying, chopping, sawing, nailing, and all controls |
+| `js/world.js` | The valley: ground, lake, trees, boulders, sky, day and night |
+| `js/scene.js` | Drawing people, goods, piles, building outlines, chips and the camp |
+| `js/ui.js` | The goal box, build book, people list and pause screen |
+| `js/gfx.js`, `js/audio.js` | Textures and sounds, all made in code |
+
+Numbers worth knowing: a tree takes 6 hits and gives 3 logs, a log gives 4 planks (`act` in `main.js`), carrying limits
+are `CARRY` in `sim.js`, and the length of a day is in `step` in `sim.js`.

@@ -1,0 +1,182 @@
+// The player: looking, walking, carrying, chopping, sawing and nailing. Runs the frame loop.
+import { T, M, initMaterials, night, wind, boxGeo, logGeo } from './gfx.js';
+import { W, initWorld, heightAt, updateSky, setShadow, EDGE, WATER } from './world.js';
+import { BP, stagesOf } from './blueprints.js';
+import * as S from './sim.js';
+import { initScene, drawScene, burst, ghostSite, ghostBuilding } from './scene.js';
+import { ui, initUi, hud, open, close, toast, keys } from './ui.js';
+import { startAudio, setVolume, play } from './audio.js';
+import { clamp, lerp, smooth } from './util.js';
+
+const { G, CARRY, PILES, BENCH, TENT, PLURAL, count } = S, KEY = 'first-timber-1', $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* same */ } } };
+ui.touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; document.body.classList.toggle('touch', ui.touch);
+const set0 = (() => { try { return JSON.parse(store.get(KEY + '-set')) || {}; } catch { return {}; } })(); ui.look = set0.look || 1; ui.vol = set0.vol ?? 0.7; ui.q = set0.q || (ui.touch ? 'low' : 'high'); setVolume(ui.vol);
+
+const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: ui.q === 'high', powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(72, 1, 0.05, 700); cam.rotation.order = 'YXZ'; scene.add(cam);
+let scale = 1; function quality() { renderer.setPixelRatio(Math.min(devicePixelRatio, ui.q === 'high' ? 1.75 : 1.1) * scale); setShadow(ui.q === 'high' ? 2048 : 1024); resize(); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 84 : 72; cam.updateProjectionMatrix(); }
+initMaterials(); initWorld(scene, ui.q === 'low'); S.initSim(scene); initScene(scene); initUi(); quality(); addEventListener('resize', resize);
+let saved = null; try { const s = JSON.parse(store.get(KEY)); if (s?.v === 1) { S.load(s); saved = s; } } catch (e) { console.warn('Could not read the save', e); }
+
+// ---------- the player ----------
+const P = { x: G.player.x, z: G.player.z, y: 0, vy: 0, yaw: G.player.yaw || 0, pitch: 0, carry: G.player.carry || null, bob: 0, air: false, vx: 0, vz: 0 }; P.y = S.floorAt(P.x, P.z);
+const K = {}, input = { hit: false, use: false, usePress: false, mx: 0, mz: 0, run: false }; let playing = false, plan = null, swing = null, sawT = 0, pullT = 0, tgt = {}, dark = 0, asleep = 0;
+const eye = new T.Vector3(), dir = new T.Vector3(), V = new T.Vector3();
+const tools = {}; { const hand = new T.Group(); cam.add(hand); tools.hand = hand;
+  const plankM = new T.MeshStandardMaterial({ color: 0xa87444, roughness: 0.9 }), skin = new T.MeshStandardMaterial({ color: 0xd9a47a, roughness: 1 }), sleeve = new T.MeshStandardMaterial({ color: 0x4d6b3c, roughness: 1 });
+  const mk = (n, ...parts) => { const g = new T.Group(); for (const [m, sx, sy, sz, x, y, z, rx = 0, rz = 0] of parts) { const b = new T.Mesh(boxGeo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, 0, rz); g.add(b); }
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.05, 0.36, 3, 8), sleeve); arm.rotation.x = 1.15; arm.position.set(0.02, -0.2, 0.22); const fist = new T.Mesh(new T.SphereGeometry(0.062, 10, 8), skin); fist.position.y = -0.09; g.add(arm, fist); g.scale.setScalar(0.72); g.visible = false; hand.add(g); tools[n] = g; };
+  mk('axe', [plankM, 0.035, 0.62, 0.045, 0, 0.12, 0], [M.metal, 0.035, 0.13, 0.2, 0, 0.38, -0.1], [M.metal, 0.02, 0.19, 0.05, 0, 0.38, -0.21]); mk('hammer', [plankM, 0.034, 0.4, 0.036, 0, 0.05, 0], [M.metal, 0.07, 0.075, 0.2, 0, 0.26, -0.02]);
+  mk('pick', [plankM, 0.036, 0.62, 0.045, 0, 0.12, 0], [M.metal, 0.04, 0.05, 0.34, 0, 0.42, -0.16, 0.25], [M.metal, 0.04, 0.05, 0.3, 0, 0.42, 0.14, -0.25]); mk('saw', [plankM, 0.04, 0.13, 0.12, 0, -0.06, 0], [M.metal, 0.008, 0.12, 0.62, 0, -0.05, -0.36]);
+  tools.load = new T.Group(); tools.load.scale.setScalar(0.62); cam.add(tools.load); }
+let loadKey = '';
+function drawLoad() { // what is under your left arm
+  const c = P.carry, k = c ? c.r + c.n : ''; if (k === loadKey) return; loadKey = k; tools.load.clear(); if (!c) return; const add = (geo, m, s, p, ry = 0) => { const b = new T.Mesh(geo, m); b.scale.set(...s); b.position.set(...p); b.rotation.y = ry; tools.load.add(b); };
+  for (let i = 0; i < c.n; i++) {
+    if (c.r === 'log') add(logGeo, M.bark, [1.7, 0.2, 0.2], [i === 2 ? 0.1 : i * 0.2, i === 2 ? 0.17 : 0, 0], Math.PI / 2); else if (c.r === 'plank') add(boxGeo, M.plank, [0.17, 0.032, 1.7], [(i % 2) * 0.18, (i >> 1) * 0.04, 0]);
+    else if (c.r === 'stone') add(boxGeo, M.stone, [0.17, 0.14, 0.17], [(i % 2) * 0.18, (i >> 2) * 0.15, -((i >> 1) % 2) * 0.18], i * 0.3); else if (c.r === 'brick') add(boxGeo, M.brick, [0.17, 0.07, 0.09], [(i % 2) * 0.18, (i >> 2) * 0.075, -((i >> 1) % 2) * 0.1]); else if (i < 9) { if (!i) add(boxGeo, M.plank, [0.32, 0.12, 0.26], [0.1, 0, 0]); const b = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshStandardMaterial({ color: 0xb8202c, roughness: 0.4 })); b.position.set((i % 3) * 0.09, 0.08, -0.08 + (i / 3 | 0) * 0.08); tools.load.add(b); }
+  }
+}
+// distance from a point to where you are looking, or -1 if out of reach
+function aim(x, y, z, reach, wide) { V.set(x - eye.x, y - eye.y, z - eye.z); const d = V.length(); if (d > reach) return -1; const t = V.dot(dir); if (t < 0.05 && d > 1) return -1; const off = Math.sqrt(Math.max(0, d * d - t * t)); return off < wide ? off / wide + d * 0.12 : -1; }
+function rayBox(b, p) { // look ray against a part's bounds, in the building's own space
+  const [ox, oz] = S.toLocal(b, eye.x, eye.z), [ax, az] = S.toLocal(b, eye.x + dir.x, eye.z + dir.z), o = [ox, eye.y - b.y, oz], d = [ax - ox, dir.y, az - oz]; let t0 = 0, t1 = 7.5;
+  for (let i = 0; i < 3; i++) { const q = d[i] || 1e-6; let a = (p.lo[i] - o[i]) / q, c = (p.hi[i] - o[i]) / q; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return -1; } return t0;
+}
+function findTargets() {
+  const near = (x, z, r) => Math.abs(x - eye.x) < r && Math.abs(z - eye.z) < r; let hit = null, hs = 9, use = null, us = 9; const H = (s, o) => { if (s >= 0 && s < hs) { hs = s; hit = o; } }, U = (s, o) => { if (s >= 0 && s < us) { us = s; use = o; } };
+  for (const t of W.trees) if (!t.state && near(t.x, t.z, 3.2)) { const y = clamp(eye.y + dir.y * 1.5, t.y + 0.2, t.y + 3.4); H(aim(t.x, y, t.z, 3.1, 0.75), { k: 'tree', t }); }
+  for (const r of W.rocks) if (r.left > 0 && near(r.x, r.z, 4)) H(aim(r.x, heightAt(r.x, r.z) + 0.5, r.z, 3.6, 1.2), { k: 'rock', r });
+  let site = null, sd = 1e9; for (const b of G.buildings) if (!b.done) { const [w, d] = S.dims(b.type, b.r), e = Math.hypot(Math.max(0, Math.abs(b.x - eye.x) - w), Math.max(0, Math.abs(b.z - eye.z) - d)); if (e < 5.5) { const c = e + Math.hypot(b.x - eye.x - dir.x * 3, b.z - eye.z - dir.z * 3) * 0.2; if (c < sd) { sd = c; site = b; } } }
+  let part = null; if (site) { const ps = S.openParts(site), live = site.loose ? ps.filter(p => site.loose === p.i + 1) : ps; let best = 1e9;
+    for (const p of live) { const t = rayBox(site, p), want = site.loose || p.pieces[site.n[p.i]]?.r === P.carry?.r ? 0 : 3; let s; if (t >= 0) s = t * 0.3 + want; else { const q = S.piecePos(site, p, site.n[p.i]); V.set(q.x - eye.x, q.y - eye.y, q.z - eye.z); const l = V.length(); s = 4 + Math.acos(clamp(V.dot(dir) / l, -1, 1)) * 4 + l * 0.1 + want; } if (s < best) { best = s; part = p; } }
+    const [w, d] = S.dims(site.type, site.r), inside = Math.abs(eye.x - site.x) < w && Math.abs(eye.z - site.z) < d; if (part && (best < 7.5 + (inside ? 6 : 0)) && (!hit || hs > 0.9)) hit = { k: 'site', b: site, p: part }; }
+  for (const t of G.items) if (near(t.x, t.z, 3)) U(aim(t.x, S.floorAt(t.x, t.z) + 0.15, t.z, 3, 0.9), { k: 'item', t });
+  for (const b of W.bushes) if (b.full && !b.gone && near(b.x, b.z, 3)) U(aim(b.x, heightAt(b.x, b.z) + 0.4, b.z, 2.9, 0.8), { k: 'bush', b });
+  for (const v of G.people) if (!v.hidden && near(v.x, v.z, 3.5)) U(aim(v.x, S.floorAt(v.x, v.z) + 1.2, v.z, 3.4, 0.7), { k: 'person', v });
+  for (const [r, p] of Object.entries(PILES)) if (near(p.x, p.z, 3.6)) U(aim(p.x, heightAt(p.x, p.z) + 0.5, p.z, 3.5, 1.1), { k: 'pile', r });
+  U(aim(BENCH.x, heightAt(BENCH.x, BENCH.z) + 0.95, BENCH.z, 3.1, 1.15), { k: 'bench' }); U(aim(TENT.x, heightAt(TENT.x, TENT.z) + 0.8, TENT.z + 0.8, 4, 1.4), { k: 'tent' });
+  for (const b of G.buildings) if (b.done && (BP[b.type].up || b.type === 'store') && near(b.x, b.z, 8)) { const [x, z] = S.toWorld(b, 0, BP[b.type].d / 2); const s = aim(x, b.y + 1.2, z, 3.6, 1.2); U(s < 0 ? -1 : s + 0.3, { k: b.type === 'store' ? 'store' : 'home', b }); }
+  tgt = { hit, use, site };
+}
+const E = t => ui.touch ? `<kbd>Use</kbd> ${t}` : `<kbd>E</kbd> ${t}`, L = t => ui.touch ? `<kbd>Hit</kbd> ${t}` : `<kbd>Click</kbd> ${t}`;
+function wanted() { const s = G.buildings.filter(b => !b.done).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); for (const b of s) { const r = S.usable(b).find(k => G.stock[k] > 0); if (r) return r; } return S.RES.find(r => r !== 'food' && G.stock[r] > 0); }
+const bedtime = () => G.hour >= 19 || G.hour < 6;
+function promptText() {
+  if (plan) return plan.bad ? `<em>${plan.bad}</em>` : ui.touch ? '<kbd>Hit</kbd> Mark it out here' : '<kbd>Click</kbd> Mark it out here <kbd>R</kbd> Turn <kbd>B</kbd> Cancel';
+  const u = tgt.use, h = tgt.hit, c = P.carry, out = [];
+  if (u) {
+    if (u.k === 'item') out.push(c && c.r !== u.t.r ? `Put down the ${PLURAL[c.r]} first` : c && c.n >= CARRY[c.r] ? 'Your arms are full' : E(`Pick up the ${u.t.r}`)); else if (u.k === 'bush') out.push(c && (c.r !== 'food' || c.n >= CARRY.food) ? 'Your hands are full' : E('Pick the berries')); else if (u.k === 'person') out.push(E(`Talk to ${u.v.name}`));
+    else if (u.k === 'pile' || u.k === 'store') { const r = u.k === 'pile' ? u.r : wanted(); if (c) out.push(E(`Put down ${count(c.r, c.n)}`)); else if (r && G.stock[r]) out.push(E(`Take ${PLURAL[r]}`)); else out.push(u.k === 'pile' ? `The ${u.r} pile is empty` : 'Nothing to fetch'); }
+    else if (u.k === 'bench') { if (c?.r === 'log') out.push(E(`Put ${count('log', c.n)} on the bench`)); else if (G.bench || G.stock.log) out.push(E('Hold to saw planks')); else out.push('Bring logs here to saw into planks'); }
+    else if (u.k === 'tent' && bedtime()) out.push(E('Sleep until morning')); else if (u.k === 'home') { const bad = S.upgradeProblem(u.b), up = BP[u.b.type].up; if (bedtime() && G.hour >= 19) out.push(E('Sleep until morning')); else if (up && G.tier >= 1) out.push(bad ? `${BP[up].name}: ${bad.toLowerCase()}` : E(`Rebuild as a ${BP[up].name.toLowerCase()}${BP[up].coins ? ` for ${BP[up].coins} coins` : ''}`)); }
+  }
+  if (h && !h.b?.done) { if (h.k === 'tree') out.push(L('Chop')); else if (h.k === 'rock') out.push(L('Break stone')); else { const w = h.p.pieces[Math.min(h.b.n[h.p.i], h.p.pieces.length - 1)].r, g = S.currentStage(h.b); if (h.b.loose) out.push(L('Nail it down')); else if (c?.r === w) out.push(L(`${g.name}`)); else if (!(u && u.k !== 'home')) out.push(`${g.name}: bring ${PLURAL[w]} (${h.p.pieces.length - h.b.n[h.p.i]} for this part)`); } }
+  return out.slice(0, 2).join('<br>');
+}
+function giveCarry(r, n) { P.carry = P.carry ? { r, n: P.carry.n + n } : { r, n }; play('pick'); }
+function putAway() { const c = P.carry, left = S.addStock(c.r, c.n); if (left === c.n) { toast(`The ${c.r} pile is full. A storehouse makes more room.`); play('no'); return; } P.carry = left ? { r: c.r, n: left } : null; play('put'); }
+function use() {
+  if (plan) return; const u = tgt.use, c = P.carry; if (!u) return;
+  if (u.k === 'item') { if (c && (c.r !== u.t.r || c.n >= CARRY[c.r])) return play('no'); G.items.splice(G.items.indexOf(u.t), 1); giveCarry(u.t.r, 1); }
+  else if (u.k === 'bush') { if (c && (c.r !== 'food' || c.n >= CARRY.food)) return play('no'); S.pickBush(u.b); giveCarry('food', Math.min(3, CARRY.food - (c?.n || 0))); } else if (u.k === 'person') { u.v.ang = Math.atan2(P.x - u.v.x, P.z - u.v.z); show('people', u.v.id); }
+  else if (u.k === 'pile' || u.k === 'store') { if (c) return putAway(); const r = u.k === 'pile' ? u.r : wanted(), n = Math.min(CARRY[r] || 0, G.stock[r] || 0); if (!n) return play('no'); G.stock[r] -= n; giveCarry(r, n); }
+  else if (u.k === 'bench' && c?.r === 'log') { G.bench += c.n; P.carry = null; play('put'); input.use = false; } else if ((u.k === 'tent' || u.k === 'home' && G.hour >= 19) && bedtime()) { asleep = 1; play('hello'); } else if (u.k === 'home') { if (S.upgradeProblem(u.b)) return play('no'); S.upgrade(u.b); play('put'); }
+}
+function strike() { // the moment the tool lands
+  const h = swing.h, face = Math.atan2(dir.x, dir.z); if (!h) return;
+  if (h.k === 'tree') S.hitTree(h.t, face, has15() ? 1.5 : 1); else if (h.k === 'rock') { const n = S.hitRock(h.r); for (let i = 0; i < n; i++) S.dropItem('stone', h.r.x - Math.sin(face) * 1.5 + (Math.random() - 0.5), h.r.z - Math.cos(face) * 1.5 + (Math.random() - 0.5)); }
+  else if (h.k === 'site') { const { b, p } = h; if (b.done || !G.buildings.includes(b)) return; const q = S.piecePos(b, p, b.loose ? b.n[p.i] - 1 : b.n[p.i]);
+    if (b.loose) { if (b.loose === p.i + 1) { S.nailPiece(b, p); S.cue('hammer', q); } } else if (p.pieces[b.n[p.i]] && P.carry?.r === p.pieces[b.n[p.i]].r) { S.putPiece(b, p, !has15()); S.cue(has15() ? 'hammer' : 'put', q); if (--P.carry.n < 1) P.carry = null; } else play('no', 0.7); }
+}
+const has15 = () => S.has('smith');
+function drop() { const c = P.carry; if (!c) return; for (let i = 0; i < c.n; i++) S.dropItem(c.r, P.x + dir.x * 1.6 + (i % 3 - 1) * 0.3, P.z + dir.z * 1.6 + (i / 3 | 0) * 0.3, P.yaw); P.carry = null; play('put'); }
+function planSpot() { const type = plan.type, snap = BP[type].small && !BP[type].flat ? 0.5 : 1; let d = 3; while (d < 26 && eye.y + dir.y * d > heightAt(eye.x + dir.x * d, eye.z + dir.z * d)) d += 0.4; const [w, dd] = S.dims(type, plan.r); d = Math.max(d, BP[type].small ? 2 : Math.max(w, dd) + 3); const f = Math.hypot(dir.x, dir.z) || 1; plan.x = Math.round((eye.x + dir.x / f * d) / snap) * snap; plan.z = Math.round((eye.z + dir.z / f * d) / snap) * snap; plan.y = Math.max(-0.4, heightAt(plan.x, plan.z)); plan.bad = S.placeProblem(type, plan.x, plan.z, plan.r) || ((BP[type].coins || 0) > G.coins ? 'Not enough coins' : ''); }
+function placePlan() { if (plan.bad) { play('no'); return; } S.place(plan.type, plan.x, plan.z, plan.r); play('put'); toast(`${BP[plan.type].name} marked out`); if (!BP[plan.type].small) plan = null; }
+const cancelPlan = () => { plan = null; $('planBtns').hidden = true; };
+
+// ---------- controls ----------
+let locked = false, dragLook = false, drag = null; const canvas = $('view');
+function lock() { if (ui.touch || dragLook) return; try { const p = canvas.requestPointerLock(); p?.catch?.(() => { if (!lock.ever) dragLook = true; }); } catch { dragLook = true; } }
+document.addEventListener('pointerlockerror', () => { if (!lock.ever) dragLook = true; });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (locked) lock.ever = true; else { input.hit = input.use = false; if (playing && !ui.panel) open('pause'); } });
+function show(name, data) { if (!playing) return; input.hit = input.use = input.usePress = false; for (const k in K) K[k] = false; cancelPlan(); open(name, data); if (locked) document.exitPointerLock(); }
+ui.onClose = () => { if (playing) lock(); }; ui.onBuild = t => { plan = { type: t, r: Math.round((P.yaw + Math.PI) / (Math.PI / 2) + 6) % 4, n: [], tint: 0 }; $('planBtns').hidden = !ui.touch; };
+ui.onSet = (k, v) => { ui[k] = v; if (k === 'vol') setVolume(v); if (k === 'q') { scale = 1; quality(); } store.set(KEY + '-set', JSON.stringify({ look: ui.look, vol: ui.vol, q: ui.q })); };
+let wiped = false; const snapshot = () => { G.player = { x: +P.x.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), carry: P.carry }; return JSON.stringify(S.save()); }, keep = () => { if (playing && !wiped) store.set(KEY, snapshot()); };
+ui.getSave = snapshot; ui.putSave = t => { const s = JSON.parse(t); if (s.v !== 1 || !Array.isArray(s.b) || !Array.isArray(s.p)) throw 0; wiped = true; store.set(KEY, JSON.stringify(s)); location.reload(); }; ui.newGame = () => { wiped = true; store.del(KEY); location.reload(); };
+const look = (dx, dy, k = 0.0022) => { P.yaw -= dx * k * ui.look; P.pitch = clamp(P.pitch - dy * k * ui.look, -1.5, 1.5); };
+addEventListener('mousemove', e => { if (!playing || ui.panel) return; if (locked) look(clamp(e.movementX, -180, 180), clamp(e.movementY, -180, 180)); else if (drag) { look(e.movementX, e.movementY, 0.004); drag.d += Math.abs(e.movementX) + Math.abs(e.movementY); if (drag.d > 8) input.hit = false; } });
+canvas.addEventListener('mousedown', e => { if (!playing || ui.panel || ui.touch) return; if (!locked && !dragLook) return lock(); if (e.button === 2) return plan ? cancelPlan() : undefined; if (dragLook) drag = { d: 0 }; if (plan) { if (!dragLook) placePlan(); return; } input.hit = true; });
+addEventListener('mouseup', () => { if (drag && plan && drag.d < 8) placePlan(); drag = null; input.hit = false; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('wheel', e => { if (plan && !ui.panel) plan.r = (plan.r + (e.deltaY > 0 ? 1 : 3)) % 4; }, { passive: true });
+addEventListener('keydown', e => {
+  if (e.target.matches?.('textarea,input,select')) return; const c = e.code; if (ui.panel) { if (c === 'Escape' || (c === 'KeyB' && ui.panel === 'build') || (c === 'KeyP' && ui.panel === 'people')) { e.preventDefault(); close(); } return; } if (!playing) return;
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault(); if (e.repeat) return; K[c] = true;
+  if (c === 'KeyE') { input.usePress = true; input.use = true; } if (c === 'KeyF') { if (plan) placePlan(); else input.hit = true; } if (c === 'KeyG') drop(); if (c === 'KeyR' && plan) plan.r = (plan.r + 1) % 4; if (c === 'KeyB') plan ? cancelPlan() : show('build'); if (c === 'KeyP' || c === 'Tab') show('people'); if (c === 'Escape') plan ? cancelPlan() : show('pause');
+});
+addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyE') input.use = false; if (e.code === 'KeyF') input.hit = false; }); addEventListener('blur', () => { for (const k in K) K[k] = false; input.hit = input.use = false; });
+// touch
+const touches = {}; canvas.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) touches[t.identifier] = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, move: t.clientX < innerWidth * 0.42 }; }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!playing || ui.panel) return; for (const t of e.changedTouches) { const o = touches[t.identifier]; if (!o) continue; if (o.move) { const dx = t.clientX - o.sx, dy = t.clientY - o.sy, l = Math.hypot(dx, dy) || 1, k = Math.min(1, l / 55); input.mx = dx / l * k; input.mz = dy / l * k; input.run = l > 85; const s = $('stick'); s.hidden = false; s.style.transform = `translate(${o.sx - 55}px,${o.sy - 55}px)`; s.firstElementChild.style.transform = `translate(${dx / l * k * 38}px,${dy / l * k * 38}px)`; } else look(t.clientX - o.x, t.clientY - o.y, 0.0055); o.x = t.clientX; o.y = t.clientY; } }, { passive: false });
+for (const n of ['touchend', 'touchcancel']) canvas.addEventListener(n, e => { for (const t of e.changedTouches) { if (touches[t.identifier]?.move) { input.mx = input.mz = 0; input.run = false; $('stick').hidden = true; } delete touches[t.identifier]; } });
+const btn = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (playing && !ui.panel) down(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => up?.()); };
+btn('bHit', () => plan ? placePlan() : (input.hit = true), () => { input.hit = false; }); btn('bUse', () => { input.usePress = input.use = true; }, () => { input.use = false; }); btn('bJump', () => { K.Space = true; }, () => { K.Space = false; }); btn('bDrop', drop); btn('bPull', () => { K.KeyX = true; }, () => { K.KeyX = false; }); btn('bTurn', () => { if (plan) plan.r = (plan.r + 1) % 4; }); btn('bCancel', cancelPlan);
+$('bBuild').onclick = () => show('build'); $('bPeople').onclick = () => show('people'); $('bPause').onclick = () => show('pause');
+// controller
+let padWas = []; function pad() {
+  const g = [...(navigator.getGamepads?.() || [])].find(g => g?.mapping === 'standard'); if (!g) return null; const b = g.buttons.map(b => b.pressed), was = padWas, hit = i => b[i] && !was[i], end = i => !b[i] && was[i]; padWas = b; const dz = v => Math.abs(v) < 0.16 ? 0 : v;
+  if (!playing) { if (hit(0) || hit(9)) start(); return null; }
+  if (ui.panel) { const f = [...$('panel').querySelectorAll('button:not([disabled]),select,input')], i = f.indexOf(document.activeElement), d = hit(13) || hit(15) ? 1 : hit(12) || hit(14) ? -1 : 0; if (d && f.length) f[(i + d + f.length) % f.length].focus(); if (hit(0)) { const a = document.activeElement; if (a?.tagName === 'SELECT') { do a.selectedIndex = (a.selectedIndex + 1) % a.options.length; while (a.selectedOptions[0].disabled); a.dispatchEvent(new Event('change', { bubbles: true })); } else if ($('panel').contains(a)) a.click(); } if (hit(1) || hit(9)) close(); return null; }
+  look(dz(g.axes[2]) * 16, dz(g.axes[3]) * 12, 0.0026); if (hit(7) || hit(2)) plan ? placePlan() : (input.hit = true); if (end(7) || end(2)) input.hit = false; if (hit(0)) K.Space = true; if (end(0)) K.Space = false; if (hit(5)) { if (plan) plan.r = (plan.r + 1) % 4; else input.usePress = input.use = true; } if (end(5)) input.use = false; if (hit(1)) plan ? cancelPlan() : drop(); if (hit(13)) K.KeyX = true; if (end(13)) K.KeyX = false; if (hit(3)) show('build'); if (hit(8)) show('people'); if (hit(9)) show('pause'); return { x: dz(g.axes[0]), z: dz(g.axes[1]), run: b[10] || b[6] };
+}
+function start() { if (playing) return; playing = true; $('start').hidden = true; $('hud').hidden = false; startAudio(); lock(); if (!saved) toast('You have a tent, an axe and a workbench. Everything else, you build.'); }
+$('startBtn').onclick = start; $('startKeys').innerHTML = keys(); if (saved) { $('startBtn').textContent = 'Carry on'; $('startInfo').textContent = `Day ${G.day}, ${G.people.length} ${G.people.length === 1 ? 'person' : 'people'}, ${G.buildings.length} building${G.buildings.length === 1 ? '' : 's'}`; }
+
+// ---------- every frame ----------
+function movePlayer(dt, gp) {
+  let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + input.mx + (gp?.x || 0), mz = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0) + input.mz + (gp?.z || 0); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+  const heavy = P.carry && (P.carry.r === 'log' || P.carry.r === 'stone') ? 0.86 : 1, sp = (K.ShiftLeft || K.ShiftRight || input.run || gp?.run ? 7 : 4.3) * heavy, s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = 1 - Math.exp(-dt * 12);
+  P.vx = lerp(P.vx, (mx * c + mz * s) * sp, k); P.vz = lerp(P.vz, (mz * c - mx * s) * sp, k); const o = { x: P.x + P.vx * dt, z: P.z + P.vz * dt }; S.pushOut(o, 0.32);
+  for (const t of W.trees) if (t.state === 0 || t.state === 1) { const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz), r = 0.6 * t.s; if (d < r && d > 0.001) { o.x = t.x + dx / d * r; o.z = t.z + dz / d * r; } } for (const t of W.rocks) if (t.left > 0) { const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz), r = t.s * (0.45 + 0.55 * t.left / 14) + 0.25; if (d < r && d > 0.001) { o.x = t.x + dx / d * r; o.z = t.z + dz / d * r; } }
+  const e = Math.hypot(o.x, o.z); if (e > EDGE) { o.x *= EDGE / e; o.z *= EDGE / e; } if (heightAt(o.x, o.z) < WATER - 0.7 && heightAt(o.x, o.z) < heightAt(P.x, P.z)) { o.x = P.x; o.z = P.z; }
+  const moved = Math.hypot(o.x - P.x, o.z - P.z); P.x = o.x; P.z = o.z; const g = S.floorAt(P.x, P.z); if (!P.air && K.Space) { P.vy = 4.8; P.air = true; } if (P.air) { P.vy -= 13 * dt; P.y += P.vy * dt; if (P.y <= g) { P.y = g; P.air = false; play('step', 1.6); } } else P.y = lerp(P.y, g, 1 - Math.exp(-dt * 18));
+  if (!P.air && moved > 0.004) { const b = P.bob; P.bob += moved * 1.9; if (Math.floor(b / Math.PI) !== Math.floor(P.bob / Math.PI)) play('step'); }
+}
+function act(dt) {
+  if (input.usePress) { input.usePress = false; use(); } const u = tgt.use; let bar = 0;
+  const sawing = (input.use || input.hit && !tgt.hit) && u?.k === 'bench' && P.carry?.r !== 'log' && (G.bench || G.stock.log);
+  if (sawing) { const b = sawT; sawT += dt * (has15() ? 1.5 : 1) / 2.8; bar = Math.min(1, sawT); if (Math.floor(b * 6) !== Math.floor(sawT * 6)) S.cue('saw', { x: BENCH.x, y: heightAt(BENCH.x, BENCH.z) + 1.05, z: BENCH.z }); if (sawT >= 1) { sawT = 0; if (G.stock.plank + 4 > S.capacity()) { toast('The plank pile is full'); input.use = input.hit = false; } else { if (G.bench) G.bench--; else G.stock.log--; S.addStock('plank', 4); G.stats.sawn = (G.stats.sawn || 0) + 1; play('put'); } } } else sawT = Math.max(0, sawT - dt);
+  const s = tgt.site || (u?.k === 'home' ? u.b : null) || (K.KeyX ? G.buildings.find(b => { const [w, d] = S.dims(b.type, b.r), x = eye.x + dir.x * 2.5, z = eye.z + dir.z * 2.5; return Math.abs(b.x - x) < w + 0.3 && Math.abs(b.z - z) < d + 0.3; }) : null);
+  if (K.KeyX && s && !plan) { if (G.people.some(v => v.home === s.id)) { if (!pullT) toast('People live here'); pullT = 0.01; } else { pullT += dt / 1.6; bar = Math.min(1, pullT); if (pullT >= 1) { pullT = 0; K.KeyX = false; S.pullDown(s); toast('Pulled down. The materials are back in the piles.'); play('thud', 0.7); } } } else pullT = 0;
+  if (!swing && input.hit && !plan && !sawing) swing = { t: 0, h: tgt.hit, len: tgt.hit?.k === 'site' ? 0.36 : 0.62, done: false };
+  if (swing) { swing.t += dt * (has15() ? 1.35 : 1) / swing.len; if (!swing.done && swing.t > 0.45) { swing.done = true; strike(); } if (swing.t >= 1) swing = null; }
+  const h = swing?.h || tgt.hit, name = sawing ? 'saw' : h?.k === 'site' ? 'hammer' : h?.k === 'rock' ? 'pick' : 'axe'; for (const n of ['axe', 'hammer', 'pick', 'saw']) tools[n].visible = n === name;
+  const t = swing ? swing.t : 0, a = t < 0.45 ? Math.sin(t / 0.45 * Math.PI * 0.5) : 1 - smooth(0.45, 1, t), back = t && t < 0.25 ? Math.sin(t / 0.25 * Math.PI) * 0.35 : 0, bx = Math.sin(P.bob) * 0.012, by = -Math.abs(Math.cos(P.bob)) * 0.014, nar = cam.aspect < 1 ? 0.6 : 1;
+  if (sawing) { tools.hand.position.set(0.2 * nar, -0.3, -0.5 + Math.sin(sawT * Math.PI * 12) * 0.13); tools.hand.rotation.set(-0.35, 0.12, 0); } else { tools.hand.position.set((0.34 - a * 0.16) * nar + bx, -0.33 + by + back * 0.3 - a * 0.02, -0.62 - a * 0.2); tools.hand.rotation.set(-0.15 + back - a * 1.15, 0.15 + a * 0.35, a * (name === 'axe' ? 0.55 : 0.1)); }
+  drawLoad(); tools.load.position.set(-0.5 * nar + bx, -0.4 + by, -0.62); tools.load.rotation.set(0.1, 0.12, 0); return bar;
+}
+const FX = { chop: [7, [0xe8c890, 0x7a5232]], hammer: [2, 0xe8c890], saw: [5, 0xf0d8a4], clink: [5, 0xb0aca4], thud: [26, [0x6a5638, 0x4a6a2c]], built: [40, [0xffd54a, 0xf4f0e0, 0x7ab8d0]], rustle: [5, 0x4a7a2c] };
+function cues() { for (const c of G.cues) { if (c.type === 'say') { toast(c.text, c.big); continue; } const d = c.x === undefined ? 0 : Math.hypot(c.x - eye.x, c.z - eye.z), v = c.type === 'tier' || c.type === 'built' ? 1 : (c.far ? 0.55 : 1) / (1 + (d / 9) ** 2); play(c.type, v); const f = FX[c.type]; if (f && d < 45) burst(c.x, c.y, c.z, c.far ? f[0] >> 1 : f[0], f[1], c.type === 'thud' ? 5 : c.type === 'built' ? 7 : 2.4, c.type === 'thud' ? 0.16 : 0.06); } G.cues.length = 0; }
+let last = 0, saveT = 0, birdT = 3, fpsN = 0, fpsT = 0, clock = 0;
+function frame(ms) {
+  requestAnimationFrame(frame); const raw = Math.min(0.25, (ms - last) / 1000 || 0), dt = Math.min(0.05, raw); last = ms; tick(dt);
+  fpsN++; fpsT += raw; if (fpsT > 3) { const f = fpsN / fpsT; fpsN = fpsT = 0; if (!document.hidden && f < 32 && scale > 0.55) { scale *= 0.82; renderer.setPixelRatio(Math.min(devicePixelRatio, ui.q === 'high' ? 1.75 : 1.1) * scale); resize(); } }
+  renderer.render(scene, cam);
+}
+function tick(dt) {
+  clock += dt; wind.value = clock; const gp = pad(); let bar = 0;
+  if (playing && !ui.panel) {
+    if (asleep) { asleep += dt; dark = asleep < 2 ? Math.min(1, asleep - 1) : Math.max(0, 3.4 - asleep); if (asleep >= 2 && !G.slept) { G.slept = 1; S.sleep(); } if (asleep > 3.4) { asleep = 0; dark = 0; G.slept = 0; keep(); } $('fade').style.opacity = dark; } else movePlayer(dt, gp); S.step(dt);
+  } else if (!playing) { const a = clock * 0.04 + 0.6; P.sx = 3 + Math.sin(a) * 15; P.sz = Math.cos(a) * 15; }
+  if (playing) { cam.position.set(P.x, P.y + 1.65 + Math.sin(P.bob * 2) * 0.02, P.z); cam.rotation.set(P.pitch, P.yaw, 0); } else { cam.position.set(P.sx, Math.max(heightAt(P.sx, P.sz), 0) + 3.2, P.sz); cam.lookAt(1, cam.aspect < 1 ? -7 : 2.6, 0); } cam.updateMatrixWorld(); eye.copy(cam.position); cam.getWorldDirection(dir);
+  tools.hand.visible = tools.load.visible = playing;
+  if (playing) { findTargets(); if (plan) planSpot(); if (!ui.panel && !asleep) bar = act(dt); cues(); if (plan) ghostBuilding(plan, !plan.bad); else if (tgt.site) ghostSite(tgt.site, tgt.hit?.k === 'site' ? tgt.hit.p : null); for (const b of G.buildings) if (!b.done && b !== tgt.site && Math.hypot(b.x - eye.x, b.z - eye.z) < 40 && !b.n.some(Boolean)) ghostSite(b, null); hud(P, P.carry, ui.panel ? '' : promptText(), bar, cam, V); $('bPull').hidden = !!P.carry || !!plan || !tgt.site;
+    if ((saveT += dt) > 12) { saveT = 0; keep(); } if ((birdT -= dt) < 0) { birdT = 3 + Math.random() * 8; play(night.value > 0.5 ? 'owl' : 'bird'); } }
+  night.value = updateSky(G.hour, eye, clock); drawScene(dt, clock, eye);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); }); addEventListener('pagehide', keep);
+window.game = { G, P, S, W, input, K, ui, tick, show, close, start, look, get tgt() { return tgt; }, get plan() { return plan; }, placePlan, render: () => renderer.render(scene, cam), info: renderer.info };
+$('loading').remove(); requestAnimationFrame(frame);

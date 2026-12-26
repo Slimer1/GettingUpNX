@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>First Timber</title>
+<meta name="claude:search" content="A 3D first-person village building game that runs in the browser. You start alone with a tent, an axe and a workbench, fell trees, saw logs into planks and nail together a cabin piece by piece. People move in, take jobs, and the camp grows into a village and then a city. Like a survival crafting game crossed with a settlement builder, in a sunny low-poly valley.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="view" aria-label="The valley"></canvas>
+<div id="hud" hidden>
+  <div id="place"></div><div id="stock"></div><div id="goal"></div><div id="toasts" aria-live="polite"></div>
+  <div id="cross"></div><div id="mark" hidden></div><div id="prompt"></div><div id="bar"><i></i></div><div id="carry" hidden></div><div id="stick" hidden><i></i></div>
+  <nav><button id="bBuild">Build<kbd>B</kbd></button><button id="bPeople">People<kbd>P</kbd></button><button id="bPause">Pause</button></nav>
+  <div id="pads"><button id="bDrop" hidden>Drop</button><button id="bPull" hidden>Undo</button><button id="bJump">Jump</button><button id="bUse">Use</button><button id="bHit">Hit</button></div>
+  <div id="planBtns" hidden><button id="bTurn">Turn</button><button id="bCancel">Cancel</button></div>
+</div>
+<section id="panel" hidden></section><div id="fade"></div>
+<main id="start"><div><h1>First Timber</h1><p>You have a tent, an axe and a workbench. Fell the trees, saw the planks and nail up the first cabin by hand. Then people start to come.</p><p class="go"><button id="startBtn">Start building</button><span id="startInfo"></span></p><div id="startKeys"></div><p id="loading">Growing the forest…</p></div></main>
+<script type="module" src="js/main.js"></script>
+<noscript>First Timber needs JavaScript.</noscript>
+</body></html>

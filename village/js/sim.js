@@ -1,0 +1,268 @@
+// The rules: stock, buildings, days, people and their work. Knows nothing about keys or the camera.
+import { BP, TIERS, stagesOf, TINT } from './blueprints.js';
+import { T, Pool, M, boxGeo, logGeo, mat4 } from './gfx.js';
+import { W, heightAt, levelFor, clearGrass, drawTree, drawRock, drawBush, roadZ, WATER } from './world.js';
+import { clamp, rng } from './util.js';
+
+export const RES = ['log', 'plank', 'stone', 'brick', 'food'];
+export const PLURAL = { log: 'logs', plank: 'planks', stone: 'stone', brick: 'bricks', food: 'food' };
+export const count = (r, n) => `${n} ${n === 1 ? r : PLURAL[r]}`;
+export const CARRY = { log: 3, plank: 10, stone: 6, brick: 12, food: 10 };
+export const BENCH = { x: 3, z: 0 }, TENT = { x: -4, z: -3 }, FIRE = { x: -1.2, z: -1.5 };
+export const PILES = { log: { x: 6.8, z: -1.4 }, plank: { x: 3.4, z: 3.4 }, stone: { x: 7.4, z: 3 }, brick: { x: 10.4, z: 2.2 }, food: { x: 0.4, z: 3.6 } };
+export const G = { stock: {}, bench: 0, coins: 0, hour: 7.2, day: 1, tier: 0, buildings: [], people: [], items: [], cols: [], time: 0, stats: {}, hungry: false, arrive: 14, cues: [], nextId: 1, player: { x: 0.5, z: 6.5 } };
+const cue = (type, d = {}) => G.cues.push({ type, ...d }); // sounds, chips and messages for the front end
+const say = (text, big) => cue('say', { text, big });
+export { cue, say };
+
+export const pools = {};
+export function initSim(scene) {
+  for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, boxGeo, M[k], { plank: 16000, shingle: 5000, stone: 9000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
+  pools.bark = new Pool(scene, logGeo, M.bark, 4000);
+  for (const r of RES) G.stock[r] = 0;
+}
+export const capacity = () => 60 + G.buildings.reduce((n, b) => n + (b.done ? BP[b.type].store || 0 : 0), 0);
+export const has = type => G.buildings.some(b => b.done && b.type === type);
+export const speed = () => (has('smith') ? 1.5 : 1) * (G.hungry ? 0.5 : 1);
+export const addStock = (r, n) => { const k = Math.max(0, Math.min(n, capacity() - G.stock[r])); G.stock[r] += k; return n - k; };
+export const isNight = () => G.hour >= 20.5 || G.hour < 6;
+export const beds = () => G.buildings.reduce((n, b) => n + capOf(b), 0);
+export const capOf = b => (b.done ? BP[b.type].cap || 0 : b.keep || 0);
+export function dropItem(r, x, z, rot = Math.random() * 6) { G.items.push({ r, x, z, rot, id: G.nextId++ }); }
+
+// ---------- buildings ----------
+const m1 = new T.Matrix4(), m2 = new T.Matrix4(), c1 = new T.Color();
+const tints = [0xb5503c, 0x4f7a8c, 0x6b8e4e, 0xd9a441, 0x8a5a83, 0x3f6f6a, 0xc97b4a, 0xe8dcc0];
+const wallTints = [0xffffff, 0xf2d8c4, 0xd8c8c0, 0xffe6cc, 0xe0b8a8, 0xf4ecdc];
+export const dims = (type, r) => { const b = BP[type]; return r % 2 ? [b.d / 2, b.w / 2] : [b.w / 2, b.d / 2]; };
+export const buildingMatrix = (b, out = m2) => mat4(out, b.x, b.y, b.z, 0, b.r * Math.PI / 2, 0, 1, 1, 1);
+export function toLocal(b, x, z) { const dx = x - b.x, dz = z - b.z; return [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]][b.r % 4]; }
+export function toWorld(b, x, z) { const [a, c] = [[x, z], [z, -x], [-x, -z], [-z, x]][b.r % 4]; return [b.x + a, b.z + c]; }
+export function boxMatrix(b, q, loose, out) {
+  const flat = BP[b.type].flat, m = mat4(m1, q[4], q[5] + (loose ? 0.05 : 0), q[6] + (loose ? 0.04 : 0), q[7], q[8], q[9] + (loose ? 0.045 : 0), q[1], q[2], q[3]);
+  out.multiplyMatrices(buildingMatrix(b), m);
+  if (flat) out.elements[13] = heightAt(out.elements[12], out.elements[14]) + q[5];
+  return out;
+}
+export function boxColour(b, q, out = c1) {
+  if (q[10] === TINT) return out.setHex(q[0] === 'brick' || q[0] === 'stone' || q[0] === 'plaster' ? wallTints[b.tint % wallTints.length] : tints[b.tint % tints.length]);
+  if (q[10]) return out.setHex(q[10]);
+  const k = 0.9 + ((q[4] * 37.7 + q[5] * 91.3 + q[6] * 17.1 + b.tint * 7) % 1 + 1) % 1 * 0.2; return out.setRGB(k, k, k);
+}
+const out4 = new T.Matrix4();
+function showPiece(b, p, i, loose) { return p.pieces[i].b.map(q => [q[0], pools[q[0]].add(boxMatrix(b, q, loose, out4), boxColour(b, q))]); }
+export function placeProblem(type, x, z, r) {
+  const [w, d] = dims(type, r), bp = BP[type], gap = bp.small ? 0 : 0.6;
+  if (Math.hypot(x, z) > 92) return 'Too far from camp';
+  for (const [dx, dz] of [[-w, -d], [w, -d], [-w, d], [w, d]]) if (heightAt(x + dx, z + dz) < WATER + 0.5) return 'Too close to the water';
+  for (const b of G.buildings) { const [bw, bd] = dims(b.type, b.r), g = BP[b.type].small || bp.small ? 0 : gap; if (Math.abs(b.x - x) < w + bw + g - 0.05 && Math.abs(b.z - z) < d + bd + g - 0.05) return 'Something is already here'; }
+  if (x + w > -6.4 && x - w < 11.8 && z + d > -5 && z - d < 5.2) return 'Leave room for the camp';
+  for (const t of W.trees) if (t.state !== 2 && Math.abs(t.x - x) < w + 0.6 && Math.abs(t.z - z) < d + 0.6) return 'Fell the trees here first';
+  for (const t of W.rocks) if (t.left > 0 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) return 'A boulder is in the way';
+  if (!bp.small) { let lo = 99, hi = -99; for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) { const h = heightAt(x + a * w, z + c * d); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > 3) return 'The ground is too steep'; }
+  return '';
+}
+export function place(type, x, z, r, saved) {
+  const bp = BP[type], [w, d] = dims(type, r), b = { id: G.nextId++, type, x, z, r, tint: Math.random() * 48 | 0, n: [], loose: 0, done: false, keep: 0, ...saved, ids: [], cols: [] };
+  G.nextId = Math.max(G.nextId, b.id + 1);
+  b.y = bp.small ? heightAt(x, z) : levelFor(x, z, w, d, saved?.y); if (bp.small) clearGrass(x, z, w, d);
+  for (const t of W.trees) if (t.state === 2 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) { t.gone = 1; drawTree(t); }
+  for (const t of W.bushes) if (Math.abs(t.x - x) < w + 0.7 && Math.abs(t.z - z) < d + 0.7) { t.gone = 1; drawBush(t); }
+  if (!saved && bp.coins) G.coins -= bp.coins;
+  G.buildings.push(b); raise(b); return b;
+}
+function raise(b) { // show whatever has been built already
+  const st = stagesOf(b.type); if (!b.n.length) b.n = Array(st.nParts).fill(0);
+  for (const s of st) for (const p of s.parts) { b.ids[p.i] = []; for (let i = 0; i < b.n[p.i]; i++) b.ids[p.i][i] = showPiece(b, p, i, b.loose && b.loose === p.i + 1 && i === b.n[p.i] - 1); if (b.n[p.i] >= p.pieces.length * 0.4 && b.n[p.i]) solid(b, p); }
+}
+function solid(b, p) {
+  if (b.cols.includes(p.i)) return; b.cols.push(p.i);
+  for (const [x0, x1, z0, z1] of p.col) { const a = toWorld(b, x0, z0), c = toWorld(b, x1, z1); G.cols.push({ b, x0: Math.min(a[0], c[0]), x1: Math.max(a[0], c[0]), z0: Math.min(a[1], c[1]), z1: Math.max(a[1], c[1]) }); }
+}
+export function currentStage(b) { // a piece that still needs nailing holds its stage open
+  if (b.done) return null; const st = stagesOf(b.type), i = st.findIndex(g => b.loose ? g.parts.some(p => p.i === b.loose - 1) : g.parts.some(p => b.n[p.i] < p.pieces.length)); return i < 0 ? null : { ...st[i], i, of: st.length };
+}
+export function openParts(b) { const s = currentStage(b); return s ? s.parts.filter(p => b.n[p.i] < p.pieces.length || b.loose === p.i + 1) : []; }
+export function needs(b) { const c = {}; if (b.done) return c; for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = b.n[p.i]; i < p.pieces.length; i++) c[p.pieces[i].r] = (c[p.pieces[i].r] || 0) + 1; return c; }
+export function stageNeeds(b) { const c = {}, s = currentStage(b); if (s) for (const p of s.parts) for (let i = b.n[p.i]; i < p.pieces.length; i++) c[p.pieces[i].r] = (c[p.pieces[i].r] || 0) + 1; return c; }
+export const usable = b => [...new Set(openParts(b).filter(p => b.n[p.i] < p.pieces.length).map(p => p.pieces[b.n[p.i]].r))]; // what can go on right now
+export function piecePos(b, p, i) { const q = p.pieces[Math.min(i, p.pieces.length - 1)].b[0], [x, z] = toWorld(b, q[4], q[6]); return { x, y: b.y + q[5], z }; }
+export function putPiece(b, p, loose) {
+  const i = b.n[p.i]++; b.ids[p.i][i] = showPiece(b, p, i, loose); b.loose = loose ? p.i + 1 : 0;
+  if (b.n[p.i] >= p.pieces.length * 0.4) solid(b, p); if (!loose) checkDone(b);
+}
+export function nailPiece(b, p) { const i = b.n[p.i] - 1; b.ids[p.i][i].forEach(([m, id], k) => pools[m].set(id, boxMatrix(b, p.pieces[i].b[k], false, out4))); b.loose = 0; checkDone(b); }
+function checkDone(b) {
+  if (b.done || currentStage(b)) return; b.done = true; b.keep = 0; const bp = BP[b.type]; cue('built', { x: b.x, y: b.y + 2, z: b.z });
+  if (!bp.small) say(`${bp.name} finished`, true); if (bp.cap) G.arrive = Math.min(G.arrive, 9); if (b.type === 'smith') say('Everyone now works half as fast again');
+  G.stats[b.type] = (G.stats[b.type] || 0) + 1;
+}
+function clearPieces(b) { for (const p of b.ids) for (const q of p || []) for (const [m, id] of q) pools[m].remove(id); b.ids = []; b.cols = []; G.cols = G.cols.filter(c => c.b !== b); }
+export function pullDown(b) {
+  for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = 0; i < b.n[p.i]; i++) addStock(p.pieces[i].r, 1);
+  if (!b.done && BP[b.type].coins) G.coins += BP[b.type].coins;
+  clearPieces(b); G.buildings.splice(G.buildings.indexOf(b), 1); for (const v of G.people) if (v.site === b) restart(v);
+}
+export function upgradeProblem(b) { const up = BP[b.type].up; if (!b.done || !up) return 'none'; if (G.tier < BP[up].tier) return `Needs a ${TIERS[BP[up].tier].name.toLowerCase()}`; if (G.coins < (BP[up].coins || 0)) return `Needs ${BP[up].coins} coins`; return ''; }
+export function upgrade(b) { const keep = BP[b.type].cap; for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = 0; i < b.n[p.i]; i += 2) addStock(p.pieces[i].r, 1); clearPieces(b); b.type = BP[b.type].up; G.coins -= BP[b.type].coins || 0; b.n = []; b.done = false; b.loose = 0; b.keep = keep; raise(b); say(`Half the old timber went back to the piles. The ${BP[b.type].name.toLowerCase()} is marked out.`); }
+
+// ---------- trees, rocks, bushes ----------
+export function hitTree(t, dir, power = 1) {
+  if (t.state) return false; t.hp -= power; cue('chop', { x: t.x, y: t.y + 1, z: t.z });
+  if (t.hp <= 0) { t.state = 1; t.dir = dir; t.fall = 0; t.v = 0.12; cue('creak', { x: t.x, y: t.y, z: t.z }); } return true;
+}
+export function hitRock(r) { cue('clink', { x: r.x, y: heightAt(r.x, r.z) + 0.8, z: r.z }); if (--r.hp > 0) return 0; r.hp = 3; r.left -= 2; drawRock(r); return 2; }
+function updateTrees(dt) {
+  for (const t of W.trees) if (t.state === 1) {
+    t.v += dt * 1.5 * Math.sin(t.fall + 0.12); t.fall += t.v * dt; drawTree(t);
+    if (t.fall > 1.5) { t.state = 2; t.t = 260 + Math.random() * 200; t.fall = 0; drawTree(t); G.stats.felled = (G.stats.felled || 0) + 1; cue('thud', { x: t.x + Math.sin(t.dir) * 3, y: t.y + 0.4, z: t.z + Math.cos(t.dir) * 3 });
+      for (let i = 0; i < 3; i++) if (!t.by) dropItem('log', t.x + Math.sin(t.dir) * (1.5 + i * 1.9), t.z + Math.cos(t.dir) * (1.5 + i * 1.9), t.dir + Math.PI / 2 + (Math.random() - 0.5) * 0.25); else t.by.got = 3; }
+  } else if (t.state === 2 && !t.gone) { t.t -= dt; if (t.t < 0) { t.state = 3; t.t = 0.05; t.hp = 6; t.by = null; } }
+  else if (t.state === 3) { const o = t.t; t.t += dt / 150; if (t.t >= 1) t.state = 0; if ((o * 60 | 0) !== (t.t * 60 | 0) || !t.state) drawTree(t); }
+  for (const b of W.bushes) if (!b.full && !b.gone && (b.t -= dt) < 0) { b.full = 1; drawBush(b); }
+}
+
+// ---------- people ----------
+const NAMES = 'Ada Bram Cora Dell Edda Finn Greta Hob Isla Jory Kit Lena Milo Nell Otto Pia Quill Rosa Sten Tilda Ulric Vera Wren Yara Zeb Alma Bertil Clem Dora Emil Fern Gus Hazel Ivo Juno Karl Lotte Moss Nora Odd Petra Rolf Saga Tove Una Vidar Willa Yves Zita Arlo Birch Cleo Dag Elke Folke Gerda Hugo Ines Jens Kaja'.split(' ');
+export function addPerson(home, x, z, saved) {
+  const used = new Set(G.people.map(p => p.name)), free = NAMES.filter(n => !used.has(n));
+  const v = { id: G.nextId++, name: free.length ? free[Math.random() * free.length | 0] : `${NAMES[Math.random() * NAMES.length | 0]} ${'BCDFGHLMPRST'[Math.random() * 12 | 0]}.`, home: home.id, job: '', seed: Math.random() * 1e6 | 0, x, z, ang: 0, phase: 0, anim: 'idle', t: 0, carry: null, hidden: false, dt: 0, ...saved };
+  G.nextId = Math.max(G.nextId, v.id + 1); v.gen = life(v, !saved); G.people.push(v); return v;
+}
+export function setJob(v, job) { if (v.job === job) return; v.job = job; restart(v); if (job) G.stats.hired = (G.stats.hired || 0) + 1; }
+function restart(v) { v.gen.return(); if (v.carry) { addStock(v.carry.r, v.carry.n); v.carry = null; } v.site = null; v.hidden = false; v.gen = life(v); }
+export const homeOf = v => G.buildings.find(b => b.id === v.home);
+export function pushOut(o, r) {
+  let hit = false;
+  for (const c of G.cols) {
+    const nx = clamp(o.x, c.x0, c.x1), nz = clamp(o.z, c.z0, c.z1), dx = o.x - nx, dz = o.z - nz, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; hit = true;
+    if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x = nx + dx / d * r; o.z = nz + dz / d * r; }
+    else { const e = [o.x - c.x0, c.x1 - o.x, o.z - c.z0, c.z1 - o.z], k = e.indexOf(Math.min(...e)); if (k === 0) o.x = c.x0 - r; else if (k === 1) o.x = c.x1 + r; else if (k === 2) o.z = c.z0 - r; else o.z = c.z1 + r; }
+  } return hit;
+}
+export function floorAt(x, z) {
+  const h = heightAt(x, z); for (const b of G.buildings) { const bp = BP[b.type]; if (bp.small || !bp.cap && !['store', 'smith', 'hall'].includes(b.type)) continue; const [w, d] = dims(b.type, b.r); if (Math.abs(x - b.x) < w && Math.abs(z - b.z) < d && b.n.some((n, i) => n && i > 5)) return Math.max(h, b.y + 0.2); } return h;
+}
+function* walk(v, x, z, near = 0.6) {
+  let bad = 0, side = 0, ghost = 0, turn = Math.random() < 0.5 ? 1 : -1; v.anim = 'walk';
+  while (true) {
+    const dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz); if (d < near) break;
+    let a = Math.atan2(dx, dz); if (side > 0) { side -= v.dt; a += turn * 1.35; }
+    const s = Math.min(d, (v.carry ? 2 : 2.6) * (G.hungry ? 0.7 : 1) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
+    if (ghost > 0) ghost -= v.dt; else pushOut(v, 0.28);
+    if (Math.hypot(v.x - ox, v.z - oz) < s * 0.45) { bad += v.dt; if (side <= 0) { side = 0.7 + bad * 0.6; if (bad > 0.5) turn = -turn; } if (bad > 2.2) { ghost = 1.6; bad = 0; side = 0; } }
+    let da = a - v.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); v.ang += da * Math.min(1, v.dt * 8); v.phase += s * 2.6; yield;
+  } v.anim = 'idle';
+}
+function* wait(v, sec, anim = 'idle', at) { v.anim = anim; if (at) v.ang = Math.atan2(at.x - v.x, at.z - v.z); for (let t = 0; t < sec; t += v.dt) yield; v.anim = 'idle'; }
+function* toil(v, sec, anim, at, sound, beat = 0.9) { // work with a sound on every beat
+  let n = 0; v.anim = anim; v.ang = Math.atan2(at.x - v.x, at.z - v.z); const sp = speed();
+  for (let t = 0; t < sec; t += v.dt * sp) { if (t > (n + 0.6) * beat) { n++; cue(sound, { x: at.x, y: heightAt(at.x, at.z) + 1, z: at.z, far: 1 }); } yield; } v.anim = 'idle';
+}
+function* deliver(v) {
+  if (!v.carry) return; const p = nearestDrop(v, v.carry.r); yield* walk(v, p.x, p.z, 1.3); yield* wait(v, 0.4, 'bend', p); addStock(v.carry.r, v.carry.n); v.carry = null;
+}
+function nearestDrop(v, r) { let best = PILES[r], d = Math.hypot(best.x - v.x, best.z - v.z); for (const b of G.buildings) if (b.done && b.type === 'store') { const [x, z] = toWorld(b, 0, 3.6), e = Math.hypot(x - v.x, z - v.z); if (e < d) { d = e; best = { x, z }; } } return best; }
+const nearest = (list, x, z, ok) => { let b = null, d = 1e9; for (const t of list) if (ok(t)) { const e = (t.x - x) ** 2 + (t.z - z) ** 2; if (e < d) { d = e; b = t; } } return b; };
+const spare = r => G.stock[r] < capacity() - 3;
+function* rest(v, why) { v.note = why; const a = Math.random() * 6.3, d = 3 + Math.random() * 4; yield* walk(v, 2 + Math.cos(a) * d, 1 + Math.sin(a) * d, 1.2); yield* wait(v, 2 + Math.random() * 3); }
+function workplaces(type) { return G.buildings.filter(b => b.done && b.type === type); }
+const placeFor = (v, type) => { const w = workplaces(type); return w.length ? w[G.people.filter(p => p.job === v.job).indexOf(v) % w.length] : null; };
+export const slots = job => { const t = { farmer: 'farm', brickmaker: 'kiln', trader: 'market' }[job]; return t ? workplaces(t).length * BP[t].slots[1] : 99; };
+
+const WORK = {
+  *woodcutter(v) {
+    if (!spare('log')) return yield* rest(v, 'The log pile is full');
+    const t = nearest(W.trees, 6, 0, t => t.state === 0 && !t.claim && Math.hypot(t.x, t.z) > 14); if (!t) return yield* rest(v, 'No grown trees left'); v.note = 'Felling trees';
+    t.claim = v; try {
+      const a = Math.atan2(v.x - t.x, v.z - t.z); yield* walk(v, t.x + Math.sin(a) * 0.9, t.z + Math.cos(a) * 0.9, 0.7); if (t.state) return;
+      yield* toil(v, 7, 'chop', t, 'chop', 1.1); if (t.state) return; t.by = v; v.got = 0; t.hp = 0; hitTree(t, a + Math.PI);
+      while (!v.got) { yield; if (t.state !== 1 && !v.got) return; } yield* walk(v, t.x + Math.sin(t.dir) * 2.5, t.z + Math.cos(t.dir) * 2.5, 0.8); yield* wait(v, 0.9, 'bend'); v.carry = { r: 'log', n: 3 };
+    } finally { t.claim = null; t.by = null; } yield* deliver(v);
+  },
+  *sawyer(v) {
+    if (G.stock.log < 1 || !spare('plank')) return yield* rest(v, G.stock.log < 1 ? 'Waiting for logs' : 'The plank pile is full'); v.note = 'Sawing planks';
+    const mill = placeFor(v, 'sawmill'), i = G.people.filter(p => p.job === 'sawyer').indexOf(v);
+    if (mill) { const [x, z] = toWorld(mill, -2 + (i % 4) * 1.3, i % 2 ? 1.1 : -1.1), [cx, cz] = toWorld(mill, -2 + (i % 4) * 1.3, 0); yield* walk(v, x, z, 0.5); if (G.stock.log < 1) return; G.stock.log--; yield* toil(v, 2.4, 'saw', { x: cx, z: cz }, 'saw', 0.8); }
+    else { yield* walk(v, BENCH.x - 0.6 + (i % 3) * 0.7, BENCH.z + (i % 2 ? 1 : -1), 0.4); if (G.stock.log < 1) return; G.stock.log--; yield* toil(v, 7, 'saw', BENCH, 'saw', 0.8); }
+    addStock('plank', 4);
+  },
+  *builder(v) {
+    const sites = G.buildings.filter(b => !b.done); if (!sites.length) return yield* rest(v, 'Nothing marked out to build');
+    let site = null, r = null; for (const b of sites) { if (b.loose) { site = b; break; } r = usable(b).find(k => G.stock[k] > 0); if (r) { site = b; break; } }
+    if (!site) { const n = usable(sites[0]); return yield* rest(v, `Waiting for ${n.map(k => PLURAL[k]).join(' and ')}`); }
+    v.site = site; v.note = `Building the ${BP[site.type].name.toLowerCase()}`; try {
+      if (r) { const p = nearestDrop(v, r); yield* walk(v, p.x, p.z, 1.4); const n = Math.min(CARRY[r], G.stock[r], stageNeeds(site)[r] || 0); if (!n) return; G.stock[r] -= n; v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); }
+      const [w, d] = dims(site.type, site.r), a = Math.random() * 6.3; yield* walk(v, site.x + clamp(Math.sin(a) * 9, -w - 0.7, w + 0.7), site.z + clamp(Math.cos(a) * 9, -d - 0.7, d + 0.7), 0.6);
+      while (!site.done && (v.carry || site.loose)) {
+        const ps = openParts(site); let p = site.loose ? ps.find(p => site.loose === p.i + 1) : ps.find(p => p.pieces[site.n[p.i]]?.r === v.carry.r); if (!p) break;
+        const at = piecePos(site, p, site.n[p.i]); yield* toil(v, 1.1, 'hammer', at, 'hammer', 0.5); if (site.done) break;
+        if (site.loose) { nailPiece(site, ps.find(p => site.loose === p.i + 1) || p); continue; }
+        if (site.n[p.i] >= p.pieces.length || p.pieces[site.n[p.i]].r !== v.carry.r) continue; putPiece(site, p, false); if (--v.carry.n < 1) v.carry = null;
+      }
+    } finally { v.site = null; } if (v.carry) yield* deliver(v); yield;
+  },
+  *forager(v) {
+    if (!spare('food')) return yield* rest(v, 'The food store is full'); const b = nearest(W.bushes, v.x, v.z, b => b.full && !b.gone && !b.claim); if (!b) return yield* rest(v, 'Waiting for berries to ripen'); v.note = 'Picking berries'; b.claim = v;
+    try { yield* walk(v, b.x, b.z, 0.9); if (!b.full) return; yield* wait(v, 3 / speed(), 'bend', b); if (!b.full) return; pickBush(b); v.carry = { r: 'food', n: 3 }; } finally { b.claim = null; } yield* deliver(v);
+  },
+  *farmer(v) {
+    const f = placeFor(v, 'farm'); if (!f || !spare('food')) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); v.note = 'Working the field';
+    for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * 8, -2.4 + (Math.random() * 5 | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / speed(), 'hoe'); } v.carry = { r: 'food', n: 6 }; yield* deliver(v);
+  },
+  *mason(v) {
+    if (!spare('stone')) return yield* rest(v, 'The stone pile is full'); const q = placeFor(v, 'quarry'), r = q ? null : nearest(W.rocks, 0, 0, r => r.left > 0 && !r.claim); if (!q && !r) return yield* rest(v, 'No boulders left. Build a quarry'); v.note = 'Cutting stone';
+    if (q) { const i = G.people.filter(p => p.job === 'mason').indexOf(v), [x, z] = toWorld(q, -3 + (i % 4) * 2, -0.2), [cx, cz] = toWorld(q, -3 + (i % 4) * 2, -2); yield* walk(v, x, z, 0.5); yield* toil(v, 6, 'chop', { x: cx, z: cz }, 'clink', 1.1); v.carry = { r: 'stone', n: 4 }; }
+    else { r.claim = v; try { yield* walk(v, r.x, r.z, 1.6); yield* toil(v, 7, 'chop', r, 'clink', 1.1); if (r.left < 1) return; r.left -= 2; drawRock(r); v.carry = { r: 'stone', n: 2 }; } finally { r.claim = null; } } yield* deliver(v);
+  },
+  *brickmaker(v) {
+    const k = placeFor(v, 'kiln'); if (!k || G.stock.stone < 1 || G.stock.log < 1 || !spare('brick')) return yield* rest(v, !k ? 'No brickworks' : spare('brick') ? 'Waiting for stone and logs' : 'The brick pile is full'); v.note = 'Firing bricks';
+    G.stock.stone--; G.stock.log--; const [x, z] = toWorld(k, 0.8 - Math.random() * 2, 2.6), [cx, cz] = toWorld(k, -1, 0); yield* walk(v, x, z, 0.6); yield* toil(v, 6, 'hoe', { x: cx, z: cz }, 'fire', 2); v.carry = { r: 'brick', n: 6 }; yield* deliver(v);
+  },
+  *trader(v) { const m = placeFor(v, 'market'); if (!m) return yield* rest(v, 'No market'); v.note = 'Selling at the market'; const i = G.people.filter(p => p.job === 'trader').indexOf(v), [x, z] = toWorld(m, -2.9 + (i % 3) * 2.9, -2.3), [cx, cz] = toWorld(m, -2.9 + (i % 3) * 2.9, 0); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.5); yield* wait(v, 7 / speed(), 'wave', { x: cx, z: cz }); G.coins++; },
+};
+const doorOf = v => { const h = homeOf(v); if (!h) return [TENT.x, TENT.z + 3]; const [, d] = [0, BP[h.type].d / 2]; return toWorld(h, 0, d + 1.1); };
+function* life(v, fresh) {
+  if (fresh) { v.note = 'Just arriving'; yield* walk(v, 14, roadZ(14), 1.5); const [x, z] = doorOf(v); yield* walk(v, x, z, 0.8); say(`${v.name} has moved in. Go and offer them a job.`); cue('hello', { x: v.x, y: heightAt(v.x, v.z), z: v.z }); }
+  while (true) {
+    if (isNight()) { v.note = 'Asleep'; const [x, z] = doorOf(v); yield* walk(v, x, z, 0.6); if (homeOf(v)?.done) v.hidden = true; while (isNight()) yield* wait(v, 0.5); v.hidden = false; yield* wait(v, Math.random() * 4); }
+    else if (v.job) yield* WORK[v.job](v);
+    else { v.note = 'Looking for work'; const [x, z] = doorOf(v), a = Math.random() * 6.3; yield* walk(v, x + Math.cos(a) * 3, z + Math.sin(a) * 3, 0.6); yield* wait(v, 2 + Math.random() * 4); }
+    yield;
+  }
+}
+export function pickBush(b) { b.full = 0; b.t = 90 + Math.random() * 60; drawBush(b); cue('rustle', { x: b.x, y: 0.8, z: b.z }); }
+
+// ---------- time ----------
+function dawn() {
+  G.day++; const n = G.people.length, eat = n > 2 ? n : 0; let rent = 0; // the first two bring their own food
+  for (const v of G.people) rent += BP[homeOf(v)?.type]?.rent || 1; G.coins += rent;
+  const was = G.hungry; G.hungry = G.stock.food < eat; G.stock.food = Math.max(0, G.stock.food - eat);
+  if (n) say(G.hungry ? `Day ${G.day}. There wasn’t enough food, so work is slow and nobody new will come. Collect berries or build a farm.` : `Day ${G.day}. ${eat ? `${n} fed, ` : ''}${rent} coin${rent === 1 ? '' : 's'} of rent.${was ? ' Everyone is back to full strength.' : ''}`); else say(`Day ${G.day}`);
+}
+export function sleep() { if (G.hour > 12) { G.hour = 5.99; } else G.hour = 5.99; for (const v of G.people) if (!v.hidden) { const h = homeOf(v); if (h) { [v.x, v.z] = doorOf(v); restart(v); } } }
+export function nextTier() { const t = TIERS[G.tier + 1]; if (!t) return null; return { ...t, missing: (t.needs || []).filter(n => !has(n)) }; }
+export function step(dt) {
+  G.time += dt; const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
+  updateTrees(dt);
+  for (const v of G.people) { v.dt = dt; v.t += dt; v.gen.next(); }
+  const free = beds() - G.people.length;
+  if (free > 0 && !isNight() && G.hour < 19 && !G.hungry) { G.arrive -= dt; if (G.arrive <= 0) {
+    const n = Math.min(free, 1 + (G.tier > 2 ? 1 : 0) + (free / 5 | 0)), enough = G.people.length < 2 || G.stock.food >= G.people.length + n;
+    if (enough) { for (let i = 0; i < n; i++) { const home = G.buildings.find(b => capOf(b) > G.people.filter(v => v.home === b.id).length); if (home) addPerson(home, 62 + i * 1.5, roadZ(62) + i % 2); } say(n > 1 ? `${n} people are coming up the road` : 'Someone is coming up the road'); cue('bell'); G.arrive = 28; }
+    else { if (!G.foodWarn) say(`There are empty beds, but people want to see food first. Store at least ${G.people.length + n}.`); G.foodWarn = 1; G.arrive = 15; } } }
+  if (G.stock.food > G.people.length + 3) G.foodWarn = 0;
+  const nt = nextTier(); if (nt && G.people.length >= nt.pop && !nt.missing.length) { G.tier++; cue('tier'); const un = Object.values(BP).filter(b => b.tier === G.tier).map(b => b.name.toLowerCase()); say(`Your ${TIERS[G.tier - 1].name.toLowerCase()} is now a ${nt.name.toLowerCase()}`, true); if (un.length) say(`New in the build book: ${un.join(', ')}`); }
+}
+
+// ---------- saving ----------
+export function save() {
+  return { v: 1, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
+    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep })), p: G.people.map(({ id, name, home, job, seed, x, z, carry }) => ({ id, name, home, job, seed, x, z, carry })),
+    trees: W.trees.filter(t => t.state).map(t => [t.i, t.state === 1 ? 2 : t.state, t.state === 1 ? 300 : +t.t.toFixed(2), t.gone || 0]), rocks: W.rocks.map(r => r.left), bushes: W.bushes.map(b => b.full) };
+}
+export function load(s) {
+  Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player }); for (const r of RES) G.stock[r] = s.stock[r] || 0;
+  for (const [i, state, t, gone] of s.trees) { Object.assign(W.trees[i], { state, t, gone }); drawTree(W.trees[i]); } s.rocks.forEach((n, i) => { if (W.rocks[i]) { W.rocks[i].left = n; drawRock(W.rocks[i]); } }); s.bushes.forEach((f, i) => { if (W.bushes[i]) { W.bushes[i].full = f; W.bushes[i].t = 60; drawBush(W.bushes[i]); } });
+  for (const b of s.b) if (BP[b.type]) place(b.type, b.x, b.z, b.r, b); for (const p of s.p) { if (p.carry) { addStock(p.carry.r, p.carry.n); p.carry = null; } addPerson({ id: p.home }, p.x, p.z, p); } for (const [r, x, z, rot] of s.items) dropItem(r, x, z, rot);
+}
