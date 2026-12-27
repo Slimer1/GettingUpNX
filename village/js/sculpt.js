@@ -43,8 +43,9 @@ export const lumps = (s, k) => (x, y, z) => (noise(x * s + z * 0.7 * s + 9, y * 
 const S = [-1, 1], AR = s => { const l = Math.hypot(0.3, 0.95); return [s * 0.3 / l, -0.95 / l, 0]; };
 export const REST = { shoulder: s => [s * 0.205, 1.375, 0], elbow: s => REST.shoulder(s).map((v, i) => v + AR(s)[i] * 0.27), wrist: s => REST.shoulder(s).map((v, i) => v + AR(s)[i] * 0.54), hip: s => [s * 0.095, 0.86, 0], knee: s => [s * 0.1, 0.44, 0], ankle: s => [s * 0.1, 0.02, 0], arm: AR };
 const along = (p, d, u, b = 0, c = 0, s = 1) => { const q = [-s * -d[1], -s * -(-d[0]), 0]; const l = Math.hypot(q[0], q[1]) || 1; return [p[0] + d[0] * u + q[0] / l * b * 1, p[1] + d[1] * u + q[1] / l * b, p[2] + c]; }; // u down the arm, b towards the body, c forward
-export function bodyGeometry(fine) {
-  const parts = [], add = (g, zone, weigh, { flag = 0, shade = () => 1 } = {}) => parts.push({ g, zone, weigh, flag, shade }), q = fine ? 1 : 2.1;
+export const EYE = [0.044, 1.69, 0.0815], EYE_R = 0.0205;
+export function bodyGeometry(fine, hc = 0.0095, q = fine ? 1 : 2.1) { // hc: how finely the head is cut; q: how coarsely the rest is
+  const parts = [], add = (g, zone, weigh, { flag = 0, shade = () => 1 } = {}) => parts.push({ g, zone, weigh, flag, shade });
   const arm = (x, y) => { const s = x < 0 ? -1 : 1, d = AR(s), p = REST.shoulder(s), dx = x - p[0], dy = y - p[1], u = dx * d[0] + dy * d[1]; return { s, u, off: dx * dx + dy * dy - u * u }; };
   const trunk = (x, y) => { const t = smooth(1.12, 0.92, y), g = smooth(0.86, 0.72, y) * 0.8, r = smooth(-0.05, 0.05, x); return [[0, t * (1 - g)], [1, 1 - t], [7, t * g * (1 - r)], [10, t * g * r]]; };
   const wTunic = (x, y, z) => { const { s, u, off } = arm(x, y), d = Math.sqrt(Math.max(0, off) + z * z), a = smooth(-0.05, 0.07, u) * smooth(0.1, 0.07, d), f = smooth(0.225, 0.315, u), k = s < 0 ? 3 : 5; return [...trunk(x, y).map(([i, w]) => [i, w * (1 - a)]), [k, a * (1 - f)], [k + 1, a * f]]; };
@@ -54,7 +55,7 @@ export function bodyGeometry(fine) {
   // a tunic with sleeves rolled to the elbow, gathered at the belt
   const cut = (s, u) => { const p = REST.shoulder(s), d = AR(s); return (x, y) => (x - p[0]) * d[0] + (y - p[1]) * d[1] - u; };
   const crease = (x, y, z) => Math.sin(Math.atan2(z, x) * 9 + y * 14) * 0.0035 * smooth(0.2, 0.0, Math.abs(y - 0.92)) + Math.sin(y * 46 + x * 21) * 0.0022 * smooth(0.13, 0.22, Math.abs(x));
-  const tunic = push(blend(0.05, orb(0, 1.245, 0.005, 0.165, 0.185, 0.118), orb(0, 0.99, 0.005, 0.15, 0.17, 0.114), only(0.02, orb(0, 0.82, 0, 0.208, 0.2, 0.158), (x, y) => 0.765 - y), rod([-0.15, 1.372, -0.01], [0.15, 1.372, -0.01], 0.058), rod([0, 1.38, -0.01], [0, 1.44, -0.012], 0.066), ...S.map(s => blend(0.02, only(0.008, rod(REST.shoulder(s), REST.wrist(s), 0.062, 0.05), cut(s, 0.305)), only(0.008, rod(REST.shoulder(s), REST.wrist(s), 0.072, 0.058), cut(s, 0.31), (x, y) => -cut(s, 0.275)(x, y))))), crease);
+  const tunic = push(blend(0.05, orb(0, 1.245, 0.005, 0.165, 0.185, 0.118), orb(0, 0.99, 0.005, 0.15, 0.17, 0.114), only(0.02, orb(0, 0.82, 0, 0.208, 0.2, 0.158), (x, y) => 0.765 - y), rod([-0.15, 1.372, -0.01], [0.15, 1.372, -0.01], 0.058), rod([0, 1.38, -0.01], [0, 1.462, -0.013], 0.064), ...S.map(s => blend(0.02, only(0.008, rod(REST.shoulder(s), REST.wrist(s), 0.062, 0.05), cut(s, 0.305)), only(0.008, rod(REST.shoulder(s), REST.wrist(s), 0.072, 0.058), cut(s, 0.31), (x, y) => -cut(s, 0.275)(x, y))))), crease);
   add(sculpt(tunic, [-0.42, 0.72, -0.2], [0.42, 1.54, 0.2], 0.026 * q), 1, wTunic, { shade: (x, y, z) => 0.86 + 0.14 * smooth(0.75, 1.15, y) - 0.12 * smooth(0.05, 0.0, Math.abs(y - 0.96)) });
   // trousers and boots
   const leg = s => blend(0.03, rod(REST.hip(s), REST.knee(s), 0.088, 0.064), rod(REST.knee(s), REST.ankle(s), 0.062, 0.05), orb(s * 0.1, 0.33, -0.012, 0.055, 0.1, 0.058));
@@ -63,16 +64,34 @@ export function bodyGeometry(fine) {
   // forearms and hands: a palm, four fingers curled round whatever they hold, and a thumb
   for (const s of S) { const d = AR(s), w = REST.wrist(s), P = (u, b, c) => along(w, d, u, b, c, s), hand = blend(0.014, orb(...P(0.048, 0.004, 0.0), 0.024, 0.048, 0.04), ...[0, 1, 2, 3].map(i => { const c = -0.032 + i * 0.0215, l = [0.9, 1, 1.03, 0.95][i]; return blend(0.006, rod(P(0.08, 0.004, c), P(0.08 + 0.036 * l, 0.022, c), 0.0125, 0.0115), rod(P(0.08 + 0.036 * l, 0.022, c), P(0.08 + 0.016 * l, 0.054, c), 0.0115, 0.0105)); }), blend(0.01, rod(P(0.022, 0.008, 0.028), P(0.055, 0.024, 0.05), 0.016, 0.0135), rod(P(0.055, 0.024, 0.05), P(0.08, 0.046, 0.044), 0.013, 0.011)));
     const f = blend(0.022, rod(REST.shoulder(s).map((v, i) => v + d[i] * 0.25), w, 0.045, 0.028), orb(...REST.shoulder(s).map((v, i) => v + d[i] * 0.35), 0.043, 0.075, 0.045), hand); const e = P(0.14, 0, 0), a = REST.elbow(s); add(sculpt(f, [Math.min(a[0], e[0]) - 0.085, e[1] - 0.05, -0.085], [Math.max(a[0], e[0]) + 0.085, a[1] + 0.1, 0.085], 0.0135 * q), 0, wArm); }
-  // head and neck
-  const face = carve(0.02, blend(0.05, orb(0, 1.722, -0.012, 0.118, 0.13, 0.13), orb(0, 1.645, 0.022, 0.092, 0.104, 0.1), orb(0, 1.562, 0.07, 0.04, 0.026, 0.034), rod([0, 1.36, -0.018], [0, 1.6, -0.004], 0.054, 0.05), ...S.map(s => orb(s * 0.055, 1.632, 0.082, 0.036, 0.034, 0.03))), ...S.map(s => orb(s * 0.047, 1.69, 0.134, 0.03, 0.022, 0.024)));
-  const headF = blend(0.016, face, rod([0, 1.7, 0.118], [0, 1.655, 0.146], 0.011, 0.0165), ...S.map(s => orb(s * 0.013, 1.65, 0.128, 0.012, 0.01, 0.014)), rod([-0.06, 1.722, 0.108], [0.06, 1.722, 0.108], 0.012), ...S.map(s => carve(0.008, orb(s * 0.12, 1.672, -0.008, 0.016, 0.036, 0.026), orb(s * 0.136, 1.676, -0.002, 0.012, 0.022, 0.014))), rod([-0.02, 1.606, 0.113], [0.02, 1.606, 0.113], 0.0085), rod([-0.017, 1.593, 0.111], [0.017, 1.593, 0.111], 0.0095));
-  add(sculpt(headF, [-0.17, 1.38, -0.19], [0.17, 1.88, 0.2], 0.0165 * q), 0, wHead, { shade: (x, y, z) => z > 0.1 && Math.abs(x) < 0.03 && y < 1.615 && y > 1.58 ? 0.78 : 1 - 0.12 * smooth(1.56, 1.48, y) });
-  for (const s of S) { const n = fine ? [12, 9] : [7, 5]; add(new T.SphereGeometry(0.02, ...n).scale(1.1, 0.85, 1).translate(s * 0.047, 1.688, 0.1045), 5, head, { flag: 4 }); add(new T.SphereGeometry(0.0118, ...n).translate(s * 0.0465, 1.6885, 0.1145), 6, head, { flag: 4 }); add(new T.SphereGeometry(0.0225, ...n, 0, Math.PI * 2, 0, Math.PI * 0.44).rotateX(0.32).scale(1.1, 0.9, 1).translate(s * 0.047, 1.6885, 0.104), 0, head, { shade: () => 0.9 }); add(sculpt(rod([s * 0.024, 1.733, 0.124], [s * 0.076, 1.735, 0.1], 0.0085, 0.006), s < 0 ? [-0.1, 1.71, 0.07] : [0, 1.71, 0.07], s < 0 ? [0, 1.76, 0.15] : [0.1, 1.76, 0.15], 0.012 * (fine ? 1 : 1.4)), 4, head); }
-  // hair: a cap of locks swept back from the face, and a longer fall or a beard for some
-  const locks = (x, y, z) => Math.sin(Math.atan2(x, z + 0.02) * 15 + y * 26) * 0.0045 + Math.sin(x * 60 + y * 31) * 0.002;
-  add(sculpt(push(carve(0.03, blend(0.04, orb(0, 1.738, -0.022, 0.134, 0.133, 0.144), orb(0, 1.655, -0.066, 0.116, 0.115, 0.085)), orb(0, 1.635, 0.135, 0.108, 0.135, 0.125), ...S.map(s => orb(s * 0.14, 1.635, 0.005, 0.03, 0.055, 0.04)), (x, y, z) => y - 1.53), locks), [-0.18, 1.5, -0.21], [0.18, 1.91, 0.16], 0.021 * q), 4, head, { shade: (x, y, z) => 0.9 + Math.sin(Math.atan2(x, z) * 15 + y * 26) * -0.1 });
-  add(sculpt(push(blend(0.05, orb(0, 1.63, -0.08, 0.128, 0.13, 0.08), orb(0, 1.47, -0.105, 0.115, 0.14, 0.05), ...S.map(s => rod([s * 0.118, 1.7, -0.03], [s * 0.122, 1.5, -0.05], 0.028, 0.02))), locks), [-0.19, 1.28, -0.21], [0.19, 1.8, 0.04], 0.024 * q), 4, (x, y) => { const h = smooth(1.36, 1.5, y); return [[1, 1 - h], [2, h]]; }, { flag: 2, shade: (x, y) => 0.92 + Math.sin(x * 90) * 0.08 });
-  add(sculpt(push(carve(0.012, blend(0.03, orb(0, 1.565, 0.068, 0.07, 0.05, 0.06), orb(0, 1.535, 0.075, 0.042, 0.055, 0.036), ...S.map(s => rod([s * 0.1, 1.665, 0.018], [s * 0.066, 1.58, 0.07], 0.018, 0.026)), rod([-0.032, 1.622, 0.112], [0.032, 1.622, 0.112], 0.0125)), rod([-0.024, 1.6, 0.145], [0.024, 1.6, 0.145], 0.021)), (x, y, z) => Math.sin(x * 130 + y * 20) * 0.002), [-0.14, 1.45, -0.01], [0.14, 1.7, 0.16], 0.015 * q), 4, head, { flag: 3 });
+  // head and neck. This is the plain face; `Folk` below stretches it into a different one for each person.
+  const face = carve(0.011, blend(0.034, orb(0, 1.737, -0.02, 0.112, 0.121, 0.134), orb(0, 1.668, 0.012, 0.092, 0.105, 0.094), rod([0, 1.36, -0.018], [0, 1.6, -0.012], 0.056, 0.05), orb(0, 1.562, 0.08, 0.032, 0.023, 0.025), orb(0, 1.608, 0.082, 0.04, 0.034, 0.034),
+    ...S.flatMap(s => [rod([s * 0.066, 1.62, -0.004], [s * 0.022, 1.562, 0.07], 0.024, 0.024), orb(s * 0.058, 1.654, 0.058, 0.03, 0.026, 0.029), orb(s * 0.043, 1.625, 0.06, 0.038, 0.04, 0.034), rod([s * 0.016, 1.724, 0.102], [s * 0.074, 1.722, 0.07], 0.015, 0.013)])), ...S.map(s => orb(s * EYE[0], EYE[1] + 0.001, 0.111, 0.0225, 0.0115, 0.0125)));
+  const headF = blend(0.007, face, blend(0.012, rod([0, 1.716, 0.107], [0, 1.664, 0.129], 0.0095, 0.0125), orb(0, 1.656, 0.1325, 0.0145, 0.0125, 0.0135), ...S.map(s => orb(s * 0.0145, 1.652, 0.1235, 0.0095, 0.0088, 0.0125))),
+    ...S.flatMap(s => [rod([s * 0.003, 1.6125, 0.1155], [s * 0.031, 1.6065, 0.0965], 0.0058, 0.0035), rod([0, 1.5985, 0.1145], [s * 0.027, 1.604, 0.098], 0.0072, 0.0035), carve(0.006, orb(s * 0.113, 1.676, -0.012, 0.016, 0.034, 0.024), orb(s * 0.128, 1.679, -0.003, 0.011, 0.021, 0.013))]));
+  add(sculpt(headF, [-0.16, 1.38, -0.18], [0.16, 1.88, 0.17], hc), 0, wHead);
+  // eyes: a ball, and two lids that turn about its middle, so that they close along the corners as real ones do
+  for (const s of S) { const n = fine ? [20, 14] : [10, 8], at = g => g.translate(s * EYE[0], EYE[1], EYE[2]), lid = up => at(new T.SphereGeometry(EYE_R * 1.07, n[0], n[1], 0, Math.PI * 2, up ? 0 : Math.PI / 2, Math.PI / 2));
+    add(at(new T.SphereGeometry(EYE_R, ...n)), 6, head, { flag: 6 }); const rim = (x, y) => Math.abs(y - EYE[1]) < 0.0008 ? 0.3 : 0.93; add(lid(true), 0, head, { flag: 4, shade: rim }); add(lid(false), 0, head, { flag: 5, shade: (x, y) => Math.abs(y - EYE[1]) < 0.0008 ? 0.8 : 1 }); }
+  // hair. Flags: 10 and up are the crown, 20 the back, 30 beards, 40 a fringe; each person wears one of each kind or none
+  const locks = (x, y, z) => Math.sin(Math.atan2(x, z + 0.02) * 17 + y * 30) * 0.0042 + Math.sin(x * 70 + y * 33) * 0.0018, streak = (x, y, z) => 0.9 - Math.sin(Math.atan2(x, z + 0.02) * 17 + y * 30) * 0.12, hq = 0.0205 * q;
+  const crown = (k, more = []) => carve(0.034, blend(0.035, orb(0, 1.742, -0.024, 0.122 + k, 0.125 + k, 0.142 + k), orb(0, 1.66, -0.066, 0.106 + k, 0.115, 0.084 + k), ...S.map(s => rod([s * 0.112, 1.72, 0.012], [s * 0.111, 1.668, 0.018], 0.012, 0.007)), ...more), orb(0, 1.645, 0.14, 0.104, 0.135, 0.118), ...S.map(s => orb(s * 0.135, 1.675, -0.01, 0.03, 0.04, 0.032)), (x, y) => y - 1.545);
+  const hair = (f, lo, hi, flag, w = head, shade = streak, c = hq) => add(sculpt(f, lo, hi, c), 4, w, { flag, shade }), L0 = [-0.19, 1.52, -0.22], H0 = [0.19, 1.95, 0.17];
+  hair(push(crown(0.004), locks), L0, H0, 11); // close and neat
+  hair(push(push(crown(0.016, [orb(0.04, 1.835, 0.06, 0.09, 0.042, 0.062), orb(-0.06, 1.825, 0.05, 0.06, 0.04, 0.055), orb(0.05, 1.86, -0.05, 0.08, 0.035, 0.08)]), lumps(17, 0.035)), locks), L0, H0, 12); // tousled
+  hair(push(crown(0.034, [orb(0, 1.835, 0.05, 0.1, 0.055, 0.06)]), (x, y, z) => { const n = Math.sin(x * 88) * Math.sin(y * 88 + 1) * Math.sin(z * 88 + 2); return n * 0.011 + Math.sin(x * 47 + z * 31) * Math.sin(y * 51) * 0.006; }), L0, H0, 13, head, (x, y, z) => 0.86 - Math.sin(x * 88) * Math.sin(y * 88 + 1) * Math.sin(z * 88 + 2) * 0.35); // tight curls
+  hair(push(only(0.012, crown(0.003), (x, y, z) => -Math.hypot(x / 0.1, (z - 0.03) / 0.155) * 0.1 + 0.1 - Math.max(0, 1.765 - y) * 3), locks), L0, H0, 14); // gone on top
+  hair(push(crown(0.007, [rod([-0.075, 1.808, 0.075], [0.075, 1.838, 0.075], 0.026, 0.036), rod([-0.07, 1.84, 0.02], [0.07, 1.862, 0.0], 0.022, 0.026)]), (x, y, z) => Math.sin(z * 95 - x * 34 + y * 20) * 0.0045), L0, H0, 15, head, (x, y, z) => 0.9 - Math.sin(z * 95 - x * 34 + y * 20) * 0.12); // combed over from a side parting
+  const wBack = (x, y) => { const h = smooth(1.38, 1.54, y); return [[1, 1 - h], [2, h]]; };
+  hair(push(blend(0.045, orb(0, 1.64, -0.085, 0.116, 0.13, 0.072), orb(0, 1.48, -0.108, 0.105, 0.14, 0.046), ...S.map(s => rod([s * 0.112, 1.72, -0.02], [s * 0.116, 1.5, -0.045], 0.024, 0.018))), locks), [-0.19, 1.28, -0.22], [0.19, 1.82, 0.04], 21, wBack); // loose, over the shoulders
+  hair(push(blend(0.02, orb(0, 1.73, -0.188, 0.052, 0.05, 0.044), orb(0, 1.72, -0.15, 0.04, 0.04, 0.03)), (x, y, z) => Math.sin(Math.atan2(y - 1.73, x) * 3 + Math.hypot(x, y - 1.73) * 190) * 0.0035), [-0.08, 1.65, -0.26], [0.08, 1.81, -0.1], 22, head, (x, y) => 0.88 + Math.sin(Math.atan2(y - 1.73, x) * 3 + Math.hypot(x, y - 1.73) * 190) * 0.12); // a bun
+  hair(push(blend(0.02, orb(0, 1.76, -0.17, 0.028, 0.028, 0.03), rod([0, 1.76, -0.185], [0, 1.65, -0.215], 0.028, 0.036), rod([0, 1.65, -0.215], [0, 1.45, -0.175], 0.036, 0.012)), (x, y) => Math.sin(x * 150 + y * 25) * 0.003), [-0.07, 1.4, -0.28], [0.07, 1.82, -0.11], 23, wBack, (x, y) => 0.9 + Math.sin(x * 150 + y * 25) * 0.12); // a ponytail
+  for (const s of S) hair(push(blend(0.02, orb(s * 0.09, 1.62, -0.07, 0.034, 0.05, 0.04), rod([s * 0.105, 1.61, -0.05], [s * 0.115, 1.45, 0.03], 0.023, 0.021), rod([s * 0.115, 1.45, 0.03], [s * 0.108, 1.31, 0.1], 0.021, 0.013)), (x, y) => Math.abs(Math.sin(y * 85 + x * 30)) * -0.006), [Math.min(s * 0.04, s * 0.16), 1.27, -0.13], [Math.max(s * 0.04, s * 0.16), 1.7, 0.14], 24, wBack, (x, y) => 0.75 + Math.abs(Math.sin(y * 85 + x * 30)) * 0.25); // two plaits
+  hair(push(only(0.01, carve(0.006, orb(0, 1.745, -0.01, 0.125, 0.115, 0.14), orb(0, 1.735, -0.02, 0.112, 0.12, 0.131)), (x, y) => 1.744 + Math.abs(x) * 0.05 - y, (x, y, z) => 0.03 - z), (x, y) => Math.sin(x * 120 + y * 9) * 0.003), [-0.15, 1.72, 0], [0.15, 1.87, 0.16], 40, head, (x, y) => 0.9 + Math.sin(x * 120 + y * 9) * 0.12, 0.014 * q); // a fringe
+  const chinHair = (x, y, z) => Math.sin(x * 130 + y * 24) * 0.0022, bs = (x, y) => 0.88 + Math.sin(x * 130 + y * 24) * 0.12, B0 = [-0.14, 1.42, -0.03], B1 = [0.14, 1.72, 0.17], mo = (r, d) => S.map(s => blend(0.004, rod([s * 0.004, 1.6245, 0.125], [s * 0.024, 1.6195, 0.115], r * 0.85, r * 0.85), rod([s * 0.024, 1.6195, 0.115], [s * (0.041 + d), 1.603 + d * 0.6, 0.0965], r * 0.9, r * 0.4))), gap = rod([-0.02, 1.6005, 0.13], [0.02, 1.6005, 0.13], 0.0105);
+  const full = d => carve(0.006, blend(0.02, orb(0, 1.562, 0.074, 0.05, 0.034, 0.045), orb(0, 1.55 - d, 0.08, 0.036, 0.034 + d, 0.028), ...S.flatMap(s => [rod([s * 0.101, 1.665, 0.008], [s * 0.084, 1.606, 0.022], 0.009, 0.018), rod([s * 0.084, 1.606, 0.022], [s * 0.035, 1.565, 0.076], 0.02, 0.024)]), ...mo(0.0085, 0)), gap);
+  const bc = 0.0115 * (fine ? 1 : q * 0.81); hair(push(full(0), chinHair), B0, B1, 31, head, bs, bc); hair(push(blend(0.004, ...mo(0.0095, 0.012)), chinHair), B0, B1, 32, head, bs, bc * 0.8);
+  hair(push(carve(0.005, blend(0.008, orb(0, 1.558, 0.092, 0.024, 0.026, 0.02), ...mo(0.0065, 0), ...S.map(s => rod([s * 0.033, 1.606, 0.097], [s * 0.018, 1.565, 0.097], 0.0055, 0.008))), gap), chinHair), B0, B1, 33, head, bs, bc * 0.8); hair(push(full(0.055), chinHair), B0, B1, 34, head, bs, bc);
   // belt and buckle, and a full skirt that swings with the legs
   { const g = new T.LatheGeometry([[0.94, -0.024], [1, -0.02], [1, 0.02], [0.94, 0.024]].map(p => new T.Vector2(...p)), fine ? 26 : 12).scale(0.174, 1, 0.137).translate(0, 0.945, 0.004); add(g, 7, trunk); add(new T.TorusGeometry(0.021, 0.0055, 5, 8).scale(1.15, 0.95, 1).translate(0, 0.945, 0.144), 8, trunk); }
   { const n = fine ? 48 : 18, m = 7, pos = [], ix = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, u = j / m, r = lerp(0.158, 0.275, Math.pow(u, 0.62)) + Math.sin(a * 11) * 0.016 * u + Math.sin(a * 5 + 1) * 0.008 * u; pos.push(Math.cos(a) * r, 0.93 - u * 0.5, Math.sin(a) * r * 0.88); if (j && i) { const p = j * (n + 1) + i; ix.push(p, p - 1, p - n - 1, p - 1, p - n - 2, p - n - 1); } }
@@ -84,22 +103,71 @@ export function bodyGeometry(fine) {
   const g = new T.BufferGeometry(), A = (k, a, n) => g.setAttribute(k, new T.Float32BufferAttribute(a, n)); A('position', pos, 3); A('normal', nor, 3); A('bi', bi, 4); A('bw', bw, 4); A('zn', zn, 3); g.setIndex(ix); return g;
 }
 // Draws everybody at once. Each person has a row in a small texture: 13 bones, 9 colours and what they wear.
-const BONES = 13, COLS = 9, WIDE = BONES * 3 + COLS + 1;
+const BONES = 13, COLS = 9, WIDE = BONES * 3 + COLS + 7;
+// The last seven texels are the face. 0: skirt, crown, back, beard. 1: blink, smile, jaw, hat. 2: gaze across, gaze up, brow lift, brow tilt.
+// 3 to 6: the sixteen measurements below, each around -1 to 1. 0's crown also carries the fringe (add 100), and 6.w the paint.
+const FACE = `
+vec4 f0,f1,f2,m0,m1,m2,m3;
+void face(){f0=tb(${WIDE - 7});f1=tb(${WIDE - 6});f2=tb(${WIDE - 5});m0=tb(${WIDE - 4});m1=tb(${WIDE - 3});m2=tb(${WIDE - 2});m3=tb(${WIDE - 1});}
+float bump(vec2 d){return exp(-dot(d,d));}
+vec3 shape(vec3 p,int f){
+ float s=p.x<0.?-1.:1.; vec3 c=vec3(s*${EYE[0]},${EYE[1]},${EYE[2]});
+ if(f==4||f==5){ float a=f==4?mix(.41+.1*m2.w-.12*max(0.,-f2.w),-.13,f1.x):mix(-.27+.09*max(0.,f1.y),-.15,f1.x),C=cos(a),D=sin(a); vec3 q=p-c; p=c+vec3(q.x,q.y*C+q.z*D,q.z*C-q.y*D); }
+ if(p.y<1.5)return p;
+ if(f1.w>.5&&(f>9&&f<20||f==40)&&p.y>1.7){ vec3 h=vec3(0.,1.735,-.02),q=(p-h)/vec3(.138,.115,.15); float l=length(q); if(l>1.)p=h+(p-h)/l; }
+ float ax=abs(p.x),fr=smoothstep(.02,.07,p.z),h=smoothstep(1.5,1.57,p.y); vec3 d=vec3(0.);
+ vec2 e=vec2(ax-${EYE[0]},p.y-${EYE[1]}); float w=length(e)/.031; w=exp(-w*w*w*w)*fr;
+ d.x+=s*w*(e.x*.14*m2.z+.0026*m2.y); d.y+=w*(e.y*.14*m2.z+e.x*.12*m3.x);
+ w=bump(vec2(ax/.022,(p.y-1.658)/.022))*smoothstep(.098,.122,p.z); d.z+=w*(.0045+.0075*m1.x); d.x+=p.x*w*.32*m1.y; d.y+=w*.0045*m1.z;
+ d.z+=bump(vec2(ax/.013,(p.y-1.688)/.014))*smoothstep(.09,.11,p.z)*(.0035*m1.w+.003*m1.x);
+ float y=p.y-1.6055; w=bump(vec2(ax*ax/.0014,y/.017))*smoothstep(.06,.09,p.z); d.x+=p.x*w*.17*m2.x; d.y+=y*w*.5*m3.y; d.z+=w*.0035*m3.y;
+ w=bump(vec2((ax-.031)/.014,y/.015))*fr; d.y+=w*.0085*f1.y; d.z-=w*.003*abs(f1.y); d.x+=s*w*.003*f1.y;
+ w=bump(vec2((ax-.06)/.026,(p.y-1.645)/.027))*fr; d.x+=s*w*.006*m0.w; d.z+=w*.0045*m0.w; d.y+=w*.004*max(0.,f1.y);
+ w=(1.-smoothstep(1.565,1.68,p.y)); d.x+=p.x*w*(.03+.11*m0.z); d.y-=w*.0105*m0.y; d.y-=(1.-smoothstep(1.598,1.612,p.y))*fr*.011*f1.z;
+ w=bump(vec2(ax/.034,(p.y-1.56)/.026))*fr; d.z+=w*.008*m3.z; d.y-=w*.005*m3.z;
+ d.x+=p.x*.075*m0.x; d.y+=smoothstep(1.73,1.86,p.y)*.013*m3.w;
+ w=bump(vec2((ax-.045)/.035,(p.y-1.724)/.011))*fr; d.z+=w*.0055*m2.w; d.y+=w*(.005*f2.z+.1*f2.w*(.045-ax));
+ return p+d*h;
+}`;
+const PAINT = `
+if(vZ==6){ vec3 q=normalize(vec3(abs(vR.x)-${EYE[0]},vR.y-${EYE[1]},vR.z-${EYE[2]})),g=normalize(vec3(vF.x*(vR.x<0.?-1.:1.),vF.y,1.)); float r=distance(q,g),a=fwidth(r)+.015; vec3 w=vec3(.74,.7,.65)*(1.-.35*smoothstep(.1,.5,q.y)-.12*smoothstep(.3,.9,abs(q.x)));
+ float ray=.8+.35*sin(atan(q.y-g.y,q.x-g.x)*19.); vec3 i=vK*mix(ray,1.5,smoothstep(.2,.4,r)*.4); i=mix(i,vK*.22,smoothstep(.36,.47,r)); i=mix(vec3(.006),i,smoothstep(.17-a,.17+a,r)); w=mix(i,w,smoothstep(.47-a,.47+a,r));
+ w=mix(vec3(1.3),w,smoothstep(.05,.05+a+.03,distance(q.xy*vec2(vR.x<0.?-1.:1.,1.),g.xy*vec2(vR.x<0.?-1.:1.,1.)+vec2(.13,.17)))); diffuseColor.rgb=w; }
+else if(vZ==4){ float k=sin(atan(vR.x,vR.z+.02)*95.+sin(vR.y*60.)*1.4+vR.y*14.)*.5+.5; diffuseColor.rgb*=.86+.24*k; }
+else if(vZ==0&&vR.y>1.5&&vL<.5){ float x=abs(vR.x),y=vR.y,front=smoothstep(.03,.07,vR.z); vec3 k=vK;
+ float red=exp(-pow((x-.058)/.022,2.)-pow((y-1.647)/.017,2.))+.8*exp(-pow(x/.014,2.)-pow((y-1.655)/.012,2.))*step(.12,vR.z); k*=mix(vec3(1.),vec3(1.12,.8,.76),red*front*.55);
+ k*=1.-.12*exp(-pow((x-.036)/.018,2.)-pow((y-1.668)/.006,2.))*front*vP.w; // under the eyes
+ float jaw=smoothstep(1.662,1.63,y+.35*max(0.,x-.05))*smoothstep(1.5,1.55,y)*smoothstep(-.01,.03,vR.z); k=mix(k,k*.42+vH*.3,jaw*vP.x*.5);
+ k=mix(k,k*.55+vH*.35,vP.z*smoothstep(1.735,1.775,y+max(0.,-vR.z)*.9)*.75);
+ if(vP.y>0.){ vec2 u=vec2(vR.x,y)*260.,c=floor(u); float h=fract(sin(dot(c,vec2(12.99,78.23)))*43758.5); vec2 o=fract(u)-.5-.25*vec2(sin(h*40.),cos(h*70.)); k=mix(k,k*vec3(.72,.55,.42),step(.55,h)*smoothstep(.3,.12,length(o))*vP.y*front*exp(-pow((x-.035)/.045,2.)-pow((y-1.66)/.02,2.))); }
+ float fold=abs(x-mix(.036,.02,clamp((y-1.605)/.045,0.,1.))); k*=1.-.3*vP.w*smoothstep(.0045,.0,fold)*smoothstep(1.595,1.612,y)*smoothstep(1.655,1.64,y)*front;
+ k*=1.-.16*vP.w*smoothstep(.5,1.,sin((y+x*x*1.5)*430.))*smoothstep(1.752,1.76,y)*smoothstep(1.8,1.785,y)*smoothstep(.07,.03,x)*front;
+ float t=clamp(x/.0315,0.,1.),m=1.-t*t,ym=y-1.6055,aa=fwidth(y)*.7+.0004,up=.0105*m-.0022*exp(-x*x/.00001),lo=-.0125*m; float lip=smoothstep(up+aa,up-aa,ym)*smoothstep(lo-aa,lo+aa,ym)*step(x,.0315)*step(.07,vR.z); k=mix(k,k*vF.z*vec3(1.,.62,.6),lip*.85);
+ k*=1.-.8*smoothstep(.0011+aa,.0,abs(ym+.0006*m))*smoothstep(.0335,.029,x)*step(.07,vR.z);
+ k*=1.-.75*smoothstep(.0042,.0022,length(vec2((x-.0085)*.8,y-1.6465)))*step(.118,vR.z);
+ float b=(x-.02)/.058,by=1.7255+.0075*sin(clamp(b,0.,1.)*2.3); float th=vB*mix(1.,.35,clamp(b,0.,1.)); float brow=smoothstep(th+.0012,th-.0006,abs(y-by))*smoothstep(-.06,.06,b)*smoothstep(1.03,.9,b)*front; k=mix(k,vH*.62,brow*.92);
+ diffuseColor.rgb=k; }`;
 export class Folk {
   constructor(scene, geo, cap) {
     this.cap = cap; this.n = 0; this.d = new Float32Array(WIDE * 4 * cap); const tx = this.tx = new T.DataTexture(this.d, WIDE, cap, T.RGBAFormat, T.FloatType); tx.needsUpdate = true;
+    const vary = 'varying vec3 vK,vR;flat varying int vZ;flat varying vec3 vH;flat varying vec4 vF,vP;flat varying float vB,vL;';
     const head = `#include <common>
-attribute vec4 bi,bw;attribute vec3 zn;uniform highp sampler2D uB;varying vec3 vK;
+attribute vec4 bi,bw;attribute vec3 zn;uniform highp sampler2D uB;${vary}
 vec4 tb(int i){return texelFetch(uB,ivec2(i,gl_InstanceID),0);}
 mat4 bone(float i){int k=int(i+.5)*3;return transpose(mat4(tb(k),tb(k+1),tb(k+2),vec4(0.,0.,0.,1.)));}
-mat4 skin(){return bone(bi.x)*bw.x+bone(bi.y)*bw.y+bone(bi.z)*bw.z+bone(bi.w)*bw.w;}`;
+mat4 skin(){return bone(bi.x)*bw.x+bone(bi.y)*bw.y+bone(bi.z)*bw.z+bone(bi.w)*bw.w;}${FACE}`;
+    const normal = `#include <beginnormal_vertex>
+face(); { int f=int(zn.z+.5); if(position.y>1.5){ vec3 t=normalize(abs(normal.y)<.9?cross(normal,vec3(0.,1.,0.)):cross(normal,vec3(1.,0.,0.))),b=cross(normal,t),o=shape(position,f); objectNormal=normalize(cross(shape(position+t*.0015,f)-o,shape(position+b*.0015,f)-o)); } } objectNormal=mat3(skin())*objectNormal;`;
     const body = `#include <begin_vertex>
-{ vec4 fl=tb(${WIDE - 1}); int f=int(zn.z+.5); vK=tb(${BONES * 3}+int(zn.x+.5)).rgb*zn.y; if(f==4)transformed.z-=.035*fl.w; transformed=(skin()*vec4(transformed,1.)).xyz; if(f>0&&f<4&&fl[f-1]<.5)transformed=vec3(0.,1.,0.); }`;
-    const fit = (m, key) => { m.onBeforeCompile = s => { s.uniforms.uB = { value: tx }; s.vertexShader = s.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mat3(skin())*objectNormal;').replace('#include <begin_vertex>', body); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vK;'); }; m.customProgramCacheKey = () => key; return m; };
-    const m = this.m = new T.InstancedMesh(geo, fit(new T.MeshStandardMaterial({ roughness: 0.88, side: T.DoubleSide }), 'folk'), cap); m.customDepthMaterial = fit(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }), 'folkd');
+{ face(); int f=int(zn.z+.5),z=int(zn.x+.5); vK=tb(${BONES * 3}+z).rgb*zn.y; vR=position; vZ=z; vL=f==4||f==5?1.:0.; vH=tb(${BONES * 3 + 4}).rgb; int paint=int(f0.w/10.+.01);
+ vF=vec4(f2.x,f2.y,.72+.2*float((paint/8)%4),0.); vP=vec4(float(paint%4)/3.,float((paint/32)%2),f0.y<.5?1.:0.,float((paint/64)%4)/3.); vB=.0022+.0014*float((paint/256)%4);
+ transformed=shape(transformed,f); transformed=(skin()*vec4(transformed,1.)).xyz; float cr=mod(f0.y,100.);
+ bool on=f==1?f0.x>.5:f==40?f0.y>99.:f>=30?abs(mod(f0.w,10.)-float(f-30))<.5:f>=20?abs(f0.z-float(f-20))<.5:f>=10?abs(cr-float(f-10))<.5:true; if(!on)transformed=vec3(0.,1.,0.); }`;
+    const fit = (m, key) => { m.onBeforeCompile = s => { s.uniforms.uB = { value: tx }; s.vertexShader = s.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', normal).replace('#include <begin_vertex>', body); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + vary).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vK;' + PAINT); }; m.customProgramCacheKey = () => key; return m; };
+    const m = this.m = new T.InstancedMesh(geo, fit(new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide }), 'folk'), cap); m.customDepthMaterial = fit(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }), 'folkd');
     m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m);
   }
-  push(root, bones, colours, flags) { // bones: 13 Matrix4
+  push(root, bones, colours, flags) { // bones: 13 Matrix4; flags: 28 numbers, laid out as above
     if (this.n >= this.cap) return; const d = this.d; let o = this.n * WIDE * 4; this.m.setMatrixAt(this.n++, root);
     for (const { elements: e } of bones) for (let r = 0; r < 3; r++) { d[o++] = e[r]; d[o++] = e[4 + r]; d[o++] = e[8 + r]; d[o++] = e[12 + r]; }
     for (const c of colours) { d[o++] = c.r; d[o++] = c.g; d[o++] = c.b; d[o++] = 1; } for (const f of flags) d[o++] = f;

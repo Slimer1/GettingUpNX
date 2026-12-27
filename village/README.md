@@ -49,7 +49,7 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 |---|---|
 | `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
-| `js/sculpt.js` | The sculpted models: people, trees, boulders, bushes, hens and your own hand, each shaped as one smooth surface |
+| `js/sculpt.js` | The sculpted models: people, trees, boulders, bushes, hens and your own hand, each shaped as one smooth surface; faces are one head stretched by sixteen measurements per person |
 | `js/shapes.js` | Sacks, barrels, crops, flowers, jars, chairs, statues and other rounded shapes, and a hat for each job |
 | `js/nav.js` | How villagers find their way round walls, furniture, fences and water |
 | `js/levels.js` | What each building gains with each level, one line a level, the mansion's rooms, and what the levels cost |

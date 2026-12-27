@@ -23,7 +23,7 @@ export function initScene(scene) {
   im.next = new Imm(scene, boxGeo, new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false }), 40, false);
   for (let i = 0; i < 5; i++) { const l = new T.PointLight(0xffa64d, 0, 17, 1.6); scene.add(l); lights.push(l); } fire = lights[0];
   { const c = Q0.fine ? 1 : 1.6, m = new T.MeshStandardMaterial({ roughness: 0.95 }); for (const [k, g] of [['hen', henBody(0.021 * c)], ['henhead', henHead(0.015 * c)], ['henlegs', henLegs(0.008 * c)], ['hencomb', henComb(0.009 * c)]]) im[k] = new Imm(scene, g, m, 60); }
-  folk = new Folk(scene, bodyGeometry(Q0.fine), 90); folkFar = new Folk(scene, bodyGeometry(false), 160);
+  folk = new Folk(scene, bodyGeometry(Q0.fine, Q0.fine ? 0.0098 : 0.0125), 90); folkFar = new Folk(scene, bodyGeometry(false, 0.02), 160); folkTiny = new Folk(scene, bodyGeometry(false, 0.034, 2.9), 160);
   camp(scene);
 }
 const fixed = (k, x, y, z, rx, ry, rz, sx, sy, sz, c = 0xffffff) => pools[k].add(mat4(out, x, y, z, rx, ry, rz, sx, sy, sz), col.setHex(c));
@@ -99,7 +99,16 @@ function piles() {
   y = heightAt(BENCH.x, BENCH.z); at(BENCH.x, y + 1.1, BENCH.z, 0); for (i = 0; i < Math.min(G.bench, 6); i++) P('bark', -0.05 + (i >> 1) * 0.02, i > 1 ? 0.1 + (i >> 1) * 0.12 : 0, i % 2 ? 0.16 : -0.12, 0, 0, 0, 1.7, 0.26, 0.26);
   for (const t of G.items) { at(t.x, floorAt(t.x, t.z) + 0.13, t.z, t.rot); goods(t.r, 1); }
 }
-const SKIN = [0xf0c8a4, 0xd9a47a, 0xa8714a, 0x7a4d32, 0xe8b890, 0x5e3b28], HAIR = [0x2a1c14, 0x5a3820, 0xa86a30, 0xd8b060, 0x8a8a88, 0x3a2a24, 0x9a4020], CLOTH = [0x4f6f8f, 0x8a4a3c, 0x5e7d4a, 0xb08a48, 0x6a5078, 0x3f6f6a, 0x9a6a50];
+const SKIN = [0xe8bd9a, 0xdfae86, 0xd69f74, 0xcf9468, 0xb57c50, 0x96613c, 0x74482c, 0x583624, 0xebc3a6], HAIR = [0x17110e, 0x2b1b12, 0x4a2e1a, 0x6e4526, 0x9a6632, 0xcf9f52, 0xe6c882, 0x8f3a18, 0xb5552a], GREY = [0x8c8a86, 0xb9b5ae, 0xe4e0d8], IRIS = [0x3a2010, 0x55341a, 0x6b4a20, 0x5d6a34, 0x3f7a58, 0x3c78a8, 0x7fa4ba, 0x6d7a84], CLOTH = [0x4f6f8f, 0x8a4a3c, 0x5e7d4a, 0xb08a48, 0x6a5078, 0x3f6f6a, 0x9a6a50];
+function features(v) { // everything about how one person looks, worked out from their own number so that it never changes
+  const r = rng(v.seed), p = a => a[r() * a.length | 0], g = (k = 1) => clamp((r() + r() + r() - 1.5) * 1.35, -1.3, 1.3) * k, fem = r() < 0.5, tone = r() * SKIN.length | 0, dark = tone > 3 && tone < 8, old = r() < 0.2, some = q => r() < q;
+  const L = { fem, old, skin: SKIN[tone], hair: old ? p(GREY) : p(dark ? HAIR.slice(0, 3) : HAIR), iris: p(dark ? IRIS.slice(0, 3) : IRIS), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: fem && some(0.65), h: (fem ? 0.9 : 0.95) + r() * 0.13, w: 0.95 + r() * 0.13, own: col.setHSL(v.id * 0.618034 % 1, 0.8, [0.5, 0.36, 0.68][v.id % 3]).getHex() }; // `own` is a colour nobody else has
+  L.crown = fem ? p(dark ? [1, 3, 3, 2] : [1, 1, 5, 2, 3]) : old && some(0.6) ? p([4, 4, 0]) : p(dark ? [1, 1, 3, 0, 2] : [1, 2, 5, 5, 2, 1, 4, 0]); L.back = fem ? (L.crown === 3 ? p([0, 0, 2]) : p([1, 1, 2, 3, 4, 0])) : L.crown === 1 && some(0.2) ? p([1, 3]) : 0; if ((L.crown === 1 || L.crown === 5) && some(fem ? 0.4 : 0.12)) L.crown += 100;
+  L.beard = fem ? 0 : some(old ? 0.75 : 0.5) ? p(old ? [1, 2, 4, 4] : [1, 1, 2, 3, 3, 4]) : 0; const stubble = fem || L.beard === 1 || L.beard === 4 ? 0 : r() * 4 | 0, freckles = !dark && some(0.3) ? 1 : 0, lips = fem ? 1 + (r() * 3 | 0) : 1 + (r() * 2 | 0), age = old ? 3 : r() * 2.4 | 0, brow = fem ? r() * 2 | 0 : 1 + (r() * 3 | 0); L.beard += 10 * (stubble + 8 * lips + 32 * freckles + 64 * age + 256 * brow);
+  const f = fem ? -0.4 : 0.3, wide = dark ? 0.45 : 0; // width, length, jaw, cheeks | nose length, width, tip, bump | mouth, eye spacing, eye size, brow ridge | eye tilt, lips, chin, forehead
+  L.face = [g(1.1), g(1.1) + f * 0.4, g(1.1) + f, g(1.3), g(1.2) + f * 0.4, g(1.1) + wide, g(1.1) - f * 0.6, g(1.1) + f * 0.3, g(1.2), g(1.1), g(1) - f, g(0.9) + f * 1.2, g(1.2) - f * 0.6, g(1) + wide - f * 0.8, g(1.1) + f * 0.7, g(1.1)];
+  L.gait = { swing: 0.8 + r() * 0.5, bounce: 0.75 + r() * 0.6, sway: 0.7 + r() * (fem ? 1 : 0.7), lean: r() * 0.07, bend: r() * 0.08, wide: r() * 0.025, step: 0.94 + r() * 0.12, tilt: r() * 6 }; return L;
+}
 const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forager: 0x6a8a3c, farmer: 0x7a9a4a, mason: 0x77787c, brickmaker: 0xa85a3c, trader: 0x7a4a8a, innkeeper: 0x7a5a30, fisher: 0x3f6f8a, watercarrier: 0x3f8a9a, henkeeper: 0xc08a5a, weaver: 0x8c4a6a, baker: 0xe4dccb, teacher: 0x2c3444, haulier: 0xa8642c };
 // ---------- people ----------
 // Every villager has shoulders, elbows, wrists, waist, neck, hips, knees and ankles. A pose says where the hands and feet
@@ -118,13 +127,19 @@ function joint(a, b, l1, l2, px, py, pz) { // the elbow or knee between a and b,
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = t => t * t * (3 - 2 * t);
 const blow = u => u < 0.12 ? 0 : u < 0.62 ? ease((u - 0.12) / 0.5) : u < 0.76 ? 1 : 1 - ((u - 0.76) / 0.24) ** 2; // 0 as the tool lands, 1 at the top of the swing
 function pose(v, t, tool) {
-  const k = v.anim, br = Math.sin(t * 1.7 + v.seed) * 0.012, p = [0.03, 0, -0.04, 0, Math.sin(t * 0.37 + v.seed) * 0.5 * smooth(0.2, 0.7, Math.sin(t * 0.23 + v.seed * 3)), Math.sin(t * 0.5 + v.seed) * 0.02, -0.3, 0.86 + br, 0.08, 0.3, 0.86 + br, 0.08, -0.12, 0, 0, 0.13, 0, 0.05], hands = (a, b) => { p.splice(6, 6, ...a, ...b); }, feet = (a, b) => { p.splice(12, 6, ...a, ...b); };
+  const k = v.anim, br = Math.sin(t * 1.7 + v.seed) * 0.012, p = [0.03, 0, -0.04, 0, Math.sin(t * 0.37 + v.seed) * 0.5 * smooth(0.2, 0.7, Math.sin(t * 0.23 + v.seed * 3)), Math.sin(t * 0.5 + v.seed) * 0.02, -0.3, 0.86 + br, 0.08, 0.3, 0.86 + br, 0.08, -0.12, 0, 0, 0.13, 0, 0.05, 0, 0, 0, 0, 0], hands = (a, b) => { p.splice(6, 6, ...a, ...b); }, feet = (a, b) => { p.splice(12, 6, ...a, ...b); };
   const h = clamp((v.aimY ?? 1.2) / v.look.h, 0.3, 1.75), beat = v.beat ?? t * 0.9 % 1, a = blow(beat);
   const both = (g, d, len, head, gap = 0.34) => { hands([g[0] + d[0] * 0.05, g[1] + d[1] * 0.05, g[2] + d[2] * 0.05], [g[0] + d[0] * gap, g[1] + d[1] * gap, g[2] + d[2] * gap]); Object.assign(tool, { from: g.map((q, i) => q - d[i] * 0.08), d, len, head }); };
   const unit = d => { const l = Math.hypot(...d); return d.map(q => q / l); };
   if (k === 'walk') {
-    const w = v.phase, step = o => { const u = ((w + o) / 6.2832 % 1 + 1) % 1; return u < 0.56 ? [0, 0.4 - 0.8 * u / 0.56, 0] : (q => [Math.sin(q * Math.PI) * 0.13, -0.4 + 0.8 * ease(q), 1])((u - 0.56) / 0.44); }, l = step(0), r = step(Math.PI), s = Math.cos(w - 0.55);
-    p[0] = 0.07; p[1] = s * 0.2; p[2] = 0.045 - Math.cos(2 * w - 1.1) * 0.022; p[4] = 0; p[5] = Math.sin(w - 0.55) * 0.025; feet([-0.09, l[0], l[1]], [0.09, r[0], r[1]]); hands([-0.29, 0.92 + Math.abs(s) * 0.06, 0.06 - s * 0.27], [0.29, 0.92 + Math.abs(s) * 0.06, 0.06 + s * 0.27]);
+    // w runs once round for every two steps; the left heel lands at 0. A foot rolls from heel to toe on the ground, then swings through.
+    const w = v.phase, G = v.look.gait, len = (v.stride || 1.5) / v.look.h, D = 0.54, A = len * D, TAU = Math.PI * 2, wob = Math.sin(t * 0.9 + v.seed) * 0.5 + Math.sin(t * 0.53 + G.tilt) * 0.5;
+    const foot = o => { const u = ((w + o) / TAU % 1 + 1) % 1; let z, y = 0, r; if (u < D) { const q = u / D; z = A * (0.43 - q); r = q < 0.16 ? -0.34 * (1 - ease(q / 0.16)) : q > 0.6 ? 0.82 * ease((q - 0.6) / 0.4) : 0; } else { const q = (u - D) / (1 - D), e = ease(q); z = A * (-0.57 + e + 0.05 * Math.sin(q * Math.PI)); y = 0.115 * Math.sin(Math.PI * Math.pow(q, 0.75)) * G.bounce; r = q < 0.25 ? 0.82 + q * 0.5 : 0.945 - 1.285 * ease((q - 0.25) / 0.75); }
+      const c = Math.cos(r), s = Math.sin(r); return r > 0 ? [y + 0.06 * c + 0.11 * s - 0.06, z + 0.06 * s - 0.11 * c + 0.11, r] : [y + 0.06 * c - 0.05 * s - 0.06, z + 0.06 * s + 0.05 * c - 0.05, r]; }; // turning about the ball of the foot, or the heel
+    const l = foot(0), r = foot(Math.PI), mid = Math.cos(w - 1.82), c = Math.cos(w), arm = Math.cos(w - 0.3), up = Math.cos(2 * (w - 1.9)), side = -0.09 - G.wide, load = v.carry ? 0.5 : 1;
+    p[0] = 0.05 + G.lean + 0.018 * Math.cos(2 * w - 1.2); p[1] = -(0.17 * Math.cos(w - 0.12) + wob * 0.02) * G.swing * load; p[2] = 0.88 + Math.log(Math.exp(-0.914 * 120) + [l, r].reduce((q, f) => q + Math.exp(-120 * (f[0] + 0.1 + Math.sqrt(Math.max(0.2, 0.836 ** 2 - f[1] ** 2)))), 0)) / 120; /* the hips ride as high as both legs can reach, smoothly */ p[3] = -p[0] * 0.35 - 0.02 * up + wob * 0.03; p[4] = -p[1] * 0.75 + wob * 0.14 + clamp((v.turn || 0) * 0.16, -0.45, 0.45); p[5] = -mid * 0.026 * G.sway;
+    p[18] = l[2]; p[19] = r[2]; p[20] = 0.15 * c; p[21] = -mid * 0.055 * G.sway; p[22] = mid * 0.04 * G.sway + clamp((v.turn || 0) * -0.03, -0.09, 0.09); feet([side + 0.02, l[0], l[1]], [-side - 0.02, r[0], r[1]]);
+    const hand = (s, a) => { const q = 0.06 + a * (a > 0 ? 0.4 : 0.44) * G.swing, R = 0.57 - 0.06 * Math.max(0, a) - G.bend * 0.4; return [s * (0.27 - Math.max(0, a) * 0.045 + G.wide), 1.375 - p[2] - R * Math.cos(q), 0.03 + R * Math.sin(q) - s * p[1] * 0.2]; }; hands(hand(-1, -arm + wob * 0.08), hand(1, Math.cos(w - 0.42) - wob * 0.06)); // arms swing from the shoulder, against the legs
   } else if (k === 'chop' && v.job === 'woodcutter') { // from over the right shoulder, round and into the trunk
     const g = mix([-0.12, 1.02, 0.4], [0.14, 1.36, 0.12], a), d = unit(mix([-0.1, 0.06, 1], [0.5, 0.75, -0.5], a)); both(g, d, 0.86, 'axe', 0.18 + a * 0.24); p[0] = 0.2 - a * 0.14; p[1] = -0.35 + a * 0.85; p[2] = 0.1 - a * 0.05; p[4] = -p[1] * 0.7; feet([-0.2, 0, 0.2], [0.2, 0, -0.16]);
   } else if (k === 'chop') { // a pick, straight over the head
@@ -151,7 +166,7 @@ function pose(v, t, tool) {
   if (v.carry && k !== 'hammer') { if (v.carry.r === 'log' || v.carry.r === 'plank') { p.splice(9, 3, 0.3, 1.58, 0.16); p[5] -= 0.03; p[4] = -0.1; } else if (v.carry.r === 'water') { if (k !== 'bend') { const s = k === 'walk' ? Math.sin(v.phase) * 0.05 : 0; hands([-0.32, 0.68, 0.04 - s], [0.32, 0.68, 0.04 + s]); } } else { hands([-0.2, 1.02, 0.36], [0.2, 1.02, 0.36]); p[0] = -0.04; } }
   return p;
 }
-let folk, folkFar; const eyeAt = { x: 0, z: 0 }, eul = new T.Euler(), RIG = Array.from({ length: 13 }, () => new T.Matrix4()), vx = new T.Vector3(), vy = new T.Vector3(), vz = new T.Vector3();
+let folk, folkFar, folkTiny; const eyeAt = { x: 0, z: 0 }, eul = new T.Euler(), RIG = Array.from({ length: 13 }, () => new T.Matrix4()), vx = new T.Vector3(), vy = new T.Vector3(), vz = new T.Vector3();
 function frame(m, a, b, pole, s) { // a bone from a to b that bends towards the pole; s says whether that side is the front or the back of the limb
   vy.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); vz.set(pole[0], pole[1], pole[2]); vz.addScaledVector(vy, -vz.dot(vy)).normalize().multiplyScalar(s); vx.crossVectors(vy, vz); return m.makeBasis(vx, vy, vz).setPosition(a[0], a[1], a[2]);
 }
@@ -160,25 +175,26 @@ const OFF = (() => { // takes each part of the body from where it was sculpted t
     const back = [s * 0.707, 0, -0.707], { shoulder, elbow, wrist, hip, knee, ankle } = REST; for (const [i, a, b, p, d] of [[j, shoulder, elbow, back, -1], [j + 1, elbow, wrist, back, -1], [l, hip, knee, [0, 0, 1], 1], [l + 1, knee, ankle, [0, 0, 1], 1]]) o[i] = frame(new T.Matrix4(), a(s), b(s), p, d).invert(); o[l + 2] = new T.Matrix4().makeTranslation(...ankle(s).map(v => -v)); } return o;
 })();
 function person(v, dt) {
-  if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15, own: col.setHSL(v.id * 0.618034 % 1, 0.8, [0.5, 0.36, 0.68][v.id % 3]).getHex() }; v.look.beard = !v.look.long && r() < 0.5; } // `own` is a colour nobody else has
+  if (v.hidden) return; v.look ??= features(v);
+  { let d = v.ang - (v.wasAng ?? v.ang); d = Math.atan2(Math.sin(d), Math.cos(d)); v.wasAng = v.ang; if (dt > 0) v.turn = (v.turn || 0) + (clamp(d / dt, -4, 4) - (v.turn || 0)) * Math.min(1, dt * 7); }
   const L = v.look, t = v.t, k = v.anim, top = JOBC[v.job] || L.cloth, tool = {}; let p = pose(v, t, tool);
   const key = k + (v.carry ? v.carry.r : ''); if (v.poseKey !== key) { v.poseKey = key; v.poseFrom = v.poseNow; v.poseT = 0; } v.poseT += dt; const m = v.poseFrom ? ease(Math.min(1, v.poseT / 0.28)) : 1; if (m < 1) p = mix(v.poseFrom, p, m); v.poseNow = p; if (m < 0.8) tool.head = tool.saw = null;
-  mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h, L.h, L.h);
-  const [lean, twist, sink, nod, look, sway] = p, hipY = 0.88 - sink, cs = Math.cos(lean), sn = Math.sin(lean), ct = Math.cos(twist), st = Math.sin(twist), hx = sway, up = (x, y, z) => { const X = x * ct + z * st, Z = -x * st + z * ct; return [hx + X, hipY + y * cs - Z * sn, y * sn + Z * cs]; };
+  mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h * L.w, L.h, L.h * L.w);
+  const [lean, twist, sink, nod, look, sway] = p, [pitchL, pitchR, pelvis, hipRoll, roll] = p.slice(18), cr = Math.cos(roll), sr = Math.sin(roll), cp = Math.cos(pelvis), sp = Math.sin(pelvis), hipY = 0.88 - sink, cs = Math.cos(lean), sn = Math.sin(lean), ct = Math.cos(twist), st = Math.sin(twist), hx = sway, up = (x0, y0, z) => { const x = x0 * cr - y0 * sr, y = x0 * sr + y0 * cr, X = x * ct + z * st, Z = -x * st + z * ct; return [hx + X, hipY + y * cs - Z * sn, y * sn + Z * cs]; };
   // the skeleton, and the one skin that follows it
-  RIG[0].makeRotationFromEuler(eul.set(lean * 0.3, twist * 0.3, 0, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]); RIG[1].makeRotationFromEuler(eul.set(lean, twist, 0, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]);
+  RIG[0].makeRotationFromEuler(eul.set(lean * 0.3, k === 'walk' ? pelvis : twist * 0.3, hipRoll, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]); RIG[1].makeRotationFromEuler(eul.set(lean, twist, roll, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]);
   for (const [s, i, j] of [[-1, 12, 7], [1, 15, 10]]) {
-    const hip = [hx + s * 0.095, hipY - 0.02, 0], ankle = [p[i], p[i + 1] + 0.08, p[i + 2]], pole = [s * (k === 'eat' ? 0.6 : 0.12), k === 'eat' ? 1 : 0, 1], knee = joint(hip, ankle, 0.42, 0.42, ...pole), toe = clamp(p[i + 1] * 3.2, 0, 0.5);
+    const hip = [hx + s * 0.095 * cp, hipY - 0.02 + s * 0.095 * hipRoll, -s * 0.095 * sp], ankle = [p[i], p[i + 1] + 0.08, p[i + 2]], pole = [s * (k === 'eat' ? 0.6 : 0.12), k === 'eat' ? 1 : 0, 1], knee = joint(hip, ankle, 0.42, 0.42, ...pole), toe = (s < 0 ? pitchL : pitchR) || clamp(p[i + 1] * 3.2, 0, 0.5);
     frame(RIG[j], hip, knee, pole, 1).multiply(OFF[j]); frame(RIG[j + 1], knee, ankle, pole, 1).multiply(OFF[j + 1]); RIG[j + 2].makeRotationX(toe).setPosition(ankle[0], ankle[1], ankle[2]).multiply(OFF[j + 2]);
   }
   for (const [s, i, j] of [[-1, 6, 3], [1, 9, 5]]) {
-    const sh = up(s * 0.205, 0.495, 0), grip = [p[i], p[i + 1], p[i + 2]], pole = [s * 0.55, -0.8, -0.55], el = joint(sh, grip, 0.27, 0.325, ...pole); frame(RIG[j], sh, el, pole, -1).multiply(OFF[j]); frame(RIG[j + 1], el, grip, pole, -1).multiply(OFF[j + 1]);
+    const sh = up(s * 0.205, 0.495, 0), grip = [p[i], p[i + 1], p[i + 2]], pole = k === 'walk' && !v.carry ? [s * 0.3, -0.25, -1] : [s * 0.55, -0.8, -0.55], el = joint(sh, grip, 0.27, 0.325, ...pole); frame(RIG[j], sh, el, pole, -1).multiply(OFF[j]); frame(RIG[j + 1], el, grip, pole, -1).multiply(OFF[j + 1]);
   }
   // neck and head
-  const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; const blink = (t * 0.31 + v.seed * 0.1) % 1 < 0.03 ? 1 : 0;
-  RIG[2].makeRotationFromEuler(eul.set(a, hy, 0, 'YXZ')).setPosition(...hd).multiply(OFF[2]); const pal = v.pal?.top === top ? v.pal : v.pal = Object.assign([L.skin, top, L.legs, 0x33251b, L.hair, 0xf2ede4, 0x2b1a10, 0x3a2a1c, 0xc8a040].map(c => new T.Color(c)), { top });
-  (Math.hypot(v.x - eyeAt.x, v.z - eyeAt.z) < 8 ? folk : folkFar).push(root, RIG, pal, [L.skirt ? 1 : 0, L.long ? 1 : 0, L.beard ? 1 : 0, blink]);
-  if (HATS[v.job]) P('on' + v.job, ...on(0, 0, -0.015), a, hy, 0, 1, 1, 1, L.own);
+  const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; const mood = clamp((v.mood - 45) / 45, -1, 1), beat = t + v.seed % 97, b = beat * 0.29 % 1, blink = Math.max(b < 0.045 ? Math.sin(b / 0.045 * Math.PI) : 0, v.hungry ? 0.25 : 0), glance = Math.floor(beat * 0.7), rnd = q => Math.abs(Math.sin(glance * 12.99 + q) * 43758.5) % 1 - 0.5, talk = k === 'wave' || k === 'teach' ? Math.max(0, Math.sin(t * 9) * Math.sin(t * 3.7 + 1)) : k === 'eat' ? 0.35 + 0.35 * Math.sin(t * 8) : 0;
+  RIG[2].makeRotationFromEuler(eul.set(a, hy, 0, 'YXZ')).setPosition(...hd).multiply(OFF[2]); const pal = v.pal?.top === top ? v.pal : v.pal = Object.assign([L.skin, top, L.legs, 0x33251b, L.hair, 0xf2ede4, L.iris, 0x3a2a1c, 0xc8a040].map(c => new T.Color(c)), { top });
+  { const far = Math.hypot(v.x - eyeAt.x, v.z - eyeAt.z); (far < 6 ? folk : far < 16 ? folkFar : folkTiny).push(root, RIG, pal, [L.skirt ? 1 : 0, L.crown, L.back, L.beard, blink, mood * 0.9 + (k === 'wave' ? 0.3 : 0), talk, HATS[v.job] ? 1 : 0, rnd(1) * 0.35, rnd(5) * 0.16 - 0.03, mood * 0.3, mood < 0 ? mood : 0, ...L.face]); }
+  if (HATS[v.job]) P('on' + v.job, ...on(0, 0.004, -0.018), a, hy, 0, 1 + L.face[0] * 0.05, 1, 1, L.own);
   // what is in the hands
   if (tool.head) {
     const { from: f, d, len } = tool, e = f.map((q, i) => q + d[i] * len); bone('plank', f, e, 0.042, 0.042); dirV.set(...d); quat.setFromUnitVectors(UP, dirV); const put = (kind, y, x, q, w, h, dd, c) => { loc.compose(midV.set(f[0] + d[0] * y, f[1] + d[1] * y, f[2] + d[2] * y), quat, sizeV.set(1, 1, 1)); at2.multiplyMatrices(root, loc); mat4(loc, 0, 0, x, 0, q, 0, w, h, dd); im[kind].push(out.multiplyMatrices(at2, loc), c === undefined ? white : col.setHex(c)); };
@@ -189,7 +205,7 @@ function person(v, dt) {
   if (v.log && k === 'saw') { // the log, with the cut going down through it
     const g = v.log, u = 0.09 * L.h; at(g.x, g.y, g.z, v.ang); P('bark', u - 0.34, 0, 0, 0, 0, 0, 0.66, 0.26, 0.26); P('bark', u + 0.3, v.work > 0.93 ? -0.03 : 0, 0, 0, 0, v.work > 0.93 ? -0.06 : 0, 0.58, 0.26, 0.26); const left = 1 - (v.work || 0); if (left > 0.05) P('bark', u, -0.13 + 0.13 * left, 0, 0, 0, 0, 0.05, 0.26 * left, 0.2);
     P('chip', u, -0.125, 0.1, 0, 0, 0, 0.3 * (v.work || 0) + 0.05, 0.02, 0.26 * (v.work || 0) + 0.05, 0xe8c890); if (g.horse) for (const e of [-0.42, 0.42]) { for (const r of [-0.6, 0.6]) P('plank', u + e, -0.33, 0, r, 0, 0, 0.07, 0.98, 0.07); P('plank', u + e, -0.42, 0, 0, 0, 0, 0.05, 0.06, 0.42); } if (g.horse) P('plank', u, -0.42, 0, 0, 0, 0, 0.9, 0.05, 0.05);
-    mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h, L.h, L.h);
+    mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h * L.w, L.h, L.h * L.w);
   }
   if (tool.food !== undefined && v.meal && v.eating) { const x = p[9], y = p[10] + 0.06, z = p[11] + 0.05; if (v.meal === 'fish') P('fish', x, y, z, 0, 1.2, 0, 0.26, 0.13, 0.08, 0xc89060); else if (v.meal === 'egg') P('ball', x, y, z, 0, 0, 0, 0.09, 0.12, 0.09, 0xf4e8d4); else if (v.meal === 'grain' || v.meal === 'bread') P('ball', x, y, z, 0, 0.6, 0, 0.17, 0.1, 0.11, 0xc88a48); else if (v.meal === 'veg') P('hat', x, y, z, 2.2, 0, 0, 0.07, 0.22, 0.07, 0xe07a28); else P('ball', x, y, z, 0, 0, 0, 0.1, 0.1, 0.1, 0xc8402c); P('hat', -0.16, 0.6, 0.42, Math.PI, 0, 0, 0.3, 0.1, 0.3, 0xb98650); for (let i = 0; i < 3; i++) morsel(v.meal, i, -0.22 + i * 0.06, 0.64, 0.4 + (i % 2) * 0.05); }
   if (tool.book) { P('cloth', p[6] + 0.02, p[7] + 0.09, p[8] + 0.06, -0.9, 0, 0, 0.3, 0.2, 0.05, 0x8c2f2a); P('cloth', p[6] + 0.02, p[7] + 0.1, p[8] + 0.04, -0.9, 0, 0, 0.27, 0.18, 0.05, 0xf4f0e4); }
@@ -232,7 +248,7 @@ function works(time, eye) {
 const JOBS_IN = ['bakery', 'loom', 'school']; // people work in here all day, so there is always a light on
 export function drawScene(dt, time, eye) {
   if (tentUp === !!manor()) pitchTent(!tentUp);
-  eyeAt.x = eye.x; eyeAt.z = eye.z; piles(); for (const v of G.people) person(v, dt); folk.end(); folkFar.end(); works(time, eye);
+  eyeAt.x = eye.x; eyeAt.z = eye.z; piles(); for (const v of G.people) person(v, dt); folk.end(); folkFar.end(); folkTiny.end(); works(time, eye);
   for (const c of chips) { c.t -= dt; c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += dt * 8; const g = heightAt(c.x, c.z) + 0.03; if (c.y < g) { c.y = g; c.vx = c.vz = c.vy = 0; } im.chip.push(mat4(out, c.x, c.y, c.z, c.a, c.a, 0, c.s, c.s * 0.4, c.s * 1.6), col.setHex(c.c)); } chips = chips.filter(c => c.t > 0);
   const fy = heightAt(FIRE.x, FIRE.z); for (let i = 0; i < 5; i++) { const f = 0.75 + Math.sin(time * (7 + i * 1.7) + i) * 0.25; im.flame.push(mat4(out, FIRE.x + Math.sin(i * 2.4) * 0.14, fy + 0.2 + f * 0.3, FIRE.z + Math.cos(i * 2.4) * 0.14, 0, i, Math.sin(time * 3 + i) * 0.1, 0.34, f * 0.75, 0.34), col.setHex([0xff7a1a, 0xffb52e, 0xff5a10][i % 3])); }
   fire.position.set(FIRE.x, fy + 0.9, FIRE.z); fire.intensity = (3 + night.value * 22) * (0.9 + Math.sin(time * 11) * 0.06 + Math.sin(time * 17) * 0.05);

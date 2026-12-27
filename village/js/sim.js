@@ -252,18 +252,18 @@ export function refreshNav() {
   buildNav(soft, hard, 14, roadZ(14)); navDirty = false; navT = G.time;
 }
 function* walk(v, x, z, near = 0.6) {
-  let mx = v.x, mz = v.z, mt = 0, way = null, i = 0, ver = 0, stuck = 0, tries = 0, ghost = 0; v.anim = 'walk';
+  if (v.anim !== 'walk') v.pace = 0.25; let mx = v.x, mz = v.z, mt = 0, way = null, i = 0, ver = 0, stuck = 0, tries = 0, ghost = 0; v.anim = 'walk';
   while (Math.hypot(x - v.x, z - v.z) >= near) {
     if (!nav.ver) refreshNav();
     if (way && ver !== nav.ver) { ver = nav.ver; let ax = v.x, az = v.z; for (let k = i; k < way.pts.length; k++) { const [bx, bz] = way.pts[k]; if (!clear(ax, az, bx, bz, 254)) { way = null; break; } ax = bx; az = bz; } } // something was built across the way
     if (!way) { way = route(v.x, v.z, x, z); i = 0; ver = nav.ver; }
     const [tx, tz] = way.pts[i], last = i === way.pts.length - 1, dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz); if (d < (last ? 0.12 : 0.2)) { if (last) break; i++; continue; }
     if (last && d < 1) { let taken = false; others(o => { if (o !== v && o.anim !== 'walk' && Math.hypot(o.x - tx, o.z - tz) < 0.4 && Math.hypot(o.x - v.x, o.z - v.z) < 0.7) taken = true; }); if (taken) break; } // someone is standing there already, so beside them will do
-    const a = d < 0.35 && !last ? Math.atan2(dx, dz) : sidestep(v, Math.atan2(dx, dz), tx, tz), s = Math.min(d, (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (v.hungry ? 0.7 : 1) * (0.85 + 0.3 * v.mood / 100) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
+    const a = d < 0.35 && !last ? Math.atan2(dx, dz) : sidestep(v, Math.atan2(dx, dz), tx, tz), sp = v.pace = (v.pace || 0) + (1 - (v.pace || 0)) * Math.min(1, v.dt * 7), s = Math.min(d, sp * (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (v.hungry ? 0.7 : 1) * (0.85 + 0.3 * v.mood / 100) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
     if (ghost > 0) ghost -= v.dt; else if (!(way.out && valueAt(v.x, v.z) === 255)) pushOut(v, 0.28); // a walled-in villager may climb out
     if (Math.hypot(v.x - mx, v.z - mz) > 0.6) { mx = v.x; mz = v.z; mt = 0; } else if ((mt += v.dt) > 1) { v.squeeze = 1.5; mt = 0; } // dancing about in front of someone: just squeeze past
     if (Math.hypot(tx - v.x, tz - v.z) > d - s * 0.4) { if ((stuck += v.dt) > 0.6) { stuck = 0; way = null; v.squeeze = 1.5; if (++tries > 3) { ghost = 1; tries = 0; G.stats.ghosts = (G.stats.ghosts || 0) + 1; } } } else stuck = Math.max(0, stuck - v.dt * 0.5);
-    let da = a - v.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); v.ang += da * Math.min(1, v.dt * 8); v.phase += s * 3.9; learn(v, 'athletics', s * 0.006); if (v.carry) learn(v, 'strength', s * 0.025); yield;
+    let da = a - v.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); v.ang += da * Math.min(1, v.dt * 8); { const want = clamp(0.7 + 0.31 * s / (v.dt || 0.05), 0.7, 1.55); v.stride = (v.stride || want) + (want - (v.stride || want)) * Math.min(1, v.dt * 5); v.phase += s * 6.2832 / v.stride; } learn(v, 'athletics', s * 0.006); if (v.carry) learn(v, 'strength', s * 0.025); yield;
   } v.anim = 'idle';
 }
 // ---------- making way for each other ----------
