@@ -42,29 +42,31 @@ function roof(w, d, y, rise, rows, res, mat, over = 0.45, z0 = 0) {
   const a = Math.atan2(rise, d / 2), slope = (d / 2) / Math.cos(a) + over, rl = slope / rows;
   return [1, -1].map(s => part(Array.from({ length: rows }, (_, i) => {
     const t = slope - (i + 0.5) * rl; // from the eave up to the ridge
-    return pc(res, box(mat, w + over * 1.6, 0.07, rl + 0.09, 0, y + rise - Math.sin(a) * t + 0.09, z0 + s * Math.cos(a) * t, { rx: s * (a - 0.05) }));
+    return pc(res, box(mat, w + over * 1.6, 0.07, rl + 0.09, 0, y + rise - Math.sin(a) * t + 0.09, z0 + s * Math.cos(a) * t, { rx: s * (a - 0.05) }), ...(i ? [] : [-1, 1].map(k => box('plank', 0.07, 0.22, slope + 0.06, k * (w / 2 + over * 0.8), y + rise - Math.sin(a) * slope / 2 + 0.05, z0 + s * Math.cos(a) * slope / 2, { rx: s * a }))));
   })));
 }
 function gables(o, y, rise, rows, res, mat) {
   return [-1, 1].map(s => part(Array.from({ length: rows }, (_, i) => {
-    const f = 1 - (i + 0.45) / rows;
-    return pc(res, box(mat, o.d * f, rise / rows - 0.012, o.thick || 0.09, s * o.w / 2, y + (i + 0.5) * rise / rows, 0, { ry: Q, c: o.wallTint ? TINT : 0 }));
+    return pc(res, ...[0, 1, 2].map(k => { const t = i + (k + 0.5) / 3; return box(mat, o.d * (1 - (t + 0.1) / rows), rise / rows / 3 - (mat === 'plank' ? 0.008 : 0), o.thick || 0.09, s * o.w / 2, y + t * rise / rows, 0, { ry: Q, c: o.wallTint ? TINT : 0 }); }));
   })));
 }
-function windowPiece(side, W, D, u, y, w, h, res = 'plank') {
-  const at = (du, off = 0.02) => onSide(side, W, D, u + du, off), c = at(0), b = [box('glass', w, h, 0.05, c.x, y, c.z, { ry: c.ry })];
+// The frame, sill and shutters stand proud of the wall, however thick it is.
+function windowPiece(side, W, D, u, y, w, h, res = 'plank', thick = 0.09) {
+  const at = (du, off = 0.02) => onSide(side, W, D, u + du, off + (off > 0.06 ? thick / 2 - 0.045 : 0)), c = at(0), b = [box('glass', w, h, 0.05, c.x, y, c.z, { ry: c.ry })];
   const f = at(0, 0.09);
   for (const s of [-1, 1]) {
     b.push(box('plank', w + 0.2, 0.1, 0.1, f.x, y + s * h / 2, f.z, { ry: f.ry }));
     const p = at(s * w / 2, 0.09); b.push(box('plank', h, 0.1, 0.1, p.x, y, p.z, { rz: Q, ry: p.ry }));
   }
+  for (const s of [-1, 1]) { const p = at(s * (w / 2 + 0.3), 0.09); b.push(box('plank', 0.4, h + 0.06, 0.05, p.x, y, p.z, { ry: p.ry, c: TINT })); for (const k of [-0.28, 0.28]) { const e = at(s * (w / 2 + 0.3), 0.125); b.push(box('plank', 0.36, 0.08, 0.03, e.x, y + k * h, e.z, { ry: e.ry })); } }
+  const sill = at(0, 0.14); b.push(box('plank', w + 0.3, 0.07, 0.22, sill.x, y - h / 2 - 0.06, sill.z, { ry: sill.ry }));
   b.push(box('plank', h, 0.04, 0.05, at(0, 0.06).x, y, at(0, 0.06).z, { rz: Q, ry: c.ry }));
   return pc(res, ...b);
 }
 const sacking = (side, W, D, u, y) => { const p = onSide(side, W, D, u, 0.02); return pc('plank', box('cloth', 1, 1.08, 0.03, p.x, y - 0.04, p.z, { ry: p.ry, rz: 0.04, c: 0xa38c60 }), box('cloth', 0.35, 0.4, 0.045, p.x, y - 0.2, p.z, { ry: p.ry, rz: -0.12, c: 0x7d6a48 })); };
 const door = (x, z, w = 1.1, h = 2.05, y = 0.18) => part([
   pc('plank', box('plank', h, 0.1, 0.14, x - w / 2, y + h / 2, z + 0.06, { rz: Q }), box('plank', h, 0.1, 0.14, x + w / 2, y + h / 2, z + 0.06, { rz: Q }), box('plank', w + 0.2, 0.12, 0.14, x, y + h, z + 0.06)),
-  pc('plank', box('plank', h - 0.05, 0.06, w - 0.06, x + w / 2 + 0.1, y + h / 2, z + w / 2 + 0.08, { rz: Q, c: TINT }), box('metal', 0.08, 0.08, 0.08, x + w / 2 + 0.04, y + 1, z + w - 0.05)),
+  pc('plank', box('plank', h - 0.05, 0.06, w - 0.06, x + w / 2 + 0.1, y + h / 2, z + w / 2 + 0.08, { rz: Q, c: TINT }), ...[0.35, 1.65].map(k => box('plank', 0.05, 0.14, w - 0.1, x + w / 2 + 0.06, y + k, z + w / 2 + 0.08)), box('ball', 0.09, 0.09, 0.09, x + w / 2 + 0.03, y + 1, z + w - 0.05, { c: 0x707880 })),
 ]);
 const boards = (w, d, y, n) => part(Array.from({ length: n }, (_, i) => pc('plank', box('plank', w, 0.08, d / n - 0.015, 0, y, -d / 2 + (i + 0.5) * d / n))));
 
@@ -87,7 +89,7 @@ function house(o) {
     for (const [side, us] of Object.entries(o.windows)) for (const u of us) {
       if (!f && side === 'front' && Math.abs(u) < doorW) continue;
       holes[side].push([u - 0.45, u + 0.45, 0.85, 1.85]);
-      wins.push(o.rough ? sacking(side, w, d, u, y + 1.35) : windowPiece(side, w, d, u, y + 1.35, 0.9, 1));
+      wins.push(o.rough ? sacking(side, w, d, u, y + 1.35) : windowPiece(side, w, d, u, y + 1.35, 0.9, 1, 'plank', th));
     }
     const upper = f && o.upper;
     st.push(stage(floors > 1 ? `Build the walls, floor ${f + 1}` : 'Board up the walls', ...['front', 'back', 'left', 'right'].map(s =>
@@ -109,10 +111,10 @@ const awning = (x, z) => [
   part([-1, 1].flatMap(a => [-1, 1].map(b => pc('plank', post('plank', b > 0 ? 2.1 : 2.6, 0.1, x + a * 1.2, 0, z + b * 0.8))))),
   part([pc('plank', box('plank', 2.5, 0.07, 1, x, 0.95, z + 0.3), box('plank', 2.5, 0.8, 0.06, x, 0.5, z + 0.8)),
     pc('plank', ...[0, 1, 2, 3, 4].map(i => box('cloth', 0.54, 0.05, 2.1, x - 1.08 + i * 0.54, 2.38, z + 0.05, { rx: 0.29, c: i % 2 ? 0 : TINT }))),
-    pc('plank', ...[0, 1, 2, 3, 4, 5].map(i => box('cloth', 0.24, 0.2, 0.24, x - 0.95 + i * 0.38, 1.08, z + 0.3, { ry: i, c: [0xc8402c, 0xe0a030, 0x6d9a3a][i % 3] })))], [[x - 1.25, x + 1.25, z - 0.2, z + 0.85]]),
+    pc('plank', ...[0, 1, 2, 3, 4, 5].map(i => box('fruit', 0.36, 0.24, 0.36, x - 0.95 + i * 0.38, 1.1, z + 0.3, { ry: i, c: [0xc8402c, 0xe0a030, 0x7aac40][i % 3] })))], [[x - 1.25, x + 1.25, z - 0.2, z + 0.85]]),
 ];
 const crops = () => Array.from({ length: 6 }, (_, i) => part([
-  pc('plank', box('soil', 9, 0.22, 0.8, 0, 0.06, -3 + i * 1.2), ...Array.from({ length: 11 }, (_, k) => box('leaf', 0.32, 0.45 + (k * 7 % 5) * 0.05, 0.32, -4.1 + k * 0.82, 0.36, -3 + i * 1.2, { ry: k * 1.3, rx: 0.2, c: i % 2 ? 0xd9b44a : 0x6fa03c })))]));
+  pc('plank', box('soil', 9, 0.22, 0.8, 0, 0.06, -3 + i * 1.2), ...Array.from({ length: 11 }, (_, k) => i % 2 ? box('wheat', 0.62, 0.8 + (k * 7 % 5) * 0.05, 0.62, -4.1 + k * 0.82, 0.54, -3 + i * 1.2, { ry: k * 1.3, c: 0xe0bc58 }) : box('crop', 0.68, 0.42 + (k * 7 % 5) * 0.03, 0.68, -4.1 + k * 0.82, 0.36, -3 + i * 1.2, { ry: k * 1.3, c: 0x74a83e })))]));
 const ring = (n, r, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, r));
 
 const HOUSE = { w: 6, d: 5 };
@@ -123,17 +125,17 @@ export const BP = {
     make: () => [stage('Fence the field', ...[-1, 1].map(s => part([0, 1].map(k => pc('log', ...[0, 1, 2].map(i => post('bark', 1, 0.14, -5 + (i + k * 3) * 2, 0, s * 4)), box('bark', s > 0 ? 4 : 5, 0.1, 0.1, s > 0 ? -3 + k * 6 : -2.5 + k * 5, 0.75, s * 4)))))), stage('Dig and plant the rows', ...crops())] },
   store: { name: 'Storehouse', text: 'Room for 100 more of everything, and a second place to drop things off.', tier: 1, w: 7, d: 5, store: 100,
     make: () => house({ w: 7, d: 5, h: 2.7, row: 0.34, res: 'plank', mat: 'plank', rise: 2.1, windows: {}, doorW: 1.8,
-      extra: stage('Stack the crates', part([-2, 0, 2].map(x => pc('plank', box('plank', 1, 0.9, 1, x, 0.65, -1.6), box('plank', 0.8, 0.7, 0.8, x + 0.1, 1.45, -1.6))))) }) },
+      extra: stage('Stack the crates', part([-2, 0, 2].map(x => pc('plank', box('crate', 1, 0.9, 1, x, 0.65, -1.6, { c: 0xc89a62 }), box('crate', 0.8, 0.7, 0.8, x + 0.1, 1.45, -1.6, { ry: x * 0.1, c: 0xb8864e }))))) }) },
   well: { name: 'Well', text: 'Clean water. A hamlet needs one to become a village.', tier: 2, w: 3, d: 3,
     make: () => [stage('Lay the stone ring', ...[0.15, 0.45, 0.75].map(y => part(ring(6, 0.95, (a, r) => pc('stone', box('stone', 1.12, 0.31, 0.3, Math.sin(a) * r, y, Math.cos(a) * r, { ry: a }))), [[-1.1, 1.1, -1.1, 1.1]]))),
       stage('Roof the well', part([pc('log', post('bark', 2.5, 0.15, -1.1, 0, 0)), pc('log', post('bark', 2.5, 0.15, 1.1, 0, 0), box('bark', 2.4, 0.16, 0.16, 0, 1.75, 0), box('water', 1.6, 0.04, 1.6, 0, 0.5, 0))]), ...roof(2.4, 2, 2.3, 0.8, 3, 'plank', 'shingle', 0.2))] },
   sawmill: { name: 'Sawmill', text: 'Sawyers cut planks three times faster here.', tier: 2, w: 8, d: 5, slots: ['sawyer', 4],
     make: () => [stage('Set the posts', part([-1, 0, 1].flatMap(a => [-1, 1].map(b => pc('log', post('bark', 2.9, 0.26, a * 3.7, 0, b * 2.2)))))),
       stage('Put on the roof', part([pc('log', box('bark', 8, 0.22, 0.22, 0, 2.85, 2.2)), pc('log', box('bark', 8, 0.22, 0.22, 0, 2.85, -2.2))]), ...roof(8, 4.6, 2.85, 1.6, 7, 'plank', 'shingle')),
-      stage('Fit the saw bench', part([pc('plank', box('plank', 5, 0.12, 1.1, 0, 0.9, 0)), pc('plank', ...[-2, 0, 2].map(x => box('plank', 0.8, 0.1, 0.9, x, 0.45, 0, { rz: Q }))), pc('stone', box('metal', 1.1, 1.1, 0.03, 0.4, 1.05, 0), box('metal', 1.1, 1.1, 0.03, 0.4, 1.05, 0, { rz: 0.78 })), pc('log', box('bark', 2.4, 0.36, 0.36, -1.4, 1.14, 0))], [[-2.5, 2.5, -0.55, 0.55]]))] },
+      stage('Fit the saw bench', part([pc('plank', box('plank', 5, 0.12, 1.1, 0, 0.9, 0)), pc('plank', ...[-2, 0, 2].map(x => box('plank', 0.8, 0.1, 0.9, x, 0.45, 0, { rz: Q }))), pc('stone', box('saw', 1.2, 1.2, 0.04, 0.4, 1.05, 0)), pc('log', box('bark', 2.4, 0.36, 0.36, -1.4, 1.14, 0))], [[-2.5, 2.5, -0.55, 0.55]]))] },
   tavern: { name: 'Tavern', text: 'Ale and company. Everyone is happier, and you can earn coins behind the bar.', tier: 2, w: 8, d: 6, slots: ['innkeeper', 2],
     make: () => house({ w: 8, d: 6, h: 2.7, row: 0.34, res: 'plank', mat: 'plank', rise: 2.3, windows: { front: [-2.6, 2.6], left: [0], right: [0] }, doorW: 1.4, chimney: 'stone',
-      extra: stage('Fit out the bar', part([pc('plank', box('plank', 4.4, 1, 0.12, -1, 0.7, -1.1), box('plank', 4.6, 0.09, 0.7, -1, 1.24, -1.2)), pc('log', ...[-2.6, -1.6, -0.6, 0.4].map(x => box('bark', 0.8, 0.75, 0.75, x, 0.62, -2.4, { ry: Q })))], [[-3.2, 1.2, -1.5, -0.95]]),
+      extra: stage('Fit out the bar', part([pc('plank', box('plank', 4.4, 1, 0.12, -1, 0.7, -1.1), box('plank', 4.6, 0.09, 0.7, -1, 1.24, -1.2)), pc('log', ...[-2.6, -1.6, -0.6, 0.4].map(x => box('barrel', 0.74, 0.85, 0.74, x, 0.6, -2.4, { rx: Q, c: 0xb07a48 })))], [[-3.2, 1.2, -1.5, -0.95]]),
         part([pc('plank', ...[-2.4, 2.4].flatMap(x => [box('plank', 1.3, 0.08, 0.9, x, 0.95, 1.4), box('plank', 0.7, 0.14, 0.14, x, 0.58, 1.4, { rz: Q }), box('plank', 1.2, 0.07, 0.3, x, 0.6, 2.2), box('plank', 1.2, 0.07, 0.3, x, 0.6, 0.6)])), pc('plank', box('plank', 1.1, 0.09, 0.09, -1.4, 2.6, 3.5, { ry: Q }), box('plank', 0.9, 0.6, 0.06, -1.4, 2.2, 3.6, { ry: Q, c: TINT }), box('glow', 0.2, 0.28, 0.2, 1.5, 2.3, 3.2))])) }) },
   quarry: { name: 'Quarry', text: 'A stone face that never runs out. Work for 4 masons.', tier: 2, w: 9, d: 8, slots: ['mason', 4],
     make: () => [stage('Open up the rock', part([0, 1, 2, 3].map(i => pc('plank', box('rock', 2.4, 1.6 + (i % 2) * 0.9, 2, -3.2 + i * 2.15, 0.7, -2.8, { ry: i * 0.2 - 0.3 }), box('rock', 1.8, 0.9, 1.3, -3 + i * 2, 0.3, -1.3, { ry: i })))), part([pc('plank', box('soil', 8.4, 0.08, 6, 0, 0.03, 0.6))])),
@@ -141,14 +143,14 @@ export const BP = {
   cottage: { name: 'Stone cottage', text: 'Warm stone walls and a chimney. Home for 4.', tier: 2, w: 6, d: 5, cap: 4, rent: 4, up: 'townhouse',
     make: () => house({ ...HOUSE, h: 2.5, row: 0.42, thick: 0.24, res: 'stone', mat: 'stone', gres: 'plank', gmat: 'plaster', wallTint: 0, rise: 2.4, foundation: 1, chimney: 'stone', windows: { front: [-2, 2], back: [-1.5, 1.5], left: [0], right: [1.2] }, beds: 2 }) },
   lamp: { name: 'Street lantern', text: 'Lights the streets after dark.', tier: 2, w: 1, d: 1, small: 1, light: 2.6,
-    make: () => [stage('Set the post', part([pc('log', post('bark', 2.5, 0.13, 0, 0, 0)), pc('plank', box('glow', 0.26, 0.36, 0.26, 0, 2.68, 0), box('metal', 0.42, 0.07, 0.42, 0, 2.9, 0), box('metal', 0.34, 0.05, 0.34, 0, 2.48, 0))], [[-0.1, 0.1, -0.1, 0.1]]))] },
+    make: () => [stage('Set the post', part([pc('log', post('bark', 2.5, 0.13, 0, 0, 0)), pc('plank', box('bulb', 0.28, 0.38, 0.28, 0, 2.7, 0), box('cap', 0.48, 0.22, 0.48, 0, 2.98, 0, { c: 0x707880 }), box('cyl', 0.3, 0.05, 0.3, 0, 2.5, 0, { c: 0x707880 }), box('cone', 0.34, 0.22, 0.34, 0, 0.1, 0, { c: 0x8a5a38 }))], [[-0.1, 0.1, -0.1, 0.1]]))] },
   path: { name: 'Cobbled path', text: 'One 3 m square of street. Stays in hand so you can lay a whole road.', tier: 2, w: 3, d: 3, small: 1, flat: 1,
     make: () => [stage('Lay the cobbles', part([0, 1].map(k => pc('stone', ...Array.from({ length: 8 }, (_, i) => { const n = i * 2 + k, a = n % 4, b = n >> 2; return box('stone', 0.72, 0.16, 0.72, -1.125 + a * 0.75, 0.02, -1.125 + b * 0.75, { c: [0xd8d2c4, 0xc4beb2, 0xe6dfcf][(n * 7) % 3] }); })))))] },
   market: { name: 'Market', text: 'Traders bring in coins. A village needs one to become a town.', tier: 3, w: 9, d: 7, slots: ['trader', 4],
     make: () => [stage('Set up the stalls', ...[[-2.9, -1.6], [0, -1.6], [2.9, -1.6]].flatMap(([x, z]) => awning(x, z))), stage('Pave the square', ...[0, 1].map(j => part([0, 1, 2].map(i => pc('stone', box('stone', 2.9, 0.12, 1.7, -2.95 + i * 2.95, 0.04, 0.9 + j * 1.75))))))] },
   smith: { name: 'Blacksmith', text: 'Better tools: you and every worker go half as fast again.', tier: 3, w: 7, d: 5, coins: 20,
     make: () => house({ w: 7, d: 5, h: 2.6, row: 0.43, thick: 0.24, res: 'stone', mat: 'stone', gres: 'plank', gmat: 'plank', rise: 1.9, foundation: 1, chimney: 'stone', windows: { left: [0], back: [-1.5, 1.5] }, doorW: 1.8,
-      extra: stage('Set the forge', part([pc('stone', box('stone', 1.6, 0.9, 1.2, 2.2, 0.6, -1.5), box('glow', 1.1, 0.1, 0.7, 2.2, 1.08, -1.5, { c: 0xff6a20 })), pc('log', box('bark', 0.6, 0.5, 0.5, 0, 0.45, -0.8, { rz: Q }), box('metal', 0.9, 0.22, 0.3, 0, 0.88, -0.8))])) }) },
+      extra: stage('Set the forge', part([pc('stone', box('stone', 1.6, 0.9, 1.2, 2.2, 0.6, -1.5), box('glow', 1.1, 0.1, 0.7, 2.2, 1.08, -1.5, { c: 0xff6a20 }), box('flame', 0.9, 0.5, 0.6, 2.2, 1.3, -1.5, { c: 0xff7a28 })), pc('log', box('bark', 0.6, 0.5, 0.5, 0, 0.45, -0.8, { rz: Q }), box('anvil', 0.95, 0.42, 0.32, 0, 0.94, -0.8))])) }) },
   kiln: { name: 'Brickworks', text: 'Fires stone and logs into bricks. Work for 4.', tier: 3, w: 7, d: 6, coins: 10, slots: ['brickmaker', 4],
     make: () => [stage('Build the kiln', ...[0, 1, 2, 3].map(j => part(ring(6, 1.75 - j * 0.32, (a, r) => pc('stone', box('brick', r * 1.17, 0.7, 0.5, -1 + Math.sin(a) * r, 0.35 + j * 0.68, -0.4 + Math.cos(a) * r, { ry: a }))), j ? [] : [[-2.9, 0.9, -2.3, 1.5]]))),
       stage('Raise the chimney', part([0, 1, 2, 3].map(i => pc('stone', box('brick', 0.8 - i * 0.06, 0.9, 0.8 - i * 0.06, -1, 3 + i * 0.88, -0.4)))), part([pc('plank', box('brick', 1.6, 0.8, 0.9, 2.5, 0.4, 0)), pc('plank', box('brick', 1.2, 0.6, 0.8, 2.5, 1.1, 0))], [[1.7, 3.3, -0.5, 0.5]]))] },

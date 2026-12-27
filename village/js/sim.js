@@ -2,6 +2,7 @@
 import { SKILLS, JOB_SKILL, RENTS, levelAt, lvl, xpFor, carryScale, paceScale, rank } from './skills.js';
 import { BP, TIERS, JOBS, stagesOf, TINT } from './blueprints.js';
 import { LEVEL_COINS } from './levels.js';
+import { geoOf, GEO } from './shapes.js';
 import { nav, initNav, buildNav, route, clear, valueAt } from './nav.js';
 import { T, Pool, M, boxGeo, logGeo, mat4 } from './gfx.js';
 import { W, heightAt, levelFor, clearGrass, drawTree, drawRock, drawBush, roadZ, WATER, JETTY } from './world.js';
@@ -32,7 +33,8 @@ const load_ = (v, r, n) => Math.round(n * carryScale(lvl(v, 'strength')));
 
 export const pools = {};
 export function initSim(scene) {
-  for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, boxGeo, M[k], { plank: 16000, shingle: 5000, stone: 9000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
+  for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, geoOf(k), M[k], { plank: 16000, shingle: 5000, stone: 9000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
+  for (const k in GEO) pools[k] ??= new Pool(scene, GEO[k], M[k], ['books', 'flower', 'cyl', 'crop', 'wheat', 'pot'].includes(k) ? 2600 : 1000);
   pools.bark = new Pool(scene, logGeo, M.bark, 4000);
   for (const r of RES) G.stock[r] = 0;
 }
@@ -188,7 +190,7 @@ let navDirty = true, navT = 0;
 function changed(b) { b.nav = null; navDirty = true; }
 function footprint(b) { // everything in this building that stands between knee and head height
   if (b.nav) return b.nav; const out = []; if (!BP[b.type].flat) for (const s of stagesOf(b.type)) for (const p of s.parts) if (live(b, p)) for (let i = 0; i < b.n[p.i]; i++) for (const q of p.pieces[i].b) {
-    if (q[0] === 'leaf' || q[0] === 'soil') continue; const e = boxMatrix(b, q, false, out4).elements, half = k => (Math.abs(e[k]) + Math.abs(e[4 + k]) + Math.abs(e[8 + k])) / 2, y = e[13] - b.y, h = half(1); if (y + h < 0.42 || y - h > 1.6) continue;
+    if (['soil', 'crop', 'wheat', 'flower', 'crown'].includes(q[0])) continue; const e = boxMatrix(b, q, false, out4).elements, half = k => (Math.abs(e[k]) + Math.abs(e[4 + k]) + Math.abs(e[8 + k])) / 2, y = e[13] - b.y, h = half(1); if (y + h < 0.42 || y - h > 1.6) continue;
     const w = half(0) + 0.22, d = half(2) + 0.22; out.push([e[12] - w, e[12] + w, e[14] - d, e[14] + d]);
   } return b.nav = out;
 }
@@ -201,24 +203,43 @@ export function refreshNav() {
   buildNav(soft, hard, 14, roadZ(14)); navDirty = false; navT = G.time;
 }
 function* walk(v, x, z, near = 0.6) {
-  let way = null, i = 0, ver = 0, stuck = 0, tries = 0, ghost = 0; v.anim = 'walk';
+  let mx = v.x, mz = v.z, mt = 0, way = null, i = 0, ver = 0, stuck = 0, tries = 0, ghost = 0; v.anim = 'walk';
   while (Math.hypot(x - v.x, z - v.z) >= near) {
     if (!nav.ver) refreshNav();
     if (way && ver !== nav.ver) { ver = nav.ver; let ax = v.x, az = v.z; for (let k = i; k < way.pts.length; k++) { const [bx, bz] = way.pts[k]; if (!clear(ax, az, bx, bz, 254)) { way = null; break; } ax = bx; az = bz; } } // something was built across the way
     if (!way) { way = route(v.x, v.z, x, z); i = 0; ver = nav.ver; }
     const [tx, tz] = way.pts[i], last = i === way.pts.length - 1, dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz); if (d < (last ? 0.12 : 0.2)) { if (last) break; i++; continue; }
-    const a = Math.atan2(dx, dz), s = Math.min(d, (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (G.hungry ? 0.7 : 1) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
+    if (last && d < 1) { let taken = false; others(o => { if (o !== v && o.anim !== 'walk' && Math.hypot(o.x - tx, o.z - tz) < 0.4 && Math.hypot(o.x - v.x, o.z - v.z) < 0.7) taken = true; }); if (taken) break; } // someone is standing there already, so beside them will do
+    const a = d < 0.35 && !last ? Math.atan2(dx, dz) : sidestep(v, Math.atan2(dx, dz), tx, tz), s = Math.min(d, (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (G.hungry ? 0.7 : 1) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
     if (ghost > 0) ghost -= v.dt; else if (!(way.out && valueAt(v.x, v.z) === 255)) pushOut(v, 0.28); // a walled-in villager may climb out
-    if (Math.hypot(tx - v.x, tz - v.z) > d - s * 0.4) { if ((stuck += v.dt) > 0.6) { stuck = 0; way = null; if (++tries > 3) { ghost = 1; tries = 0; G.stats.ghosts = (G.stats.ghosts || 0) + 1; } } } else stuck = Math.max(0, stuck - v.dt * 0.5);
+    if (Math.hypot(v.x - mx, v.z - mz) > 0.6) { mx = v.x; mz = v.z; mt = 0; } else if ((mt += v.dt) > 1) { v.squeeze = 1.5; mt = 0; } // dancing about in front of someone: just squeeze past
+    if (Math.hypot(tx - v.x, tz - v.z) > d - s * 0.4) { if ((stuck += v.dt) > 0.6) { stuck = 0; way = null; v.squeeze = 1.5; if (++tries > 3) { ghost = 1; tries = 0; G.stats.ghosts = (G.stats.ghosts || 0) + 1; } } } else stuck = Math.max(0, stuck - v.dt * 0.5);
     let da = a - v.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); v.ang += da * Math.min(1, v.dt * 8); v.phase += s * 2.6; learn(v, 'athletics', s * 0.006); if (v.carry) learn(v, 'strength', s * 0.025); yield;
   } v.anim = 'idle';
+}
+// ---------- making way for each other ----------
+const others = f => { for (const o of G.people) if (!o.hidden) f(o); if (G.playerAt) f(G.playerAt); };
+function sidestep(v, a, x, z) { // the heading to take so as not to walk into anyone, given the heading you want
+  if (v.squeeze > 0) return a; const fx = Math.sin(a), fz = Math.cos(a); let turn = 0, close = 1.7;
+  others(o => { if (o === v) return; const dx = o.x - v.x, dz = o.z - v.z, on = dx * fx + dz * fz; if (on < 0.05 || on > close) return; const off = dx * fz - dz * fx; if (Math.abs(off) > 0.6 || Math.hypot(o.x - x, o.z - z) < 0.35 && on > 0.9) return;
+    if (o.anim === 'walk' && Math.cos(o.ang - a) > 0.6 && on > 0.7) return; // walking the same way: just follow
+    close = on; turn = (off > 0.12 ? -1 : 1) * (0.35 + 0.75 * (1 - on / 1.7)); }); // positive is to your left; head-on, everyone keeps to the same side
+  if (!turn) return a; const ok = t => valueAt(v.x + Math.sin(a + t) * 0.55, v.z + Math.cos(a + t) * 0.55) !== 255; return ok(turn) ? a + turn : ok(-turn) ? a - turn : a;
+}
+function makeRoom(dt) { // nobody stands inside anybody else
+  const list = G.people.filter(v => !v.hidden), R = 0.52; if (G.playerAt) list.push(G.playerAt);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j]; let dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; let d = Math.hypot(dx, dz); if (d >= R) continue; if (d < 0.01) { dx = Math.sin(a.id); dz = Math.cos(a.id); d = 1; }
+    const push = (R - Math.min(d, R)) * Math.min(1, dt * 7), wa = a === G.playerAt ? 0 : a.anim === 'walk' ? 1 : 0.35, wb = b === G.playerAt ? 0 : b.anim === 'walk' ? 1 : 0.35, w = wa + wb || 1;
+    for (const [p, k] of [[a, -wa / w], [b, wb / w]]) { if (!k || p.squeeze > 0) continue; const x = p.x + dx / d * push * k, z = p.z + dz / d * push * k; if (valueAt(x, z) !== 255 || valueAt(p.x, p.z) === 255) { p.x = x; p.z = z; pushOut(p, 0.28); } }
+  }
 }
 function* wait(v, sec, anim = 'idle', at) { v.anim = anim; if (at) v.ang = Math.atan2(at.x - v.x, at.z - v.z); for (let t = 0; t < sec; t += v.dt) yield; v.anim = 'idle'; }
 function* toil(v, sec, anim, at, sound, beat = 0.9) { // work with a sound on every beat
   let n = 0; v.anim = anim; v.ang = Math.atan2(at.x - v.x, at.z - v.z); const sp = rate(v), sk = JOB_SKILL[v.job];
   for (let t = 0; t < sec; t += v.dt * sp) { if (sk) learn(v, sk, v.dt * 0.2); if (t > (n + 0.6) * beat) { n++; cue(sound, { x: at.x, y: heightAt(at.x, at.z) + 1, z: at.z, far: 1 }); } yield; } v.anim = 'idle';
 }
-function spot(f) { let p = f(); for (let i = 0; i < 12 && valueAt(...p) > 0; i++) p = f(); return p; } // somewhere clear to stand, if there is one
+function spot(f) { let p = f(); const bad = p => { let b = valueAt(...p) > 0; others(o => { if (Math.hypot(o.x - p[0], o.z - p[1]) < 0.8) b = true; }); return b; }; for (let i = 0; i < 12 && bad(p); i++) p = f(); return p; } // somewhere clear to stand, if there is one
 function* deliver(v) {
   if (!v.carry) return; const p = nearestDrop(v, v.carry.r); yield* walk(v, p.x, p.z, 1.3); yield* wait(v, 0.4, 'bend', p); addStock(v.carry.r, v.carry.n); v.carry = null;
 }
@@ -324,7 +345,7 @@ export function step(dt) {
   G.time += dt; const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
   updateTrees(dt); if ((G.autoT = (G.autoT || 0) + dt) > 3) { G.autoT = 0; if (G.buildings.filter(isSite).length < 4) { const b = G.buildings.filter(b => b.auto && b.done && !levelProblem(b)).sort((a, c) => a.lv - c.lv)[0]; if (b) startLevel(b); } }
   if (navDirty && G.time - navT > 1.5 || G.time - navT > 30) refreshNav(); // felled trees and mined boulders are picked up now and then
-  for (const v of G.people) { v.dt = dt; v.t += dt; v.gen.next(); }
+  for (const v of G.people) { v.dt = dt; v.t += dt; if (v.squeeze > 0) v.squeeze -= dt; v.gen.next(); } makeRoom(dt);
   const free = beds() - G.people.length;
   if (free > 0 && !isNight() && G.hour < 19 && !G.hungry) { G.arrive -= dt; if (G.arrive <= 0) {
     const n = Math.min(free, 1 + (G.tier > 2 ? 1 : 0) + (free / 5 | 0)), enough = G.people.length < 2 || G.stock.food >= G.people.length + n;

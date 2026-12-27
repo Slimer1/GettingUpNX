@@ -1,5 +1,6 @@
 // The player: looking, walking, carrying, chopping, sawing and nailing. Runs the frame loop.
-import { T, M, initMaterials, night, wind, boxGeo, logGeo } from './gfx.js';
+import { T, M, initMaterials, night, wind, boxGeo, logGeo, quality as Q0 } from './gfx.js';
+import { GEO, initShapes } from './shapes.js';
 import { SKILLS, GIGS, lvl, levelAt, carryScale, paceScale } from './skills.js';
 import { W, JETTY, initWorld, heightAt, updateSky, setShadow, EDGE, WATER } from './world.js';
 import { BP, stagesOf } from './blueprints.js';
@@ -18,7 +19,7 @@ const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: ui.q === 'h
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(72, 1, 0.05, 700); cam.rotation.order = 'YXZ'; scene.add(cam);
 let scale = 1; function quality() { renderer.setPixelRatio(Math.min(devicePixelRatio, ui.q === 'high' ? 1.75 : 1.1) * scale); setShadow(ui.q === 'high' ? 2048 : 1024); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 84 : 72; cam.updateProjectionMatrix(); }
-initMaterials(); initWorld(scene, ui.q === 'low'); S.initSim(scene); initScene(scene); initUi(); quality(); addEventListener('resize', resize);
+Q0.fine = ui.q !== 'low'; initMaterials(); initShapes(); initWorld(scene, ui.q === 'low'); S.initSim(scene); initScene(scene); initUi(); quality(); addEventListener('resize', resize);
 let saved = null; try { const s = JSON.parse(store.get(KEY)); if (s?.v === 1) { S.load(s); saved = s; } } catch (e) { console.warn('Could not read the save', e); }
 
 // ---------- the player ----------
@@ -27,17 +28,18 @@ const K = {}, input = { hit: false, use: false, usePress: false, mx: 0, mz: 0, r
 const eye = new T.Vector3(), dir = new T.Vector3(), V = new T.Vector3();
 const tools = {}; { const hand = new T.Group(); cam.add(hand); tools.hand = hand;
   const plankM = new T.MeshStandardMaterial({ color: 0xa87444, roughness: 0.9 }), skin = new T.MeshStandardMaterial({ color: 0xd9a47a, roughness: 1 }), sleeve = new T.MeshStandardMaterial({ color: 0x4d6b3c, roughness: 1 });
-  const mk = (n, ...parts) => { const g = new T.Group(); for (const [m, sx, sy, sz, x, y, z, rx = 0, rz = 0] of parts) { const b = new T.Mesh(boxGeo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, 0, rz); g.add(b); }
-    const arm = new T.Mesh(new T.CapsuleGeometry(0.05, 0.36, 3, 8), sleeve); arm.rotation.x = 1.15; arm.position.set(0.02, -0.2, 0.22); const fist = new T.Mesh(new T.SphereGeometry(0.062, 10, 8), skin); fist.position.y = -0.09; g.add(arm, fist); g.scale.setScalar(0.72); g.visible = false; hand.add(g); tools[n] = g; };
-  mk('axe', [plankM, 0.035, 0.62, 0.045, 0, 0.12, 0], [M.metal, 0.035, 0.13, 0.2, 0, 0.38, -0.1], [M.metal, 0.02, 0.19, 0.05, 0, 0.38, -0.21]); mk('hammer', [plankM, 0.034, 0.4, 0.036, 0, 0.05, 0], [M.metal, 0.07, 0.075, 0.2, 0, 0.26, -0.02]);
-  mk('pick', [plankM, 0.036, 0.62, 0.045, 0, 0.12, 0], [M.metal, 0.04, 0.05, 0.34, 0, 0.42, -0.16, 0.25], [M.metal, 0.04, 0.05, 0.3, 0, 0.42, 0.14, -0.25]); mk('saw', [plankM, 0.04, 0.13, 0.12, 0, -0.06, 0], [M.metal, 0.008, 0.12, 0.62, 0, -0.05, -0.36]);
+  const Q90 = Math.PI / 2, toolM = { cyl: M.haft = new T.MeshStandardMaterial({ color: 0xa87444, roughness: 0.75 }) };
+  const mk = (n, ...parts) => { const g = new T.Group(); for (const [m, sx, sy, sz, x, y, z, rx = 0, rz = 0] of parts) { const b = typeof m === 'string' ? new T.Mesh(GEO[m], toolM[m] || M[m]) : new T.Mesh(boxGeo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, 0, rz); if (m === 'axehead' || m === 'pickhead') b.rotation.y = -Q90; g.add(b); }
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.05, 0.36, 3, 8), sleeve); arm.rotation.x = 1.15; arm.position.set(0.02, -0.2, 0.22); const fist = new T.Mesh(new T.SphereGeometry(0.062, 10, 8), skin); fist.scale.set(0.8, 0.95, 0.85); fist.position.set(0.012, -0.09, 0.012); g.add(arm, fist); for (let i = 0; i < 4; i++) { const f = new T.Mesh(new T.CapsuleGeometry(0.0155, 0.05, 3, 8), skin); f.rotation.z = 1.45; f.position.set(-0.008, -0.045 - i * 0.03, -0.042 + (i === 3 ? 0.006 : 0)); g.add(f); } { const f = new T.Mesh(new T.CapsuleGeometry(0.018, 0.045, 3, 8), skin); f.rotation.set(-0.5, 0, 0.5); f.position.set(-0.042, -0.05, 0.006); g.add(f); } g.scale.setScalar(0.72); g.visible = false; hand.add(g); tools[n] = g; };
+  mk('axe', ['cyl', 0.04, 0.64, 0.052, 0, 0.12, 0], ['axehead', 0.24, 0.24, 0.05, 0, 0.38, -0.08]); mk('hammer', ['cyl', 0.036, 0.4, 0.042, 0, 0.05, 0], [M.metal, 0.05, 0.06, 0.1, 0, 0.26, 0], [M.metal, 0.075, 0.08, 0.06, 0, 0.26, -0.08], [M.metal, 0.03, 0.05, 0.09, 0, 0.27, 0.08, 0.2]);
+  mk('pick', ['cyl', 0.04, 0.64, 0.05, 0, 0.12, 0], ['pickhead', 0.62, 0.15, 0.05, 0, 0.4, 0]); mk('saw', [plankM, 0.04, 0.13, 0.12, 0, -0.06, 0], [M.metal, 0.008, 0.12, 0.62, 0, -0.05, -0.36]);
   tools.load = new T.Group(); tools.load.scale.setScalar(0.62); cam.add(tools.load); }
 let loadKey = '';
 function drawLoad() { // what is under your left arm
   const c = P.carry, k = c ? c.r + c.n : ''; if (k === loadKey) return; loadKey = k; tools.load.clear(); if (!c) return; const add = (geo, m, s, p, ry = 0) => { const b = new T.Mesh(geo, m); b.scale.set(...s); b.position.set(...p); b.rotation.y = ry; tools.load.add(b); };
   for (let i = 0; i < Math.min(c.n, 16); i++) { // a big load is drawn no higher than you can see over
     if (c.r === 'log') { if (i < 6) add(logGeo, M.bark, [1.7, 0.2, 0.2], [(i % 3) * 0.2 + (i > 2 ? 0.1 : 0) - (c.n > 2 ? 0.1 : 0), i > 2 ? 0.17 : 0, 0], Math.PI / 2); } else if (c.r === 'plank') add(boxGeo, M.plank, [0.17, 0.032, 1.7], [(i % 2) * 0.18, (i >> 1) * 0.04, 0]);
-    else if (c.r === 'stone') add(boxGeo, M.stone, [0.17, 0.14, 0.17], [(i % 2) * 0.18, (i >> 2) * 0.15, -((i >> 1) % 2) * 0.18], i * 0.3); else if (c.r === 'brick') add(boxGeo, M.brick, [0.17, 0.07, 0.09], [(i % 2) * 0.18, (i >> 2) * 0.075, -((i >> 1) % 2) * 0.1]); else if (i < 9) { if (!i) add(boxGeo, M.plank, [0.32, 0.12, 0.26], [0.1, 0, 0]); const b = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshStandardMaterial({ color: 0xb8202c, roughness: 0.4 })); b.position.set((i % 3) * 0.09, 0.08, -0.08 + (i / 3 | 0) * 0.08); tools.load.add(b); }
+    else if (c.r === 'stone') add(GEO.rock, M.rock, [0.16, 0.13, 0.16], [(i % 2) * 0.18, (i >> 2) * 0.15, -((i >> 1) % 2) * 0.18], i * 0.3); else if (c.r === 'brick') add(boxGeo, M.brick, [0.17, 0.07, 0.09], [(i % 2) * 0.18, (i >> 2) * 0.075, -((i >> 1) % 2) * 0.1]); else if (i < 9) { if (!i) { add(GEO.basket, M.basket, [0.4, 0.17, 0.34], [0.1, 0, 0]); tools.load.children.at(-1).material = new T.MeshStandardMaterial({ color: 0xc8a064, vertexColors: true, roughness: 1 }); } const b = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshStandardMaterial({ color: 0xb8202c, roughness: 0.4 })); b.position.set((i % 3) * 0.09, 0.08, -0.08 + (i / 3 | 0) * 0.08); tools.load.add(b); }
   }
 }
 // distance from a point to where you are looking, or -1 if out of reach
@@ -193,6 +195,7 @@ function frame(ms) {
   renderer.render(scene, cam);
 }
 function tick(dt) {
+  (G.playerAt ??= { id: 0, anim: 'idle' }).x = P.x; G.playerAt.z = P.z; if (!playing) G.playerAt.x = 1e4;
   clock += dt; wind.value = clock; const gp = pad(); let bar = 0;
   if (playing && !ui.panel) {
     if (asleep) { asleep += dt; dark = asleep < 2 ? Math.min(1, asleep - 1) : Math.max(0, 3.4 - asleep); if (asleep >= 2 && !G.slept) { G.slept = 1; S.sleep(); G.rested = !!G.bedAt; if (G.rested) toast('A good night in your own bed. You learn a quarter faster today.'); } if (asleep > 3.4) { asleep = 0; dark = 0; G.slept = 0; keep(); } $('fade').style.opacity = dark; } else { const mv = K.KeyW || K.KeyA || K.KeyS || K.KeyD || K.ArrowUp || K.ArrowDown || K.ArrowLeft || K.ArrowRight || Math.hypot(input.mx, input.mz) > 0.5 || Math.hypot(gp?.x || 0, gp?.z || 0) > 0.5; if (gig && mv) stopGig(); if (!gig) movePlayer(dt, gp); } S.step(dt);

@@ -82,7 +82,7 @@ function plant(scene, low) {
   treeM = [pine, oak].map((p, i) => { const m = new T.InstancedMesh(merge(p), swayMat(0.012, { flatShading: true }), cnt[i]); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; });
   stumpM = new T.InstancedMesh(new T.CylinderGeometry(0.27, 0.36, 0.45, 9), [M.bark[0], M.bark[1], M.bark[1]], spots.length); stumpM.frustumCulled = false; stumpM.receiveShadow = true; scene.add(stumpM);
   spots.forEach((s, i) => { s.i = i; drawTree(s); treeM[s.sp].setColorAt(s.k, col.setRGB(s.tint * (s.sp ? 1 + s.warm * 0.5 : 1), s.tint, s.tint)); });
-  const rg = jag(new T.IcosahedronGeometry(1, 1), 0.45, r);
+  const rg = jag(jag(new T.IcosahedronGeometry(1, 2), 0.3, r), 0.06, r);
   for (let t = 0; t < 900 && W.rocks.length < 30; t++) { const a = r() * 6.3, d = 20 + r() * 75, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 5) || spots.some(s => Math.hypot(s.x - x, s.z - z) < 2.5) || W.rocks.some(s => Math.hypot(s.x - x, s.z - z) < 6)) continue; W.rocks.push({ x, z, s: 0.9 + r() * 0.8, rot: r() * 6, left: 14, hp: 3 }); }
   rockM = new T.InstancedMesh(rg, new T.MeshStandardMaterial({ color: 0x96938b, roughness: 1, flatShading: true }), 30);
   for (let t = 0; t < 900 && W.bushes.length < 34; t++) { const a = r() * 6.3, d = 15 + r() * 65, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 4) || [...spots, ...W.rocks].some(s => Math.hypot(s.x - x, s.z - z) < 2)) continue; W.bushes.push({ x, z, s: 0.8 + r() * 0.4, rot: r() * 6, full: 1, t: 0 }); }

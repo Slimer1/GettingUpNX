@@ -29,20 +29,34 @@ const courses = (R, G, B, rows, cols, gap, vary, mortar) => (g, s, r) => {
 const flat = (R, G, B, a) => (g, s, r) => { g.fillStyle = shade(R, G, B, 1); g.fillRect(0, 0, s, s); speckle(g, s, r, 3000, a); };
 
 export const night = { value: 0 }; // 0 by day, 1 at night: lights windows and lanterns
-function boxMat(map, K, opts = {}, offset = 1) {
-  const m = new T.MeshStandardMaterial({ map, roughness: 0.9, ...opts });
+// Takes the hard edge off every box: the corners are pulled in by the same few centimetres whatever the box's size, and the light rolls round them.
+const bevelCode = k => !quality.fine ? '#include <begin_vertex>' : `#include <begin_vertex>
+{ mat4 bm=modelMatrix;
+#ifdef USE_INSTANCING
+bm=instanceMatrix;
+#endif
+vec3 bs=max(vec3(length(bm[0].xyz),length(bm[1].xyz),length(bm[2].xyz)),vec3(1e-4)); float bv=min(${k.toFixed(4)},.3*min(bs.x,min(bs.y,bs.z)));
+transformed-=(1.-abs(normal))*sign(position)*bv/bs; }`;
+export const quality = { fine: true };
+function bevelMat(k, opts) { const m = new T.MeshStandardMaterial(opts); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', bevelCode(k)); }; m.customProgramCacheKey = () => 'b' + k; return m; }
+function boxMat(map, K, opts = {}, offset = 1, bevel = 0.02, bump = 0) {
+  const m = new T.MeshStandardMaterial({ map, roughness: 0.9, ...(bump && quality.fine ? { bumpMap: map, bumpScale: bump } : {}), ...opts });
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    s.vertexShader = (bevel ? s.vertexShader.replace('#include <begin_vertex>', bevelCode(bevel)) : s.vertexShader).replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
 { vec3 sc=vec3(1.),of=vec3(0.);
 #ifdef USE_INSTANCING
 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); of=instanceMatrix[3].xyz;
 #endif
 vec3 an=abs(normal); vec2 p=an.x>.5?position.zy*sc.zy:an.y>.5?position.xz*sc.xz:position.xy*sc.xy;
-vMapUv=p*vec2(${K[0].toFixed(3)},${K[1].toFixed(3)})+${offset.toFixed(1)}*fract(vec2(of.x*1.7+of.y*3.1,of.z*2.3+of.y*5.7)); }
+vMapUv=p*vec2(${K[0].toFixed(3)},${K[1].toFixed(3)})+${offset.toFixed(1)}*fract(vec2(of.x*1.7+of.y*3.1,of.z*2.3+of.y*5.7));
+#ifdef USE_BUMPMAP
+vBumpMapUv=vMapUv;
+#endif
+}
 #endif`);
   };
-  m.customProgramCacheKey = () => K.join() + offset;
+  m.customProgramCacheKey = () => K.join() + offset + 'b' + bevel;
   return m;
 }
 function glowMat(base, emissive, k) {
@@ -51,24 +65,32 @@ function glowMat(base, emissive, k) {
   m.customProgramCacheKey = () => 'g' + k; return m;
 }
 export const M = {};
-export const boxGeo = new T.BoxGeometry(1, 1, 1);
-export const logGeo = new T.CylinderGeometry(0.5, 0.5, 1, 10).rotateZ(Math.PI / 2);
+export const boxGeo = (() => { // a box with a strip along every edge and a triangle on every corner; they have no width until bevelled
+  const g = new T.BoxGeometry(1, 1, 1), p = g.attributes.position, n = g.attributes.normal, ix = [...g.index.array], at = {}, V = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)];
+  for (let i = 0; i < 24; i++) (at[V(p, i).join()] ??= []).push(i);
+  const face = (i, j) => V(n, i).join() === V(n, j).join(), add = (a, b, c) => { const [A, B, C] = [a, b, c].map(i => new T.Vector3(...V(p, i)).multiplyScalar(0.8).add(new T.Vector3(...V(n, i)).multiplyScalar(0.1))); const o = B.clone().sub(A).cross(C.clone().sub(A)).dot(A.clone().add(B).add(C)); ix.push(a, ...(o > 0 ? [b, c] : [c, b])); };
+  const cs = Object.values(at); for (const c of cs) add(...c);
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const A = V(p, cs[i][0]), B = V(p, cs[j][0]); if (A.filter((v, k) => v !== B[k]).length !== 1) continue; const s = cs[i].map(a => [a, cs[j].find(b => face(a, b))]).filter(q => q[1] !== undefined); add(s[0][0], s[0][1], s[1][0]); add(s[1][0], s[0][1], s[1][1]); }
+  g.setIndex(ix); return g;
+})();
+export const logGeo = new T.CylinderGeometry(0.5, 0.5, 1, 14).rotateZ(Math.PI / 2);
 export function initMaterials() {
+  if (!quality.fine) boxGeo.setDrawRange(0, 36); // phones get plain boxes: a quarter of the triangles
   const bark = canvas(128, (g, s, r) => { g.fillStyle = '#6d4c33'; g.fillRect(0, 0, s, s); for (let i = 0; i < 130; i++) { g.fillStyle = r() < 0.6 ? 'rgba(35,20,10,.4)' : 'rgba(190,150,110,.22)'; const y = r() * s; g.fillRect(r() * s, y, 2 + r() * 4, 12 + r() * 36); } });
   const rings = canvas(128, (g, s) => { g.fillStyle = '#d9b27c'; g.fillRect(0, 0, s, s); for (let k = 9; k > 0; k--) { g.strokeStyle = 'rgba(120,70,30,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(s / 2, s / 2, k * 6.4, 0, 7); g.stroke(); } });
   const endMat = new T.MeshStandardMaterial({ map: rings, roughness: 0.9 });
   M.bark = [new T.MeshStandardMaterial({ map: bark, roughness: 1 }), endMat, endMat];
-  M.plank = boxMat(canvas(256, wood(206, 160, 102, '96,52,20')), [0.5, 1.6]);
-  M.shingle = boxMat(canvas(256, (g, s, r) => { wood(128, 92, 66, '40,20,10')(g, s, r); g.fillStyle = 'rgba(25,12,5,.6)'; for (let i = 0; i < 10; i++) g.fillRect(i * s / 10 + r() * 6, 0, 2.5, s); }), [0.35, 1]);
-  M.stone = boxMat(canvas(512, courses(186, 178, 162, 5, 4, 5, 0.34, '#8d8576')), [0.48, 0.48], {}, 0);
-  M.brick = boxMat(canvas(512, courses(196, 104, 74, 8, 4, 3, 0.3, '#cdbfae')), [0.962, 0.962], {}, 0);
-  M.tile = boxMat(canvas(256, courses(176, 82, 58, 4, 6, 2, 0.3, '#6a2c1e')), [0.7, 1.4]);
+  M.plank = boxMat(canvas(256, wood(206, 160, 102, '96,52,20')), [0.5, 1.6], {}, 1, 0.018, 1.2);
+  M.shingle = boxMat(canvas(256, (g, s, r) => { wood(128, 92, 66, '40,20,10')(g, s, r); g.fillStyle = 'rgba(25,12,5,.6)'; for (let i = 0; i < 10; i++) g.fillRect(i * s / 10 + r() * 6, 0, 2.5, s); }), [0.35, 1], {}, 1, 0.025, 2.5);
+  M.stone = boxMat(canvas(512, courses(186, 178, 162, 5, 4, 5, 0.34, '#8d8576')), [0.48, 0.48], {}, 0, 0.035, 3);
+  M.brick = boxMat(canvas(512, courses(196, 104, 74, 8, 4, 3, 0.3, '#cdbfae')), [0.962, 0.962], {}, 0, 0.015, 2);
+  M.tile = boxMat(canvas(256, courses(176, 82, 58, 4, 6, 2, 0.3, '#6a2c1e')), [0.7, 1.4], {}, 1, 0.03, 2.5);
   M.plaster = boxMat(canvas(128, flat(238, 226, 200, 0.05)), [0.5, 0.5]);
-  M.rock = boxMat(canvas(128, flat(150, 146, 138, 0.14)), [0.4, 0.4], { flatShading: true });
-  M.soil = boxMat(canvas(128, flat(104, 72, 48, 0.12)), [0.5, 0.5]);
-  M.cloth = new T.MeshStandardMaterial({ color: 0xf3ead8, roughness: 1 });
+  M.rock = boxMat(canvas(128, flat(150, 146, 138, 0.14)), [0.4, 0.4], { flatShading: true }, 1, 0);
+  M.soil = boxMat(canvas(128, flat(104, 72, 48, 0.12)), [0.5, 0.5], {}, 1, 0.12, 2);
+  M.cloth = bevelMat(0.045, { color: 0xf3ead8, roughness: 1 });
   M.leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true });
-  M.metal = new T.MeshStandardMaterial({ color: 0x8b939c, roughness: 0.5, metalness: 0.15 });
+  M.metal = bevelMat(0.012, { color: 0x8b939c, roughness: 0.45, metalness: 0.1 });
   M.water = new T.MeshStandardMaterial({ color: 0x3b7f94, roughness: 0.15 });
   M.glass = glowMat(0x9cc4cf, 0xffb352, '(uN*1.5)'); M.glass.transparent = true; M.glass.opacity = 0.6;
   M.glow = glowMat(0xffdf9a, 0xffb04a, '(.35+uN*3.)');
