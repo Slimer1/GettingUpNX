@@ -1,6 +1,6 @@
 // Draws the things that move or change every frame: people, goods, piles, ghosts, chips, lights, and the camp.
 import { T, M, Imm, boxGeo, logGeo, mat4, night } from './gfx.js';
-import { G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
+import { dims, G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
 import { BP, stagesOf } from './blueprints.js';
 import { heightAt, JETTY, WATER } from './world.js';
 import { rng } from './util.js';
@@ -89,5 +89,8 @@ export function drawScene(dt, time, eye) {
   fire.position.set(FIRE.x, fy + 0.9, FIRE.z); fire.intensity = (3 + night.value * 22) * (0.9 + Math.sin(time * 11) * 0.06 + Math.sin(time * 17) * 0.05);
   const L = night.value > 0.05 ? G.buildings.filter(b => b.done && (BP[b.type].light || BP[b.type].cap)).map(b => ({ b, d: Math.hypot(b.x - eye.x, b.z - eye.z) - (BP[b.type].light ? 4 : 0) })).sort((a, b) => a.d - b.d) : [];
   for (let i = 1; i < lights.length; i++) { const e = L[i - 1]; lights[i].intensity = e ? night.value * 16 : 0; if (e) lights[i].position.set(e.b.x, e.b.y + (BP[e.b.type].light || 1.9), e.b.z); }
+  // indoors, the better the building the brighter the room, by day as well
+  const room = G.buildings.find(b => { if (!b.done || b.lv < 2 || !(BP[b.type].cap || ['tavern', 'store', 'smith', 'hall'].includes(b.type))) return false; const [w, d] = dims(b.type, b.r); return Math.abs(b.x - eye.x) < w && Math.abs(b.z - eye.z) < d; });
+  if (room) { lights[1].position.set(room.x, room.y + 2.2, room.z); lights[1].intensity = Math.max(lights[1].intensity, 3 + room.lv * 1.5); }
   for (const k in im) im[k].end();
 }

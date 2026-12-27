@@ -1,13 +1,9 @@
 // Every building is a list of stages; a stage has parts (one wall, one roof side);
 // a part has pieces; one piece uses one log, plank, stone or brick, put on by hand.
 // A box is [material, length, height, depth, x, y, z, rx, ry, rz, colour]. +z is the front.
-const Q = Math.PI / 2;
-const box = (m, w, h, d, x, y, z, o = {}) => [m, w, h, d, x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.c || 0];
-const post = (m, len, t, x, y, z) => box(m, len, t, t, x, y + len / 2, z, { rz: Q });
-const pc = (r, ...b) => ({ r, b });
-const part = (pieces, col) => ({ pieces, col: col || [] });
-const stage = (name, ...parts) => ({ name, parts });
-export const TINT = 'tint';
+import { Q, TINT, box, post, pc, part, stage } from './parts.js';
+import { bedPieces, cotPieces, levelStages } from './levels.js';
+export { TINT };
 
 // One row of a wall with the door and window holes left out.
 function segments(len, y, holes) {
@@ -24,6 +20,7 @@ function onSide(side, W, D, u, off = 0) { // u runs along the wall
   if (side === 'left') return { x: -W / 2 - off, z: u, ry: Q };
   return { x: W / 2 + off, z: -u, ry: Q };
 }
+const ROUGH = [0xb8a68c, 0x9c8f7c, 0xc8b08c, 0xa89880]; // old, mismatched boards
 function wall(o, side, y0, h, holes, res, mat, thick, col) {
   const len = side === 'front' || side === 'back' ? o.w : o.d;
   const rows = Math.round(h / o.row), rh = h / rows, pieces = [];
@@ -31,7 +28,7 @@ function wall(o, side, y0, h, holes, res, mat, thick, col) {
     const y = y0 + (i + 0.5) * rh;
     pieces.push(pc(res, ...segments(len, y - y0, holes).map(([a, b]) => {
       const p = onSide(side, o.w, o.d, (a + b) / 2);
-      return box(mat, b - a + (mat === 'plank' ? 0.04 : thick), rh - (mat === 'plank' ? 0.015 : 0), thick, p.x, y, p.z, { ry: p.ry, c: o.wallTint ? TINT : 0 });
+      return box(mat, b - a + (mat === 'plank' ? 0.04 : thick), rh - (mat === 'plank' ? 0.015 : 0), thick, p.x, y, p.z, { ry: p.ry, rz: o.rough ? ((i * 7 + len * 3) % 5 - 2) * 0.004 : 0, c: o.wallTint ? TINT : o.rough ? ROUGH[(i * 3 + pieces.length + side.length) % 4] : 0 });
     })));
   }
   const cols = [];
@@ -64,11 +61,7 @@ function windowPiece(side, W, D, u, y, w, h, res = 'plank') {
   b.push(box('plank', h, 0.04, 0.05, at(0, 0.06).x, y, at(0, 0.06).z, { rz: Q, ry: c.ry }));
   return pc(res, ...b);
 }
-const bed = (x, z, y = 0.2) => part([
-  pc('plank', box('plank', 2, 0.22, 0.07, x, y + 0.24, z - 0.45), box('plank', 2, 0.22, 0.07, x, y + 0.24, z + 0.45)),
-  pc('plank', box('plank', 1, 0.75, 0.08, x - 1, y + 0.38, z, { ry: Q }), box('plank', 1, 0.45, 0.08, x + 1, y + 0.24, z, { ry: Q })),
-  pc('plank', box('cloth', 1.9, 0.16, 0.86, x, y + 0.36, z), box('cloth', 0.4, 0.12, 0.66, x - 0.68, y + 0.49, z), box('cloth', 1.25, 0.1, 0.94, x + 0.32, y + 0.43, z, { c: TINT })),
-]);
+const sacking = (side, W, D, u, y) => { const p = onSide(side, W, D, u, 0.02); return pc('plank', box('cloth', 1, 1.08, 0.03, p.x, y - 0.04, p.z, { ry: p.ry, rz: 0.04, c: 0xa38c60 }), box('cloth', 0.35, 0.4, 0.045, p.x, y - 0.2, p.z, { ry: p.ry, rz: -0.12, c: 0x7d6a48 })); };
 const door = (x, z, w = 1.1, h = 2.05, y = 0.18) => part([
   pc('plank', box('plank', h, 0.1, 0.14, x - w / 2, y + h / 2, z + 0.06, { rz: Q }), box('plank', h, 0.1, 0.14, x + w / 2, y + h / 2, z + 0.06, { rz: Q }), box('plank', w + 0.2, 0.12, 0.14, x, y + h, z + 0.06)),
   pc('plank', box('plank', h - 0.05, 0.06, w - 0.06, x + w / 2 + 0.1, y + h / 2, z + w / 2 + 0.08, { rz: Q, c: TINT }), box('metal', 0.08, 0.08, 0.08, x + w / 2 + 0.04, y + 1, z + w - 0.05)),
@@ -94,7 +87,7 @@ function house(o) {
     for (const [side, us] of Object.entries(o.windows)) for (const u of us) {
       if (!f && side === 'front' && Math.abs(u) < doorW) continue;
       holes[side].push([u - 0.45, u + 0.45, 0.85, 1.85]);
-      wins.push(windowPiece(side, w, d, u, y + 1.35, 0.9, 1));
+      wins.push(o.rough ? sacking(side, w, d, u, y + 1.35) : windowPiece(side, w, d, u, y + 1.35, 0.9, 1));
     }
     const upper = f && o.upper;
     st.push(stage(floors > 1 ? `Build the walls, floor ${f + 1}` : 'Board up the walls', ...['front', 'back', 'left', 'right'].map(s =>
@@ -105,10 +98,10 @@ function house(o) {
   st.push(stage('Close the gable ends', ...gables(o, top, o.rise, o.gr || 5, o.gres || o.res, o.gmat || o.mat)));
   st.push(stage('Put on the roof', part([pc('log', box('bark', w + 0.6, 0.2, 0.2, 0, top + o.rise - 0.06, 0))]), ...roof(w, d, top, o.rise, o.rr || 8, o.rres || 'plank', o.rmat || 'shingle')));
   const fin = [door(0, d / 2, doorW)];
-  if (wins.length) fin.push(part(wins));
+  if (wins.length) { const p = part(wins); if (o.rough) p.until = 4; fin.push(p); } // glass replaces the sacking at level 4
   if (o.chimney) fin.push(part(Array.from({ length: 6 }, (_, i) => pc(o.chimney, box(o.chimney, 0.75, (top + o.rise + 0.7) / 6 + 0.01, 0.75, w / 2 + 0.3, (i + 0.5) * (top + o.rise + 0.7) / 6, -0.9))), [[w / 2, w / 2 + 0.7, -1.3, -0.5]]));
-  st.push(stage(wins.length ? 'Hang the door and windows' : 'Hang the door', ...fin));
-  if (o.beds) st.push(stage(o.beds > 1 ? 'Make the beds' : 'Make the bed', ...Array.from({ length: o.beds }, (_, i) => bed(i % 2 ? w / 2 - 1.3 : -w / 2 + 1.3, -d / 2 + 0.75 + Math.floor(i / 2) * 1.35))));
+  st.push(stage(o.rough ? 'Hang the door, and sacking for windows' : wins.length ? 'Hang the door and windows' : 'Hang the door', ...fin));
+  if (o.beds) st.push(stage(o.rough ? 'Put up the cots' : 'Make the beds', ...Array.from({ length: o.beds }, (_, i) => { const at = [i % 2 ? w / 2 - 1.3 : -w / 2 + 1.3, -d / 2 + 0.75], p = part(o.rough ? cotPieces(...at) : bedPieces(...at)); if (o.rough) p.until = 2; return p; })));
   if (o.extra) st.push(o.extra);
   return st;
 }
@@ -124,8 +117,8 @@ const ring = (n, r, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI 
 
 const HOUSE = { w: 6, d: 5 };
 export const BP = {
-  cabin: { name: 'Plank cabin', text: 'A log frame, board walls and two beds. Home for 2.', tier: 0, w: 6, d: 5, cap: 2, rent: 2, up: 'cottage',
-    make: () => house({ ...HOUSE, h: 2.4, row: 0.3, res: 'plank', mat: 'plank', rise: 1.7, windows: { left: [0], right: [0] }, beds: 2 }) },
+  cabin: { name: 'Plank cabin', text: 'A draughty shack: crooked boards, sacking windows and two cots. Home for 2.', tier: 0, w: 6, d: 5, cap: 2, rent: 2, up: 'cottage',
+    make: () => house({ ...HOUSE, h: 2.4, row: 0.3, res: 'plank', mat: 'plank', rough: 1, rise: 1.7, windows: { left: [0], right: [0] }, beds: 2 }) },
   farm: { name: 'Farm plot', text: 'Work for 2 farmers, who grow steady food.', tier: 1, w: 10, d: 8, slots: ['farmer', 2],
     make: () => [stage('Fence the field', ...[-1, 1].map(s => part([0, 1].map(k => pc('log', ...[0, 1, 2].map(i => post('bark', 1, 0.14, -5 + (i + k * 3) * 2, 0, s * 4)), box('bark', 5, 0.1, 0.1, -2.5 + k * 5, 0.75, s * 4)))))), stage('Dig and plant the rows', ...crops())] },
   store: { name: 'Storehouse', text: 'Room for 100 more of everything, and a second place to drop things off.', tier: 1, w: 7, d: 5, store: 100,
@@ -169,16 +162,10 @@ export const BP = {
       stage('Fit the clock', ...['front', 'back', 'left', 'right'].map(s => { const c = onSide(s, 4.6, 4.6, 0, 0.26), e = onSide(s, 4.6, 4.6, 0, 0.36); return part([pc('plank', box('glow', 2.4, 2.4, 0.1, c.x, 16.2, c.z, { ry: c.ry, c: 0xfff2cc }), box('metal', 0.9, 0.12, 0.06, e.x, 16.6, e.z, { ry: e.ry, rz: Q }), box('metal', 0.7, 0.12, 0.06, e.x, 16.2, e.z, { ry: e.ry }))]); })),
       stage('Top out the spire', part([0, 1, 2, 3, 4, 5, 6].map(i => pc('brick', box('tile', 5 - i * 0.7, 0.9, 5 - i * 0.7, 0, 18.7 + i * 0.85, 0)))), part([pc('log', box('metal', 2.6, 0.12, 0.12, 0, 25.6, 0, { rz: Q }))]))] },
 };
-// What furnishing a home adds, one list per step.
-export const FURN = [
-  [box('plank', 1.2, 0.08, 0.8, -1.9, 0.92, 1.3), box('plank', 0.66, 0.14, 0.14, -1.9, 0.56, 1.3, { rz: Q }), box('plank', 0.36, 0.42, 0.36, -1.9, 0.42, 0.55), box('plank', 0.36, 0.42, 0.36, -0.95, 0.42, 1.3), box('cloth', 0.16, 0.14, 0.16, -1.7, 1.03, 1.2, { c: 0x7aa0b0 })],
-  [box('cloth', 1.9, 0.03, 1.3, 0.1, 0.235, 0.1, { c: TINT }), box('cloth', 1.5, 0.035, 0.9, 0.1, 0.24, 0.1), ...[0.7, 1.2, 1.7].map(y => box('plank', 1.2, 0.06, 0.3, 2.65, y, 1.4, { ry: Q })), ...[0, 1, 2, 3, 4].map(i => box('cloth', 0.13, 0.22, 0.16, 2.65, i > 2 ? 1.34 : 0.84, 1 + (i % 3) * 0.35, { c: [0xc8402c, 0x4f7a8c, 0xd9a441][i % 3] }))],
-  [-1.25, 1.95].flatMap(x => [box('plank', 0.7, 0.4, 0.42, x, 0.2, 3, { c: 0xc09070 }), ...[0, 1, 2, 3].map(i => box('leaf', 0.17, 0.3, 0.17, x - 0.24 + i * 0.16, 0.5, 3 + (i % 2) * 0.1, { ry: i, c: 0x5c8a34 })), ...[0, 1, 2, 3].map(i => box('cloth', 0.13, 0.12, 0.13, x - 0.24 + i * 0.16, 0.7, 3 + (i % 2) * 0.1, { ry: i, c: [0xe04a3a, 0xf0c040, 0xf4f0ff, 0xd86aa0][i] }))]),
-];
 const cache = {};
 export function stagesOf(type) {
   if (!cache[type]) {
-    const s = BP[type].make(); let n = 0;
+    const s = BP[type].make(); s.base = s.length; let n = 0; s.push(...levelStages(type, type === 'cabin' ? ['left', 'right'].map(k => windowPiece(k, 6, 5, 0, 1.53, 0.9, 1)) : []));
     for (const g of s) for (const p of g.parts) { p.i = n++; let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const q of p.pieces) for (const b of q.b) { // rough bounds, for aiming
         const upright = Math.abs(b[9]) > 1, side = Math.abs(b[8]) > 1, x = upright ? b[2] : side ? b[3] : b[1], y = upright ? b[1] : b[2], z = side && !upright ? b[1] : b[3];
@@ -189,8 +176,9 @@ export function stagesOf(type) {
   return cache[type];
 }
 export function costOf(type) {
-  const c = {}; for (const s of stagesOf(type)) for (const p of s.parts) for (const q of p.pieces) c[q.r] = (c[q.r] || 0) + 1; return c;
+  const c = {}; for (const s of stagesOf(type).slice(0, stagesOf(type).base)) for (const p of s.parts) for (const q of p.pieces) c[q.r] = (c[q.r] || 0) + 1; return c;
 }
+export function levelCost(type, lv) { const c = {}; for (const q of stagesOf(type).find(s => s.lv === lv)?.parts[0].pieces || []) c[q.r] = (c[q.r] || 0) + 1; return c; }
 export const TIERS = [
   { name: 'Camp' }, { name: 'Homestead', pop: 1 }, { name: 'Hamlet', pop: 4 },
   { name: 'Village', pop: 10, needs: ['well', 'farm'] }, { name: 'Town', pop: 24, needs: ['market'] }, { name: 'City', pop: 50, needs: ['hall'] },

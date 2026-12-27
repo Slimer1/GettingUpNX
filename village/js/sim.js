@@ -1,6 +1,7 @@
 // The rules: stock, buildings, days, people and their work. Knows nothing about keys or the camera.
-import { SKILLS, JOB_SKILL, RENTS, FURNISH, levelAt, lvl, xpFor, carryScale, paceScale, rank } from './skills.js';
-import { BP, TIERS, JOBS, FURN, stagesOf, TINT } from './blueprints.js';
+import { SKILLS, JOB_SKILL, RENTS, levelAt, lvl, xpFor, carryScale, paceScale, rank } from './skills.js';
+import { BP, TIERS, JOBS, stagesOf, TINT } from './blueprints.js';
+import { LEVEL_COINS } from './levels.js';
 import { T, Pool, M, boxGeo, logGeo, mat4 } from './gfx.js';
 import { W, heightAt, levelFor, clearGrass, drawTree, drawRock, drawBush, roadZ, WATER, JETTY } from './world.js';
 import { clamp, rng } from './util.js';
@@ -23,7 +24,9 @@ export function gain(k, n) { // you, learning by doing
   cue('level'); say(`${SKILLS[k].name} ${l}${had && limit('log') > had ? `. You can now carry ${count('log', limit('log'))} or ${count('plank', limit('plank'))}` : k === 'building' && was < 40 && l >= 40 ? '. One blow now sets a piece' : ''}`);
 }
 function learn(v, k, n) { const was = rank(lvl(v, k)); v.xp[k] = (v.xp[k] || 0) + n; const l = lvl(v, k), now = rank(l); if (now !== was && l >= (G.people.length < 12 ? 25 : 50) && JOB_SKILL[v.job] === k) say(`${v.name} is now ${/^[AE]/.test(now) ? 'an' : 'a'} ${now.toLowerCase()} ${JOBS[v.job].name.toLowerCase()}`); }
-export const rate = v => speed() * (0.7 + 0.6 * v.mood / 100) * (v.job ? 1 + (lvl(v, JOB_SKILL[v.job]) - 1) * 0.012 : 1);
+export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry' };
+export const bonus = b => b ? 1 + (b.lv - 1) * 0.06 : 1; // a better workplace gets more done
+export const rate = v => bonus(JOB_AT[v.job] && placeFor(v, JOB_AT[v.job])) * speed() * (0.7 + 0.6 * v.mood / 100) * (v.job ? 1 + (lvl(v, JOB_SKILL[v.job]) - 1) * 0.012 : 1);
 const load_ = (v, r, n) => Math.round(n * carryScale(lvl(v, 'strength')));
 
 export const pools = {};
@@ -32,15 +35,16 @@ export function initSim(scene) {
   pools.bark = new Pool(scene, logGeo, M.bark, 4000);
   for (const r of RES) G.stock[r] = 0;
 }
-export const capacity = () => 60 + G.buildings.reduce((n, b) => n + (b.done ? BP[b.type].store || 0 : 0), 0);
+export const capacity = () => 60 + G.buildings.reduce((n, b) => n + (b.done && BP[b.type].store ? BP[b.type].store + (b.lv - 1) * 25 : 0), 0);
 export const has = type => G.buildings.some(b => b.done && b.type === type);
-export const speed = () => (has('smith') ? 1.5 : 1) * (G.hungry ? 0.5 : 1);
+export const best = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, b.lv) : n, 0); // level of the best one, 0 if none
+export const speed = () => (has('smith') ? 1.47 + best('smith') * 0.03 : 1) * (G.hungry ? 0.5 : 1);
 export const addStock = (r, n) => { const k = Math.max(0, Math.min(n, capacity() - G.stock[r])); G.stock[r] += k; return n - k; };
 export const isNight = () => G.hour >= 20.5 || G.hour < 6;
 export const beds = () => G.buildings.reduce((n, b) => n + capOf(b), 0);
 export const capOf = b => (!b.let ? 0 : b.done ? BP[b.type].cap || 0 : b.keep || 0);
 export const tenants = b => G.people.filter(v => v.home === b.id);
-export const rentOf = b => Math.round(((BP[b.type].rent || 0) + (b.furn || 0)) * RENTS[b.rent ?? 2].k); // coins a day from each tenant
+export const rentOf = b => Math.round(((BP[b.type].rent || 0) + (b.lv - 1) * 0.5) * (1 + best('hall') * 0.03) * RENTS[b.rent ?? 2].k); // coins a day from each tenant
 export function dropItem(r, x, z, rot = Math.random() * 6) { G.items.push({ r, x, z, rot, id: G.nextId++ }); }
 
 // ---------- buildings ----------
@@ -76,7 +80,8 @@ export function placeProblem(type, x, z, r) {
   return '';
 }
 export function place(type, x, z, r, saved) {
-  const bp = BP[type], [w, d] = dims(type, r), b = { id: G.nextId++, type, x, z, r, tint: Math.random() * 48 | 0, n: [], loose: 0, done: false, keep: 0, let: false, rent: 2, furn: 0, ...saved, ids: [], cols: [] };
+  const bp = BP[type], [w, d] = dims(type, r), b = { id: G.nextId++, type, x, z, r, tint: Math.random() * 48 | 0, n: [], loose: 0, done: false, keep: 0, let: false, rent: 2, lv: 1, goal: 1, auto: false, ...saved, ids: [], cols: [] };
+  b.r = ((Math.round(b.r) % 4) + 4) % 4; refit(b, saved);
   G.nextId = Math.max(G.nextId, b.id + 1);
   b.y = bp.small ? heightAt(x, z) : levelFor(x, z, w, d, saved?.y); if (bp.small) clearGrass(x, z, w, d);
   for (const t of W.trees) if (t.state === 2 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) { t.gone = 1; drawTree(t); }
@@ -84,21 +89,26 @@ export function place(type, x, z, r, saved) {
   if (!saved && bp.coins) G.coins -= bp.coins;
   G.buildings.push(b); raise(b); return b;
 }
+// Older saves have no levels and a different number of parts: make the counts fit today's blueprint.
+function refit(b, saved) {
+  if (!saved) return; const st = stagesOf(b.type), old = b.n || [], fresh = saved.lv === undefined; if (fresh) { b.lv = b.goal = 1 + 2 * (saved.furn || 0); delete b.furn; }
+  if (!fresh && old.length === st.nParts) return; b.n = []; for (const s of st) for (const p of s.parts) b.n[p.i] = p.lv ? (p.lv <= b.lv ? p.pieces.length : 0) : b.done ? p.pieces.length : Math.min(old[p.i] || 0, p.pieces.length); if (b.loose && !b.n[b.loose - 1]) b.loose = 0;
+}
+export const isSite = b => !b.done || b.goal > b.lv; // something still to nail up here
+const live = (b, p) => (p.lv || 1) <= b.goal && !(p.until <= b.goal);
 function raise(b) { // show whatever has been built already
   const st = stagesOf(b.type); if (!b.n.length) b.n = Array(st.nParts).fill(0);
-  for (const s of st) for (const p of s.parts) { b.ids[p.i] = []; for (let i = 0; i < b.n[p.i]; i++) b.ids[p.i][i] = showPiece(b, p, i, b.loose && b.loose === p.i + 1 && i === b.n[p.i] - 1); if (b.n[p.i] >= p.pieces.length * 0.4 && b.n[p.i]) solid(b, p); }
-  for (let i = 0; i < b.furn && b.done; i++) showFurn(b, i);
+  for (const s of st) for (const p of s.parts) { b.ids[p.i] = []; if (!live(b, p)) continue; for (let i = 0; i < b.n[p.i]; i++) b.ids[p.i][i] = showPiece(b, p, i, b.loose && b.loose === p.i + 1 && i === b.n[p.i] - 1); if (b.n[p.i] >= p.pieces.length * 0.4 && b.n[p.i]) solid(b, p); }
 }
-function showFurn(b, i) { b.ids.push([FURN[i].map(q => [q[0], pools[q[0]].add(boxMatrix(b, q, false, out4), boxColour(b, q))])]); }
 function solid(b, p) {
   if (b.cols.includes(p.i)) return; b.cols.push(p.i);
   for (const [x0, x1, z0, z1] of p.col) { const a = toWorld(b, x0, z0), c = toWorld(b, x1, z1); G.cols.push({ b, x0: Math.min(a[0], c[0]), x1: Math.max(a[0], c[0]), z0: Math.min(a[1], c[1]), z1: Math.max(a[1], c[1]) }); }
 }
 export function currentStage(b) { // a piece that still needs nailing holds its stage open
-  if (b.done) return null; const st = stagesOf(b.type), i = st.findIndex(g => b.loose ? g.parts.some(p => p.i === b.loose - 1) : g.parts.some(p => b.n[p.i] < p.pieces.length)); return i < 0 ? null : { ...st[i], i, of: st.length };
+  if (!isSite(b)) return null; const st = stagesOf(b.type), i = st.findIndex(g => b.loose ? g.parts.some(p => p.i === b.loose - 1) : g.parts.some(p => live(b, p) && b.n[p.i] < p.pieces.length)); return i < 0 ? null : { name: st[i].name, lv: st[i].lv, parts: st[i].parts.filter(p => live(b, p)), i, of: st.base };
 }
 export function openParts(b) { const s = currentStage(b); return s ? s.parts.filter(p => b.n[p.i] < p.pieces.length || b.loose === p.i + 1) : []; }
-export function needs(b) { const c = {}; if (b.done) return c; for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = b.n[p.i]; i < p.pieces.length; i++) c[p.pieces[i].r] = (c[p.pieces[i].r] || 0) + 1; return c; }
+export function needs(b) { const c = {}; if (!isSite(b)) return c; for (const s of stagesOf(b.type)) for (const p of s.parts) if (live(b, p)) for (let i = b.n[p.i]; i < p.pieces.length; i++) c[p.pieces[i].r] = (c[p.pieces[i].r] || 0) + 1; return c; }
 export function stageNeeds(b) { const c = {}, s = currentStage(b); if (s) for (const p of s.parts) for (let i = b.n[p.i]; i < p.pieces.length; i++) c[p.pieces[i].r] = (c[p.pieces[i].r] || 0) + 1; return c; }
 export const usable = b => [...new Set(openParts(b).filter(p => b.n[p.i] < p.pieces.length).map(p => p.pieces[b.n[p.i]].r))]; // what can go on right now
 export function piecePos(b, p, i) { const q = p.pieces[Math.min(i, p.pieces.length - 1)].b[0], [x, z] = toWorld(b, q[4], q[6]); return { x, y: b.y + q[5], z }; }
@@ -108,20 +118,30 @@ export function putPiece(b, p, loose) {
 }
 export function nailPiece(b, p) { const i = b.n[p.i] - 1; b.ids[p.i][i].forEach(([m, id], k) => pools[m].set(id, boxMatrix(b, p.pieces[i].b[k], false, out4))); b.loose = 0; checkDone(b); }
 function checkDone(b) {
-  if (b.done || currentStage(b)) return; b.done = true; b.keep = 0; const bp = BP[b.type]; cue('built', { x: b.x, y: b.y + 2, z: b.z });
-  if (!bp.small) say(`${bp.name} finished`, true); if (bp.cap) { for (let i = 0; i < b.furn; i++) showFurn(b, i); if (!b.let && G.autoLet >= 0) { b.let = true; b.rent = G.autoLet; } if (!b.let) say('Go to its door to rent it out, or to live there yourself'); G.arrive = Math.min(G.arrive, 9); } if (b.type === 'smith') say('Everyone now works half as fast again');
+  if (!isSite(b) || currentStage(b)) return;
+  if (b.done) { b.lv = b.goal; cue('built', { x: b.x, y: b.y + 1.6, z: b.z }); say(`${BP[b.type].name} is now level ${b.lv}`, b.lv === 10); G.stats.levels = (G.stats.levels || 0) + 1; for (const v of tenants(b)) v.mood = Math.min(100, v.mood + 6); return; }
+  b.done = true; b.keep = 0; const bp = BP[b.type]; cue('built', { x: b.x, y: b.y + 2, z: b.z });
+  if (!bp.small) say(`${bp.name} finished`, true); if (bp.cap) { if (!b.let && G.autoLet >= 0) { b.let = true; b.rent = G.autoLet; } if (!b.let) say('Go to its door to rent it out, or to live there yourself'); G.arrive = Math.min(G.arrive, 9); } if (b.type === 'smith') say('Everyone now works half as fast again');
   G.stats[b.type] = (G.stats[b.type] || 0) + 1;
 }
 function clearPieces(b) { for (const p of b.ids) for (const q of p || []) for (const [m, id] of q) pools[m].remove(id); b.ids = []; b.cols = []; G.cols = G.cols.filter(c => c.b !== b); }
+export const levelProblem = b => !BP[b.type] || BP[b.type].small ? 'none' : !b.done ? 'Finish building it first' : b.goal > b.lv ? 'Work is under way' : b.lv >= 10 ? 'As fine as it can be' : G.coins < LEVEL_COINS[b.lv + 1] ? `Needs ${LEVEL_COINS[b.lv + 1]} coins` : '';
+const eachPart = (b, f) => { for (const s of stagesOf(b.type)) for (const p of s.parts) f(p); };
+const hide = (b, p) => { for (const q of b.ids[p.i] || []) for (const [m, id] of q) pools[m].remove(id); b.ids[p.i] = []; };
+export function startLevel(b) { if (levelProblem(b)) return false; b.goal = b.lv + 1; G.coins -= LEVEL_COINS[b.goal]; eachPart(b, p => { if (p.until === b.goal) hide(b, p); }); return true; } // the old cots go out before the beds come in
+export function cancelLevel(b) {
+  const g = b.goal; if (g <= b.lv) return; G.coins += LEVEL_COINS[g]; eachPart(b, p => { if (p.lv === g) { for (let i = 0; i < b.n[p.i]; i++) addStock(p.pieces[i].r, 1); hide(b, p); b.n[p.i] = 0; } }); b.goal = b.lv; b.loose = 0; b.auto = false;
+  eachPart(b, p => { if (p.until === g && live(b, p)) for (let i = 0; i < b.n[p.i]; i++) b.ids[p.i][i] = showPiece(b, p, i, false); }); for (const v of G.people) if (v.site === b) restart(v);
+}
 export function pullDown(b) {
   for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = 0; i < b.n[p.i]; i++) addStock(p.pieces[i].r, 1);
   if (!b.done && BP[b.type].coins) G.coins += BP[b.type].coins;
   if (G.homeId === b.id) G.homeId = 0; clearPieces(b); G.buildings.splice(G.buildings.indexOf(b), 1); for (const v of G.people) if (v.site === b) restart(v);
 }
-export function upgradeProblem(b) { const up = BP[b.type].up; if (!b.done || !up) return 'none'; if (G.tier < BP[up].tier) return `Needs a ${TIERS[BP[up].tier].name.toLowerCase()}`; if (G.coins < (BP[up].coins || 0)) return `Needs ${BP[up].coins} coins`; return ''; }
-export function furnish(b) { const f = FURNISH[b.furn]; if (!f || G.coins < f.coins || Object.entries(f.cost).some(([r, n]) => G.stock[r] < n)) return false; G.coins -= f.coins; for (const r in f.cost) G.stock[r] -= f.cost[r]; showFurn(b, b.furn++); for (const v of tenants(b)) v.mood = Math.min(100, v.mood + 10); cue('hammer', { x: b.x, y: b.y + 1, z: b.z }); return true; }
+export function upgradeProblem(b) { const up = BP[b.type].up; if (!b.done || !up) return 'none'; if (b.goal > b.lv) return 'Finish the work inside first'; if (G.tier < BP[up].tier) return `Needs a ${TIERS[BP[up].tier].name.toLowerCase()}`; if (G.coins < (BP[up].coins || 0)) return `Needs ${BP[up].coins} coins`; return ''; }
 export function letHome(b, on, rent = b.rent) { b.let = on; b.rent = rent; if (on) { if (G.homeId === b.id) G.homeId = 0; G.arrive = Math.min(G.arrive, 9); } }
-export function upgrade(b) { const keep = BP[b.type].cap; for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = 0; i < b.n[p.i]; i += 2) addStock(p.pieces[i].r, 1); clearPieces(b); b.type = BP[b.type].up; G.coins -= BP[b.type].coins || 0; b.n = []; b.done = false; b.loose = 0; b.keep = keep; raise(b); say(`Half the old timber went back to the piles. The ${BP[b.type].name.toLowerCase()} is marked out.`); }
+export function upgrade(b) { const keep = BP[b.type].cap; for (const s of stagesOf(b.type)) for (const p of s.parts) if (!p.lv) for (let i = 0; i < b.n[p.i]; i += 2) addStock(p.pieces[i].r, 1); clearPieces(b); b.type = BP[b.type].up; G.coins -= BP[b.type].coins || 0; b.done = false; b.loose = 0; b.keep = keep; b.n = []; eachPart(b, p => { b.n[p.i] = p.lv && p.lv <= b.lv ? p.pieces.length : 0; }); raise(b); // the furniture moves into the new house
+  say(`Half the old timber went back to the piles. The ${BP[b.type].name.toLowerCase()} is marked out.`); }
 
 // ---------- trees, rocks, bushes ----------
 export function hitTree(t, dir, power = 1) {
@@ -185,9 +205,9 @@ function nearestDrop(v, r) { let best = PILES[r], d = Math.hypot(best.x - v.x, b
 const nearest = (list, x, z, ok) => { let b = null, d = 1e9; for (const t of list) if (ok(t)) { const e = (t.x - x) ** 2 + (t.z - z) ** 2; if (e < d) { d = e; b = t; } } return b; };
 const spare = r => G.stock[r] < capacity() - 3;
 function* rest(v, why) { v.note = why; const a = Math.random() * 6.3, d = 3 + Math.random() * 4; yield* walk(v, 2 + Math.cos(a) * d, 1 + Math.sin(a) * d, 1.2); yield* wait(v, 2 + Math.random() * 3); }
-function workplaces(type) { return G.buildings.filter(b => b.done && b.type === type); }
+export function workplaces(type) { return G.buildings.filter(b => b.done && b.type === type); }
 const placeFor = (v, type) => { const w = workplaces(type); return w.length ? w[G.people.filter(p => p.job === v.job).indexOf(v) % w.length] : null; };
-export const slots = job => { const t = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern' }[job]; return t ? workplaces(t).length * BP[t].slots[1] : 99; };
+export const slots = job => { const t = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern' }[job]; return t ? workplaces(t).reduce((n, b) => n + BP[t].slots[1] + Math.floor((b.lv - 1) / 3), 0) : 99; };
 
 const WORK = {
   *woodcutter(v) {
@@ -207,15 +227,15 @@ const WORK = {
     addStock('plank', 4 + (Math.random() * 100 < lvl(v, 'sawing') - 1 ? 1 : 0));
   },
   *builder(v) {
-    const sites = G.buildings.filter(b => !b.done); if (!sites.length) return yield* rest(v, 'Nothing marked out to build');
+    const sites = G.buildings.filter(isSite); if (!sites.length) return yield* rest(v, 'Nothing marked out to build');
     let site = null, r = null; for (const b of sites) { if (b.loose) { site = b; break; } r = usable(b).find(k => G.stock[k] > 0); if (r) { site = b; break; } }
     if (!site) { const n = usable(sites[0]); return yield* rest(v, `Waiting for ${n.map(k => PLURAL[k]).join(' and ')}`); }
     v.site = site; v.note = `Building the ${BP[site.type].name.toLowerCase()}`; try {
       if (r) { const p = nearestDrop(v, r); yield* walk(v, p.x, p.z, 1.4); const n = Math.min(limit(r, v), G.stock[r], stageNeeds(site)[r] || 0); if (!n) return; G.stock[r] -= n; v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); }
       const [w, d] = dims(site.type, site.r), a = Math.random() * 6.3; yield* walk(v, site.x + clamp(Math.sin(a) * 9, -w - 0.7, w + 0.7), site.z + clamp(Math.cos(a) * 9, -d - 0.7, d + 0.7), 0.6);
-      while (!site.done && (v.carry || site.loose)) {
+      while (isSite(site) && (v.carry || site.loose)) {
         const ps = openParts(site); let p = site.loose ? ps.find(p => site.loose === p.i + 1) : ps.find(p => p.pieces[site.n[p.i]]?.r === v.carry.r); if (!p) break;
-        const at = piecePos(site, p, site.n[p.i]); yield* toil(v, 1.1, 'hammer', at, 'hammer', 0.5); if (site.done) break;
+        const at = piecePos(site, p, site.n[p.i]); yield* toil(v, 1.1, 'hammer', at, 'hammer', 0.5); if (!isSite(site)) break;
         if (site.loose) { nailPiece(site, ps.find(p => site.loose === p.i + 1) || p); continue; }
         if (site.n[p.i] >= p.pieces.length || p.pieces[site.n[p.i]].r !== v.carry.r) continue; putPiece(site, p, false); if (--v.carry.n < 1) v.carry = null;
       }
@@ -258,7 +278,7 @@ function* life(v, fresh) {
 export function pickBush(b) { b.full = 0; b.t = 90 + Math.random() * 60; drawBush(b); cue('rustle', { x: b.x, y: 0.8, z: b.z }); }
 
 // ---------- time ----------
-export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? RENTS[h.rent].mood + h.furn * 7 : -20) + (has('tavern') ? 10 : 0) + (has('well') ? 4 : 0) - (G.hungry ? 40 : 0); }
+export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? RENTS[h.rent].mood + (h.lv - 1) * 3.5 - (h.type === 'cabin' && h.lv < 2 ? 6 : 0) : -20) + (has('tavern') ? 9 + best('tavern') : 0) + (has('well') ? 3 + best('well') : 0) + best('tower') - (G.hungry ? 40 : 0); }
 function feelings(v) { v.mood += (Math.max(0, Math.min(100, moodTarget(v))) - v.mood) * 0.4; return v.mood > 36 || Math.random() > 0.2; }
 function leave(v) { v.gen.return(); G.people.splice(G.people.indexOf(v), 1); }
 const PRICE = { log: 1, plank: 0.6, stone: 1.2, brick: 1.2, food: 1 };
@@ -281,7 +301,7 @@ export function sleep() { if (G.hour > 12) { G.hour = 5.99; } else G.hour = 5.99
 export function nextTier() { const t = TIERS[G.tier + 1]; if (!t) return null; return { ...t, missing: (t.needs || []).filter(n => !has(n)) }; }
 export function step(dt) {
   G.time += dt; const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
-  updateTrees(dt);
+  updateTrees(dt); if ((G.autoT = (G.autoT || 0) + dt) > 3) { G.autoT = 0; if (G.buildings.filter(isSite).length < 4) { const b = G.buildings.filter(b => b.auto && b.done && !levelProblem(b)).sort((a, c) => a.lv - c.lv)[0]; if (b) startLevel(b); } }
   for (const v of G.people) { v.dt = dt; v.t += dt; v.gen.next(); }
   const free = beds() - G.people.length;
   if (free > 0 && !isNight() && G.hour < 19 && !G.hungry) { G.arrive -= dt; if (G.arrive <= 0) {
@@ -295,7 +315,7 @@ export function step(dt) {
 // ---------- saving ----------
 export function save() {
   return { v: 1, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
-    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, furn }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, furn })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
+    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
     trees: W.trees.filter(t => t.state).map(t => [t.i, t.state === 1 ? 2 : t.state, t.state === 1 ? 300 : +t.t.toFixed(2), t.gone || 0]), rocks: W.rocks.map(r => r.left), bushes: W.bushes.map(b => b.full) };
 }
 export function load(s) {

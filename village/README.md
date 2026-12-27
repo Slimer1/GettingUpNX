@@ -6,7 +6,7 @@ and the camp grows: homestead, hamlet, village, town, city.
 
 It runs in a web browser and has nothing to do with the Switch port in the rest of this repository.
 
-You and every villager get better at whatever you do. You rent out the homes you build, set the rent, furnish them, and
+You and every villager get better at whatever you do. You rent out the homes you build, set the rent, and take every building through 10 levels, from a shack with cots to gilded halls. You
 earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
 
 ## Running it
@@ -26,7 +26,9 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 |---|---|
 | `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
-| `js/skills.js` | Skills and what they give, daily work and its pay, rents and furnishing |
+| `js/levels.js` | What each building gains from level 2 to 10, one line a level, and what the levels cost |
+| `js/parts.js` | The small set of helpers that buildings are written with |
+| `js/skills.js` | Skills and what they give, daily work and its pay, rents |
 | `js/main.js` | The player: moving, carrying, chopping, sawing, nailing, and all controls |
 | `js/world.js` | The valley: ground, lake, trees, boulders, sky, day and night |
 | `js/scene.js` | Drawing people, goods, piles, building outlines, chips and the camp |

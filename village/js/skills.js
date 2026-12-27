@@ -33,5 +33,4 @@ export const GIGS = {
   fish: { name: 'Fish', skill: 'fishing', sound: 'splash', gives: 'food', n: 1.8, act: 'Pull' },
 };
 export const RENTS = [{ name: 'Free', k: 0, mood: 20 }, { name: 'Low', k: 0.5, mood: 10 }, { name: 'Fair', k: 1, mood: 0 }, { name: 'High', k: 1.5, mood: -28 }];
-export const FURNISH = [{ name: 'a table and stools', cost: { plank: 8 }, coins: 0 }, { name: 'a rug and shelves', cost: { plank: 10 }, coins: 15 }, { name: 'flower tubs by the door', cost: { plank: 6 }, coins: 40 }];
 export const moodWord = m => m < 20 ? 'Miserable' : m < 40 ? 'Unhappy' : m < 60 ? 'Content' : m < 80 ? 'Happy' : 'Delighted';
