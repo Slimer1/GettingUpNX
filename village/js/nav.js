@@ -1,6 +1,6 @@
 // Finding a way round: a half-metre grid of what can be walked on, and A* over it.
 // 0 is open ground, 1 to 254 is ground people would rather avoid, 255 is blocked.
-const HALF = 100, C = 0.5, N = HALF * 2 / C + 1, WALL = 255, R2 = Math.SQRT2;
+const HALF = 200, C = 0.5, N = HALF * 2 / C + 1, WALL = 255, R2 = Math.SQRT2;
 const base = new Uint8Array(N * N), grid = new Uint8Array(N * N), open = new Uint8Array(N * N), stack = new Int32Array(N * N);
 const cost = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Int32Array(N * N), shut = new Int32Array(N * N);
 export const nav = { ver: 0 };

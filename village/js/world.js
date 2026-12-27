@@ -2,14 +2,14 @@
 import { T, merge, swayMat, groundTex, mat4, M } from './gfx.js';
 import { clamp, lerp, smooth, rng, noise, fbm } from './util.js';
 
-export const SIZE = 280, CELL = 2, N = SIZE / CELL + 1, WATER = -1.3, EDGE = 116;
-const H = new Float32Array(N * N), base = new Float32Array(N * N);
+export const SIZE = 560, CELL = 2, N = SIZE / CELL + 1, WATER = -1.3, EDGE = 236, FAR = 186; // FAR: how far from camp you may build
+const H = new Float32Array(N * N);
 export const roadZ = x => 5 + Math.sin(x * 0.045) * 9 * smooth(8, 40, x);
 const lakeD = (x, z) => Math.hypot((x + 62) / 1.15, z - 48);
 function shape(x, z) {
   const d = Math.hypot(x, z), road = x > 0 ? smooth(3, 22, Math.abs(z - roadZ(x))) : 1;
   let h = (fbm(x * 0.02 + 5, z * 0.02 + 5) * 11 - 4.6) * smooth(36, 85, d) * (0.25 + 0.75 * road) + (noise(x * 0.12, z * 0.12) - 0.5) * 0.35 * smooth(8, 22, d);
-  h = Math.max(h, -0.5) + smooth(100, 138, d) * (14 + 26 * fbm(x * 0.03, z * 0.03)) * road;
+  h = Math.max(h, -0.5) + smooth(222, 276, d) * (14 + 26 * fbm(x * 0.03, z * 0.03)) * road;
   return lerp(h, -4.2, 1 - smooth(14, 30, lakeD(x, z)));
 }
 export const JETTY = { x0: 0, x1: 0, z0: 47, z1: 49.2, y: WATER + 0.75 }; // set once the lake is there
@@ -20,49 +20,55 @@ export function heightAt(x, z) {
   return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
 }
 export const W = { trees: [], rocks: [], bushes: [] };
-let ground, treeM = [], stumpM, rockM, bushM, berryM, grassM, grassP = [], sky, water;
+let ground, stumpM, rockM, bushM, berryM, sky, water; const grass = [];
 const m4 = new T.Matrix4(), col = new T.Color();
 
 export function initWorld(scene, low) {
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) base[j * N + i] = H[j * N + i] = shape(i * CELL - SIZE / 2, j * CELL - SIZE / 2);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = shape(i * CELL - SIZE / 2, j * CELL - SIZE / 2);
   { let x = -20; while (heightAt(x, 48) > WATER + 0.55) x -= 0.25; JETTY.x1 = x + 1; JETTY.x0 = x - 7; }
   const g = new T.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2);
   g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(N * N * 3), 3));
   const tex = groundTex(); tex.repeat.set(SIZE / 3, SIZE / 3);
-  ground = new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 1 })); ground.receiveShadow = true; scene.add(ground); refreshGround();
+  ground = new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 1 })); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground); paint(0, N - 1, 0, N - 1);
   water = new T.Mesh(new T.CircleGeometry(48, 40).rotateX(-Math.PI / 2), new T.MeshPhongMaterial({ color: 0x3f8ea0, specular: 0xffe9c0, shininess: 90, transparent: true, opacity: 0.82 }));
   water.position.set(-62, WATER, 48); water.material.onBeforeCompile = s => { s.uniforms.uT = waterT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uT;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(sin(vW.x*1.9+uT*1.4)*.07+sin(vW.z*3.3+vW.x*2.1-uT*2.)*.05,0.,cos(vW.z*2.3-uT*1.1)*.07+sin(vW.x*4.1+uT*1.7)*.04,0.)).xyz);'); }; scene.add(water);
   plant(scene, low); initSky(scene);
 }
 const waterT = { value: 0 };
-export function refreshGround() {
-  const p = ground.geometry.attributes.position, c = ground.geometry.attributes.color;
-  for (let i = 0; i < N * N; i++) {
-    const x = p.getX(i), z = p.getZ(i), h = H[i]; p.setY(i, h);
+const DIRT = new T.Color(0.5, 0.36, 0.2), CRAG = new T.Color(0.42, 0.4, 0.36), hAt = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
+function paint(i0, i1, j0, j1) { // shape and colour this patch of the ground from the height map
+  const p = ground.geometry.attributes.position, c = ground.geometry.attributes.color, nm = ground.geometry.attributes.normal;
+  for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) {
+    const i = b * N + a, x = p.getX(i), z = p.getZ(i), h = H[i], dx = hAt(a - 1, b) - hAt(a + 1, b), dz = hAt(a, b - 1) - hAt(a, b + 1), l = Math.hypot(dx, dz, CELL * 2); p.setY(i, h); nm.setXYZ(i, dx / l, CELL * 2 / l, dz / l);
     const n = fbm(x * 0.05, z * 0.05), n2 = noise(x * 0.4, z * 0.4);
     col.setRGB(0.25 + n * 0.16, 0.42 + n * 0.1, 0.12 + n * 0.05);
     const dirt = Math.max(1 - smooth(2, 8.5, Math.hypot(x - 3, z) + n2 * 3), x > 2 ? 1 - smooth(0.8, 3, Math.abs(z - roadZ(x)) + n2) : 0, smooth(-0.55, -1.1, h));
-    col.lerp(new T.Color(0.5, 0.36, 0.2), dirt * 0.85);
-    const i2 = i % N, sl = Math.abs(H[i] - H[i2 < N - 1 ? i + 1 : i - 1]) + Math.abs(H[i] - H[i + N < N * N ? i + N : i - N]);
-    col.lerp(new T.Color(0.42, 0.4, 0.36), smooth(1.7, 3.4, sl)); c.setXYZ(i, col.r, col.g, col.b);
+    col.lerp(DIRT, dirt * 0.85); const sl = (Math.abs(dx) + Math.abs(dz)) / 2;
+    col.lerp(CRAG, smooth(1.7, 3.4, sl)); c.setXYZ(i, col.r, col.g, col.b);
   }
-  p.needsUpdate = c.needsUpdate = true; ground.geometry.computeVertexNormals();
+  p.needsUpdate = c.needsUpdate = nm.needsUpdate = true;
 }
 // Level the ground under a building and clear the grass there. Returns the floor height.
 export function levelFor(x, z, hw, hd, y) {
-  y ??= Math.max(-0.4, heightAt(x, z));
-  for (let j = ix(z - hd - 5); j <= ix(z + hd + 5); j++) for (let i = ix(x - hw - 5); i <= ix(x + hw + 5); i++) {
+  y ??= Math.max(-0.4, heightAt(x, z)); const i0 = ix(x - hw - 5), i1 = ix(x + hw + 5), j0 = ix(z - hd - 5), j1 = ix(z + hd + 5);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const px = i * CELL - SIZE / 2, pz = j * CELL - SIZE / 2, d = Math.hypot(Math.max(0, Math.abs(px - x) - hw), Math.max(0, Math.abs(pz - z) - hd));
     H[j * N + i] = lerp(y, H[j * N + i], smooth(1.8, 5, d));
   }
-  clearGrass(x, z, hw + 0.3, hd + 0.3);
+  paint(Math.max(0, i0 - 1), Math.min(N - 1, i1 + 1), Math.max(0, j0 - 1), Math.min(N - 1, j1 + 1)); clearGrass(x, z, hw + 0.3, hd + 0.3, 5);
   for (const s of W.trees) if (Math.abs(s.x - x) < hw + 5 && Math.abs(s.z - z) < hd + 5) { s.y = heightAt(s.x, s.z); drawTree(s); }
   return y;
 }
-export function clearGrass(x, z, hw, hd) {
-  let hit = 0; grassP.forEach((g, i) => { if (Math.abs(g[0] - x) < hw && Math.abs(g[1] - z) < hd) { grassM.setMatrixAt(i, m4.makeScale(0, 0, 0)); hit = 1; } }); if (hit) grassM.instanceMatrix.needsUpdate = true;
+// Takes up the grass in the rectangle, and sets what grows within `edge` of it back on the ground.
+export function clearGrass(x, z, hw, hd, edge = 0) {
+  for (const t of grass) {
+    if (Math.abs(t.x - x) > hw + edge + TILE / 2 || Math.abs(t.z - z) > hd + edge + TILE / 2) continue; let hit = 0;
+    t.at.forEach((g, i) => { const dx = Math.abs(g[0] - x), dz = Math.abs(g[1] - z); if (!g[3] || dx > hw + edge || dz > hd + edge) return; if (dx < hw && dz < hd) g[3] = 0; t.m.setMatrixAt(i, mat4(m4, g[0], heightAt(g[0], g[1]), g[1], 0, g[2], 0, g[3], g[3], g[3])); hit = 1; });
+    if (hit) t.m.instanceMatrix.needsUpdate = true;
+  }
 }
+const TILE = 24, WOOD = 96; // grass and trees are drawn in squares, so what is behind you or far away costs nothing
 const jag = (g, k, r) => { const p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); const o = seen[key] ??= [(r() - 0.5) * k, (r() - 0.5) * k, (r() - 0.5) * k]; p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]); } const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
 function plant(scene, low) {
   const r = rng(20), brown = () => [0.2, 0.12, 0.07];
@@ -77,36 +83,44 @@ function plant(scene, low) {
     if (d < 40 && r() < 0.45 || spots.some(s => Math.hypot(s.x - x, s.z - z) < 2.6)) continue;
     spots.push({ x, z, y: heightAt(x, z), s: 0.8 + r() * 0.5, sp: fbm(x * 0.03 + 50, z * 0.03) > 0.47 ? 0 : 1, rot: r() * 6, hp: 6, state: 0, t: 0, fall: 0, dir: 0, tint: 0.8 + r() * 0.4, warm: r() });
   }
-  W.trees = spots; const cnt = [0, 0];
-  for (const s of spots) s.k = cnt[s.sp]++;
-  treeM = [pine, oak].map((p, i) => { const m = new T.InstancedMesh(merge(p), swayMat(0.012, { flatShading: true }), cnt[i]); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+  // the outer valley: its own dice, and after the first 560, so older saves still find the same trees
+  const r2 = rng(77), beyond = (list, n, tries, from, to, gap, make) => { for (let t = 0; t < tries && list.length < n; t++) { const a = r2() * 6.283, d = Math.sqrt(from * from + r2() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 32 || (x > 0 && Math.abs(z - roadZ(x)) < 5)) continue; const o = make(x, z, d); if (o && !gap.some(([l, g]) => l.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < g * g))) list.push(o); } };
+  beyond(spots, 2050, 16000, 122, 252, [[spots, 2.6]], (x, z, d) => r2() > smooth(0.36, 0.62, fbm(x * 0.035 + 20, z * 0.035)) + (d > 205 ? 0.5 : 0.1) ? null : { x, z, y: heightAt(x, z), s: 0.8 + r2() * 0.6, sp: fbm(x * 0.03 + 50, z * 0.03) > 0.47 ? 0 : 1, rot: r2() * 6, hp: 6, state: 0, t: 0, fall: 0, dir: 0, tint: 0.8 + r2() * 0.4, warm: r2() });
+  W.trees = spots; const woods = {}; for (const s of spots) (woods[[s.sp, Math.round(s.x / WOOD), Math.round(s.z / WOOD)]] ??= []).push(s);
+  const treeG = [pine, oak].map(merge), treeMat = swayMat(0.012, { flatShading: true });
+  for (const l of Object.values(woods)) { const m = new T.InstancedMesh(treeG[l[0].sp], treeMat, l.length); m.castShadow = m.receiveShadow = true; scene.add(m); l.forEach((s, k) => { s.m = m; s.k = k; }); }
   stumpM = new T.InstancedMesh(new T.CylinderGeometry(0.27, 0.36, 0.45, 9), [M.bark[0], M.bark[1], M.bark[1]], spots.length); stumpM.frustumCulled = false; stumpM.receiveShadow = true; scene.add(stumpM);
-  spots.forEach((s, i) => { s.i = i; drawTree(s); treeM[s.sp].setColorAt(s.k, col.setRGB(s.tint * (s.sp ? 1 + s.warm * 0.5 : 1), s.tint, s.tint)); });
+  spots.forEach((s, i) => { s.i = i; drawTree(s); s.m.setColorAt(s.k, col.setRGB(s.tint * (s.sp ? 1 + s.warm * 0.5 : 1), s.tint, s.tint)); }); for (const l of Object.values(woods)) { l[0].m.computeBoundingSphere(); l[0].m.boundingSphere.radius += 9; } // room for falling trees
   const rg = jag(jag(new T.IcosahedronGeometry(1, 2), 0.3, r), 0.06, r);
   for (let t = 0; t < 900 && W.rocks.length < 30; t++) { const a = r() * 6.3, d = 20 + r() * 75, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 5) || spots.some(s => Math.hypot(s.x - x, s.z - z) < 2.5) || W.rocks.some(s => Math.hypot(s.x - x, s.z - z) < 6)) continue; W.rocks.push({ x, z, s: 0.9 + r() * 0.8, rot: r() * 6, left: 14, hp: 3 }); }
-  rockM = new T.InstancedMesh(rg, new T.MeshStandardMaterial({ color: 0x96938b, roughness: 1, flatShading: true }), 30);
+  while (W.rocks.length < 30) W.rocks.push({ x: 0, z: 0, s: 1, rot: 0, left: 0, hp: 3 }); beyond(W.rocks, 80, 3000, 96, 200, [[spots, 2.5], [W.rocks, 6]], (x, z) => ({ x, z, s: 0.9 + r2() * 1.1, rot: r2() * 6, left: 14, hp: 3 }));
+  rockM = new T.InstancedMesh(rg, new T.MeshStandardMaterial({ color: 0x96938b, roughness: 1, flatShading: true }), W.rocks.length);
   for (let t = 0; t < 900 && W.bushes.length < 34; t++) { const a = r() * 6.3, d = 15 + r() * 65, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 4) || [...spots, ...W.rocks].some(s => Math.hypot(s.x - x, s.z - z) < 2)) continue; W.bushes.push({ x, z, s: 0.8 + r() * 0.4, rot: r() * 6, full: 1, t: 0 }); }
-  bushM = new T.InstancedMesh(merge([[0, 0.45, 0, 0.62], [0.45, 0.35, 0.2, 0.45], [-0.4, 0.35, -0.2, 0.48]].map(([x, y, z, s]) => [jag(new T.IcosahedronGeometry(s, 1).translate(x, y, z), 0.12, r), (a, b) => [0.1 + b * 0.1, 0.24 + b * 0.18, 0.08]])), swayMat(0.02, { flatShading: true }), 34);
+  while (W.bushes.length < 34) W.bushes.push({ x: 0, z: 0, s: 1, rot: 0, full: 0, t: 1e9, gone: 1 }); beyond(W.bushes, 90, 3000, 82, 195, [[spots, 2], [W.rocks, 2]], (x, z) => ({ x, z, s: 0.8 + r2() * 0.4, rot: r2() * 6, full: 1, t: 0 }));
+  bushM = new T.InstancedMesh(merge([[0, 0.45, 0, 0.62], [0.45, 0.35, 0.2, 0.45], [-0.4, 0.35, -0.2, 0.48]].map(([x, y, z, s]) => [jag(new T.IcosahedronGeometry(s, 1).translate(x, y, z), 0.12, r), (a, b) => [0.1 + b * 0.1, 0.24 + b * 0.18, 0.08]])), swayMat(0.02, { flatShading: true }), W.bushes.length);
   const bs = []; for (let i = 0; i < 22; i++) { const a = r() * 6.3, e = r() * 1.2; bs.push([new T.IcosahedronGeometry(0.065, 0).translate(Math.cos(a) * Math.cos(e) * 0.66, 0.45 + Math.sin(e) * 0.55, Math.sin(a) * Math.cos(e) * 0.62), () => [0.75, 0.05, 0.08]]); }
-  berryM = new T.InstancedMesh(merge(bs), swayMat(0.02, { roughness: 0.4 }), 34);
+  berryM = new T.InstancedMesh(merge(bs), swayMat(0.02, { roughness: 0.4 }), W.bushes.length);
   for (const m of [rockM, bushM, berryM]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
   W.rocks.forEach((s, i) => { s.i = i; drawRock(s); }); W.bushes.forEach((s, i) => { s.i = i; drawBush(s); });
   // grass and flowers
   const v = [], c = [], nn = []; for (let i = 0; i < 6; i++) { const a = i * 1.1, x = Math.cos(a) * 0.13, z = Math.sin(a) * 0.13, w = 0.035, h = 0.26 + (i % 3) * 0.09; v.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x * 2.1, h, z * 2.1); c.push(0.55, 0.6, 0.5, 0.55, 0.6, 0.5, 1.15, 1.15, 1); nn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gg.setAttribute('color', new T.Float32BufferAttribute(c, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(nn, 3));
-  const cntG = low ? 5000 : 15000; grassM = new T.InstancedMesh(gg, swayMat(0.16, { side: T.DoubleSide }, true), cntG); grassM.frustumCulled = false; grassM.receiveShadow = true;
-  for (let i = 0; i < cntG; i++) {
-    const a = r() * 6.283, d = 6 + Math.sqrt(r()) * 78, x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z), k = y < WATER + 0.9 || (x > 2 && Math.abs(z - roadZ(x)) < 1.8) || Math.hypot(x - 3, z) < 7.5 ? 0 : 0.7 + r() * 0.9;
-    grassP.push([x, z]); grassM.setMatrixAt(i, mat4(m4, x, y, z, 0, r() * 6, 0, k, k, k)); const f = r();
-    grassM.setColorAt(i, f < 0.012 ? col.setRGB(1.2, 0.9, 0.2) : f < 0.022 ? col.setRGB(1.1, 1.1, 1.15) : col.setRGB(0.3 + r() * 0.12, 0.46 + r() * 0.12, 0.13));
+  const n = low ? 21000 : 72000, gm = swayMat(0.16, { side: T.DoubleSide }, true), tiles = {};
+  for (let i = 0; i < n; i++) {
+    const a = r2() * 6.283, d = 6 + Math.sqrt(r2()) * 184, x = Math.cos(a) * d, z = Math.sin(a) * d; if (heightAt(x, z) < WATER + 0.9 || (x > 2 && Math.abs(z - roadZ(x)) < 1.8) || Math.hypot(x - 3, z) < 7.5) continue;
+    (tiles[[Math.round(x / TILE), Math.round(z / TILE)]] ??= []).push([x, z, r2() * 6, 0.7 + r2() * 0.9]);
   }
-  scene.add(grassM);
+  for (const [key, at] of Object.entries(tiles)) {
+    const [a, b] = key.split(',').map(Number), m = new T.InstancedMesh(gg, gm, at.length); m.receiveShadow = true;
+    at.forEach(([x, z, ry, k], i) => { const f = r2(); m.setMatrixAt(i, mat4(m4, x, heightAt(x, z), z, 0, ry, 0, k, k, k)); m.setColorAt(i, f < 0.012 ? col.setRGB(1.2, 0.9, 0.2) : f < 0.022 ? col.setRGB(1.1, 1.1, 1.15) : col.setRGB(0.3 + r2() * 0.12, 0.46 + r2() * 0.12, 0.13)); });
+    m.computeBoundingSphere(); m.boundingSphere.radius += 2; scene.add(m); grass.push({ x: a * TILE, z: b * TILE, at, m });
+  }
 }
 const q = new T.Quaternion(), q2 = new T.Quaternion(), ax = new T.Vector3(), UP = new T.Vector3(0, 1, 0), p3 = new T.Vector3(), s3 = new T.Vector3();
 export function drawTree(t) {
   const k = t.state === 2 ? 0 : t.state === 3 ? t.s * clamp(t.t, 0.05, 1) : t.s;
   q.setFromAxisAngle(ax.set(Math.cos(t.dir), 0, -Math.sin(t.dir)), t.fall).multiply(q2.setFromAxisAngle(UP, t.rot));
-  treeM[t.sp].setMatrixAt(t.k, m4.compose(p3.set(t.x, t.y - 0.05, t.z), q, s3.set(k, k, k))); treeM[t.sp].instanceMatrix.needsUpdate = true;
+  t.m.setMatrixAt(t.k, m4.compose(p3.set(t.x, t.y - 0.05, t.z), q, s3.set(k, k, k))); t.m.instanceMatrix.needsUpdate = true;
   const st = t.state === 1 || (t.state === 2 && !t.gone) ? 1 : 0; stumpM.setMatrixAt(t.i, mat4(m4, t.x, t.y + 0.15, t.z, 0, t.rot, 0, st, st, st)); stumpM.instanceMatrix.needsUpdate = true;
 }
 export function drawRock(s) { const k = s.left > 0 ? s.s * (0.45 + 0.55 * s.left / 14) : 0; rockM.setMatrixAt(s.i, mat4(m4, s.x, heightAt(s.x, s.z) + k * 0.25, s.z, 0, s.rot, 0, k * 1.2, k, k)); rockM.instanceMatrix.needsUpdate = true; }
@@ -115,7 +129,7 @@ export function drawBush(s) { const k = s.gone ? 0 : s.s; mat4(m4, s.x, heightAt
 const sunDir = new T.Vector3(), skyU = { sun: { value: sunDir }, top: { value: new T.Color() }, hor: { value: new T.Color() }, nt: { value: 0 }, uT: { value: 0 } };
 let sun, hemi, fog;
 function initSky(scene) {
-  sky = new T.Mesh(new T.SphereGeometry(400, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+  sky = new T.Mesh(new T.SphereGeometry(600, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor;uniform float nt,uT;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -127,7 +141,7 @@ vec2 g=floor(v.xz/(v.y+1.2)*170.);c+=step(.9965,h(g))*nt*(1.-k)*smoothstep(.02,.
 #include <colorspace_fragment>
 }` })); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
   sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 190 }); sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
-  hemi = new T.HemisphereLight(0xffffff, 0x7a6a45, 1); scene.add(hemi); fog = scene.fog = new T.Fog(0xffffff, 45, 260);
+  hemi = new T.HemisphereLight(0xffffff, 0x7a6a45, 1); scene.add(hemi); fog = scene.fog = new T.Fog(0xffffff, 55, 400);
 }
 export function setShadow(size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
 const C = (r, g, b) => new T.Color(r, g, b), dayT = C(0.13, 0.34, 0.72), dayH = C(0.62, 0.76, 0.86), duskT = C(0.16, 0.2, 0.42), duskH = C(1, 0.56, 0.3), nT = C(0.008, 0.014, 0.045), nH = C(0.035, 0.055, 0.12);
@@ -135,7 +149,7 @@ export function updateSky(hour, eye, time) {
   const a = (hour - 6) / 12 * Math.PI; sunDir.set(Math.cos(a) * 0.85, Math.sin(a), 0.42).normalize();
   const up = sunDir.y, day = smooth(-0.02, 0.35, up), nt = smooth(0.02, -0.2, up);
   skyU.top.value.copy(duskT).lerp(dayT, day).lerp(nT, nt); skyU.hor.value.copy(duskH).lerp(dayH, day).lerp(nH, nt); skyU.nt.value = nt; skyU.uT.value = time; waterT.value = time;
-  sky.position.copy(eye); fog.color.copy(skyU.hor.value);
+  for (const t of grass) t.m.visible = Math.hypot(t.x - eye.x, t.z - eye.z) < 88; sky.position.copy(eye); fog.color.copy(skyU.hor.value);
   const moon = up < -0.04, dir = moon ? sunDir.clone().negate() : sunDir;
   sun.color.copy(moon ? C(0.5, 0.65, 1) : C(1, 0.62, 0.34).lerp(C(1, 0.94, 0.82), day)); sun.intensity = moon ? 0.75 * smooth(-0.04, -0.25, up) : 3.6 * smooth(-0.04, 0.2, up);
   const g = 4; sun.target.position.set(Math.round(eye.x / g) * g, eye.y - 1.6, Math.round(eye.z / g) * g); sun.position.copy(sun.target.position).addScaledVector(dir, 90);

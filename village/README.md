@@ -6,8 +6,9 @@ and the camp grows: homestead, hamlet, village, town, city.
 
 It runs in a web browser and has nothing to do with the Switch port in the rest of this repository.
 
-You and every villager get better at whatever you do. You rent out the homes you build, set the rent, and take every building through 10 levels, from a shack with cots to gilded halls. Only
-people without a job pay rent, and everyone eats once a day. The mayor's house replaces your tent and makes you learn faster. You
+You and every villager get better at whatever you do. You rent out the homes you build, set the rent, and improve every building level by level, from a shack with cots to
+gilded halls: 5 levels for timber, 10 for stone, 20 for brick. Only people without a job pay rent, and everyone eats three times a day.
+The mayor's house replaces your tent and makes you learn faster, and the mayor's mansion, with 100 levels, replaces the house. You
 earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
 
 ## Running it
@@ -29,7 +30,7 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
 | `js/shapes.js` | Sacks, barrels, crops, flowers, jars, chairs, statues and other rounded shapes |
 | `js/nav.js` | How villagers find their way round walls, furniture, fences and water |
-| `js/levels.js` | What each building gains from level 2 to 10, one line a level, and what the levels cost |
+| `js/levels.js` | What each building gains with each level, one line a level, the mansion's rooms, and what the levels cost |
 | `js/parts.js` | The small set of helpers that buildings are written with |
 | `js/skills.js` | Skills and what they give, daily work and its pay, rents |
 | `js/main.js` | The player: moving, carrying, chopping, sawing, nailing, and all controls |

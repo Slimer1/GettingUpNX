@@ -1,18 +1,18 @@
 // Draws the things that move or change every frame: people, goods, piles, ghosts, chips, lights, and the camp.
 import { T, M, Imm, boxGeo, logGeo, mat4, night } from './gfx.js';
 import { GEO, geoOf } from './shapes.js';
-import { has, campMoved, dims, G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
-import { BP, stagesOf } from './blueprints.js';
+import { manor, larder, toWorld, campMoved, dims, G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
+import { BP, stagesOf, grade } from './blueprints.js';
 import { heightAt, JETTY, WATER } from './world.js';
-import { rng } from './util.js';
+import { rng, clamp, lerp, smooth } from './util.js';
 
 const im = {}, root = new T.Matrix4(), loc = new T.Matrix4(), out = new T.Matrix4(), col = new T.Color(), white = new T.Color(1, 1, 1);
 let lights = [], fire, chips = [], tentMesh, tentUp = true, tentCol; const tentBits = [];
 export function initScene(scene) {
-  for (const [k, n] of Object.entries({ plank: 900, bark: 700, stone: 300, brick: 500, cloth: 200, metal: 160, leaf: 200 })) im[k] = new Imm(scene, k === 'bark' ? logGeo : k === 'stone' ? GEO.rock : boxGeo, k === 'stone' ? M.rock : M[k], n);
-  for (const [k, n] of Object.entries({ basket: 90, axehead: 60 })) im[k] = new Imm(scene, GEO[k], M[k], n);
-  im.limb = new Imm(scene, new T.CapsuleGeometry(0.5, 1, 3, 8), new T.MeshStandardMaterial({ roughness: 1 }), 900);
-  im.ball = new Imm(scene, new T.SphereGeometry(0.5, 12, 9), new T.MeshStandardMaterial({ roughness: 0.9 }), 500);
+  for (const [k, n] of Object.entries({ plank: 900, bark: 700, stone: 300, brick: 500, cloth: 300, metal: 400, leaf: 200 })) im[k] = new Imm(scene, k === 'bark' ? logGeo : k === 'stone' ? GEO.rock : boxGeo, k === 'stone' ? M.rock : M[k], n);
+  for (const [k, n] of Object.entries({ basket: 160, axehead: 60, pickhead: 60, fish: 160, sack: 40, crate: 40, crop: 80, wheat: 60 })) im[k] = new Imm(scene, GEO[k], M[k], n);
+  im.limb = new Imm(scene, new T.CapsuleGeometry(0.5, 1, 3, 8), new T.MeshStandardMaterial({ roughness: 1 }), 2600);
+  im.ball = new Imm(scene, new T.SphereGeometry(0.5, 12, 9), new T.MeshStandardMaterial({ roughness: 0.9 }), 3200);
   im.hat = new Imm(scene, new T.CylinderGeometry(0.28, 0.5, 1, 12), new T.MeshStandardMaterial({ roughness: 1 }), 400);
   im.chip = new Imm(scene, boxGeo, new T.MeshStandardMaterial({ roughness: 1 }), 260, false);
   im.flame = new Imm(scene, new T.ConeGeometry(0.5, 1, 7), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 12, false);
@@ -50,58 +50,142 @@ function pitchTent(up) { // the tent is packed away while the mayor's house stan
 export const P = (k, x, y, z, rx, ry, rz, sx, sy, sz, c) => { mat4(loc, x, y, z, rx, ry, rz, sx, sy, sz); im[k].push(out.multiplyMatrices(root, loc), c === undefined ? white : col.setHex(c)); };
 export const at = (x, y, z, a) => mat4(root, x, y, z, 0, a, 0, 1, 1, 1);
 const Q = Math.PI / 2;
-export function goods(r, n, x = 0, y = 0, z = 0) { // an armful, relative to the last at()
+export function goods(r, n, x = 0, y = 0, z = 0, kind = 'berry') { // an armful, relative to the last at()
   if (r === 'log') for (let i = 0; i < n; i++) { const l = i / 3 | 0, k = i % 3; P('bark', x + (k === 2 ? 0.13 : k * 0.26), y + l * 0.44 + (k === 2 ? 0.22 : 0), z, 0, Q, 0, 1.8, 0.25, 0.25); }
   else if (r === 'plank') for (let i = 0; i < n; i++) P('plank', x + (i % 2) * 0.24, y + (i >> 1) * 0.055, z, 0, Q, 0, 2, 0.045, 0.22);
   else if (r === 'stone') for (let i = 0; i < n; i++) P('stone', x + (i % 2) * 0.24, y + (i >> 2) * 0.2, z + ((i >> 1) % 2) * 0.26, 0, i * 1.4, 0, 0.3, 0.25, 0.3);
   else if (r === 'brick') for (let i = 0; i < n; i++) P('brick', x + (i % 2) * 0.24, y + (i >> 2) * 0.1, z + ((i >> 1) % 2) * 0.13, 0, 0, 0, 0.22, 0.09, 0.11);
-  else { P('basket', x, y + 0.09, z, 0, 0, 0, 0.56, 0.26, 0.44, 0xc8a064); for (let i = 0; i < Math.min(n, 9); i++) P('ball', x - 0.16 + (i % 3) * 0.16, y + 0.2, z - 0.1 + (i / 3 | 0) * 0.1, 0, 0, 0, 0.13, 0.13, 0.13, 0xb8202c); }
+  else { P('basket', x, y + 0.09, z, 0, 0, 0, 0.56, 0.26, 0.44, 0xc8a064); for (let i = 0; i < Math.min(n, 9); i++) morsel(kind, i, x - 0.16 + (i % 3) * 0.16, y + 0.2, z - 0.1 + (i / 3 | 0) * 0.1); }
+}
+function morsel(kind, i, x, y, z) { // one helping, as it lies in a basket or a hand
+  if (kind === 'fish') P('fish', x, y + 0.02, z, 0, i * 0.7, 0.2, 0.3, 0.15, 0.1, [0xa8c0cc, 0x8aa4b4][i % 2]);
+  else if (kind === 'grain') P('ball', x, y + 0.01, z, 0, i, 0, 0.19, 0.11, 0.12, [0xc88a48, 0xd9a050][i % 2]);
+  else if (kind === 'veg') { if (i % 3 === 1) P('ball', x, y + 0.02, z, 0, i, 0, 0.17, 0.15, 0.17, 0x7aa84a); else { P('hat', x, y + 0.02, z, 1.2, i * 1.1, 0, 0.09, 0.22, 0.09, 0xe07a28); } }
+  else P('ball', x, y, z, 0, 0, 0, 0.13, 0.13, 0.13, 0xb8202c);
+}
+// What is in store, by kind: baskets of berries, crates of vegetables, sacks and loaves, and fish laid out in rows.
+function pantry(x, y, z, a, room) { // room: how many containers fit
+  const f = larder(), list = []; for (const k of ['berry', 'veg', 'grain', 'fish']) for (let n = Math.ceil(f[k]); n > 0; n -= 10) list.push([k, Math.min(n, 9)]);
+  list.sort((a, b) => b[1] - a[1]); const shown = []; for (const k of ['berry', 'veg', 'grain', 'fish']) { const l = list.filter(e => e[0] === k), all = list.length; shown.push(...l.slice(0, all <= room ? l.length : Math.max(1, Math.round(l.length / all * room)))); }
+  shown.slice(0, room).forEach(([k, n], i) => { const s = Math.sin(a), c = Math.cos(a), u = -0.56 + (i % 3) * 0.56, v = -0.27 + ((i / 3 | 0) % 2) * 0.52; at(x + u * c + v * s, y + (i / 6 | 0) * 0.4, z - u * s + v * c, a);
+    if (k === 'veg') { P('crate', 0, 0.1, 0, 0, 0, 0, 0.5, 0.2, 0.42, 0xc89a62); P('crop', 0.1, 0.3, 0.05, 0, i, 0, 0.26, 0.2, 0.26, 0x5c9a3c); for (let j = 0; j < n; j++) morsel(k, j, -0.16 + (j % 3) * 0.16, 0.24, -0.1 + (j / 3 | 0) * 0.1); }
+    else if (k === 'grain') { P('sack', -0.09, 0.19, -0.05, 0, i, 0, 0.32, 0.4, 0.3, 0xc4b084); if (n > 3) P('wheat', -0.09, 0.42, -0.05, 0, i, 0, 0.18, 0.26, 0.18, 0xe0bc58); for (let j = 0; j < Math.min(5, n >> 1); j++) morsel(k, j, 0.15 - (j % 2) * 0.05, 0.08 + (j >> 1) * 0.09, -0.1 + (j % 2) * 0.2); }
+    else if (k === 'fish') { P('plank', 0, 0.06, 0, 0, 0, 0, 0.52, 0.08, 0.46, 0x9ab0b8); for (let j = 0; j < n; j++) P('fish', -0.02 + (j / 4 | 0) * 0.03, 0.13 + (j / 4 | 0) * 0.07, -0.16 + (j % 4) * 0.1, 1.4, 0, (j % 2) * 0.1, 0.42, 0.17, 0.12, [0xa8c0cc, 0x8aa4b4, 0xc0b0a0][j % 3]); }
+    else goods('food', n, 0, 0, 0, 'berry'); });
 }
 function piles() {
   let p = PILES.log, y = heightAt(p.x, p.z), n = Math.min(G.stock.log, 36), row = 0, i = 0; while (i < n) { const w = 8 - row; for (let k = 0; k < w && i < n; k++, i++) { at(p.x - (w - 1) * 0.145 + k * 0.29, y + 0.15 + row * 0.25, p.z, 0); P('bark', 0, 0, 0, 0, Q, 0, 1.9, 0.28, 0.28); } row++; }
   p = PILES.plank; y = heightAt(p.x, p.z); n = Math.min(G.stock.plank, 100); for (i = 0; i < n; i++) { const l = i / 5 | 0; at(p.x + (l % 3 - 1) * 0.02, y + 0.09 + l * 0.056, p.z - 0.48 + (i % 5) * 0.24, 0); P('plank', 0, 0, 0, 0, 0, 0, 2.1, 0.048, 0.22); }
   p = PILES.stone; y = heightAt(p.x, p.z); n = Math.min(G.stock.stone, 48); for (i = 0; i < n; i++) { const l = i / 12 | 0; at(p.x - 0.55 + (i % 4) * 0.36, y + 0.2 + l * 0.26, p.z - 0.36 + ((i >> 2) % 3) * 0.36, 0); P('stone', 0, 0, 0, 0, i * 1.7, 0, 0.44, 0.34, 0.44); }
   p = PILES.brick; y = heightAt(p.x, p.z); n = Math.min(G.stock.brick, 200) / 2; for (i = 0; i < n; i++) { const l = i / 20 | 0; at(p.x - 0.5 + (i % 5) * 0.25, y + 0.12 + l * 0.12, p.z - 0.3 + ((i / 5 | 0) % 4) * 0.2, 0); P('brick', 0, 0, 0, 0, 0, 0, 0.24, 0.11, 0.18); }
-  p = PILES.food; y = heightAt(p.x, p.z); n = Math.min(G.stock.food, 90); for (i = 0; i * 10 < n || i < 1; i++) { at(p.x - 0.5 + (i % 3) * 0.52, y + 0.1 + (i / 6 | 0) * 0.36, p.z - 0.22 + ((i / 3 | 0) % 2) * 0.46, 0); goods('food', Math.min(9, n - i * 10)); }
+  p = PILES.food; y = heightAt(p.x, p.z); if (G.stock.food < 1) { at(p.x, y + 0.1, p.z, 0); goods('food', 0); } else pantry(p.x, y + 0.08, p.z, 0, 12);
+  for (const b of G.buildings) if (b.type === 'store' && b.done && G.stock.food > 0) { const [sx, sz] = toWorld(b, 1.55, 0.35); pantry(sx, b.y + 0.21, sz, b.r * Math.PI / 2, 12); }
   y = heightAt(BENCH.x, BENCH.z); at(BENCH.x, y + 1.1, BENCH.z, 0); for (i = 0; i < Math.min(G.bench, 6); i++) P('bark', -0.05 + (i >> 1) * 0.02, i > 1 ? 0.1 + (i >> 1) * 0.12 : 0, i % 2 ? 0.16 : -0.12, 0, 0, 0, 1.7, 0.26, 0.26);
   for (const t of G.items) { at(t.x, floorAt(t.x, t.z) + 0.13, t.z, t.rot); goods(t.r, 1); }
 }
 const SKIN = [0xf0c8a4, 0xd9a47a, 0xa8714a, 0x7a4d32, 0xe8b890, 0x5e3b28], HAIR = [0x2a1c14, 0x5a3820, 0xa86a30, 0xd8b060, 0x8a8a88, 0x3a2a24, 0x9a4020], CLOTH = [0x4f6f8f, 0x8a4a3c, 0x5e7d4a, 0xb08a48, 0x6a5078, 0x3f6f6a, 0x9a6a50];
-const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forager: 0x6a8a3c, farmer: 0x7a9a4a, mason: 0x77787c, brickmaker: 0xa85a3c, trader: 0x7a4a8a };
-function person(v) {
-  if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15 }; }
-  const L = v.look, w = v.anim === 'walk' ? Math.sin(v.phase) : 0, t = v.t, k = v.anim; let la = -w * 0.6, ra = w * 0.6, lean = 0, bob = Math.abs(w) * 0.04;
-  if (k === 'chop') { ra = la = -1.5 + Math.sin(t * 5.7) * 1; lean = 0.12; } else if (k === 'hammer') { ra = -1.5 + Math.sin(t * 12) * 0.6; la = -0.9; } else if (k === 'saw') { ra = la = -0.95 + Math.sin(t * 8) * 0.3; lean = 0.28; } else if (k === 'bend') { ra = la = -1; lean = 0.65; } else if (k === 'hoe') { ra = la = -0.9 + Math.sin(t * 4) * 0.35; lean = 0.3; } else if (k === 'eat') { ra = -1.95 + Math.sin(t * 5) * 0.28; la = -0.5; } else if (k === 'fish') { ra = la = -1.15 + Math.sin(t * 1.3) * 0.08; } else if (k === 'wave') { ra = Math.sin(t * 1.1) > 0.4 ? -2.6 + Math.sin(t * 9) * 0.25 : -0.3; } else if (!w) { la = Math.sin(t * 1.4) * 0.05; ra = -la; }
-  if (v.carry) { ra = -1.25; la = v.carry.r === 'log' || v.carry.r === 'plank' ? la : -1.25; }
-  mat4(root, v.x, floorAt(v.x, v.z) + bob, v.z, 0, v.ang, 0, L.h, L.h, L.h); const top = JOBC[v.job] || L.cloth, cz = Math.sin(lean), cy = Math.cos(lean);
-  for (const [s, a] of [[-1, w * 0.62], [1, -w * 0.62]]) { P('limb', s * 0.11, 0.86 - Math.cos(a) * 0.4, -Math.sin(a) * 0.4, a, 0, 0, 0.19, 0.42, 0.2, L.legs); P('ball', s * 0.11, 0.9 - Math.cos(a) * 0.84, -Math.sin(a) * 0.8 + 0.05, a, 0, 0, 0.17, 0.13, 0.3, 0x2e221a); }
-  const up = (x, y, z) => [x, 0.88 + y * cy - z * cz, z * cy + y * cz]; let [x, y, z] = up(0, 0.3, 0); P('limb', x, y, z, lean, 0, 0, 0.42, 0.37, 0.28, top); if (L.skirt) P('hat', 0, 0.68, 0, 0, 0, 0, 0.56, 0.52, 0.46, top); [x, y, z] = up(0, 0.05, 0); P('hat', x, y, z, lean, 0, 0, 0.45, 0.08, 0.34, 0x3a2a1c);
-  for (const [s, a] of [[-1, la], [1, ra]]) { const [sx, sy, sz] = up(s * 0.27, 0.53, 0); P('limb', sx, sy - Math.cos(a) * 0.24, sz - Math.sin(a) * 0.24, a, 0, s * 0.08, 0.13, 0.27, 0.13, top); P('ball', sx, sy - Math.cos(a) * 0.53, sz - Math.sin(a) * 0.53, 0, 0, 0, 0.13, 0.14, 0.13, L.skin);
-    if (s > 0 && v.eating) P('ball', sx - 0.02, sy - Math.cos(a) * 0.6, sz - Math.sin(a) * 0.6 + 0.03, 0, 0, 0, 0.13, 0.13, 0.13, 0xc8402c);
-    if (s > 0 && ['chop', 'hammer', 'hoe'].includes(k)) { const hy = sy - Math.cos(a) * 0.53, hz = sz - Math.sin(a) * 0.53, l = k === 'hammer' ? 0.34 : 0.85, b = a + (k === 'hoe' ? 0.5 : -1.2) + (k === 'hoe' ? 0 : 0.2); P('plank', sx, hy - Math.cos(b) * l * 0.4, hz - Math.sin(b) * l * 0.4, b, 0, 0, 0.045, l, 0.045); if (k === 'chop' && v.job === 'woodcutter') P('axehead', sx, hy - Math.cos(b) * l * 0.85, hz - Math.sin(b) * l * 0.85, b, Q, 0, 0.28, 0.24, 0.07); else P('metal', sx, hy - Math.cos(b) * l * 0.85, hz - Math.sin(b) * l * 0.85, b, 0, 0, 0.06, 0.12, 0.26); } }
-  [x, y, z] = up(0, 0.82, 0.02); P('ball', x, y, z, lean, 0, 0, 0.27, 0.32, 0.29, L.skin); P('ball', x, y - 0.01, z + 0.15, 0, 0, 0, 0.05, 0.06, 0.05, L.skin); for (const s of [-1, 1]) P('ball', x + s * 0.06, y + 0.03, z + 0.125, 0, 0, 0, 0.035, 0.045, 0.03, 0x1c1410);
-  P('ball', x, y + 0.055, z - 0.035, lean, 0, 0, 0.3, 0.29, 0.29, L.hair); if (L.long) P('ball', x, y - 0.1, z - 0.1, lean, 0, 0, 0.27, 0.36, 0.16, L.hair);
-  if (['farmer', 'forager', 'trader'].includes(v.job)) { P('hat', x, y + 0.13, z, lean, 0, 0, 0.62, 0.04, 0.62, 0xe0c070); P('hat', x, y + 0.21, z, lean, 0, 0, 0.32, 0.15, 0.32, 0xe0c070); } else if (v.job) P('ball', x, y + 0.11, z - 0.01, lean, 0, 0, 0.32, 0.23, 0.33, top);
-  if (k === 'fish') { P('plank', 0.1, 1.55, 1.15, -0.55, 0, 0, 0.035, 0.035, 1.9); P('cloth', 0.1, 1.05, 1.98, 0, 0, 0, 0.012, 2, 0.012); }
-  if (v.wish) { const b = 2.15 + Math.sin(t * 2.5) * 0.05; P('chip', 0, b + 0.2, 0, 0, t, 0, 0.09, 0.26, 0.09, 0xffc21a); P('chip', 0, b - 0.04, 0, 0, t, 0, 0.09, 0.09, 0.09, 0xffc21a); }
-  if (v.carry) { if (v.carry.r === 'log' || v.carry.r === 'plank') goods(v.carry.r, v.carry.n, 0.2, 1.52, 0); else goods(v.carry.r, v.carry.n, -0.12, 1.02, 0.42); }
+const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forager: 0x6a8a3c, farmer: 0x7a9a4a, mason: 0x77787c, brickmaker: 0xa85a3c, trader: 0x7a4a8a, innkeeper: 0x7a5a30, fisher: 0x3f6f8a };
+// ---------- people ----------
+// Every villager has shoulders, elbows, wrists, waist, neck, hips, knees and ankles. A pose says where the hands and feet
+// go and how the body leans; the elbows and knees are worked out from that, and one pose melts into the next.
+// The numbers: lean, twist, sink (how far the hips drop), nod, look, sway, then left hand, right hand, left foot, right foot (x, y, z each).
+const UP = new T.Vector3(0, 1, 0), dirV = new T.Vector3(), quat = new T.Quaternion(), sizeV = new T.Vector3(), midV = new T.Vector3();
+function bone(k, a, b, w, d, c, more = 0) { // a limb from a to b
+  dirV.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = dirV.length() || 1e-4; quat.setFromUnitVectors(UP, dirV.multiplyScalar(1 / l));
+  loc.compose(midV.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), quat, sizeV.set(w, k === 'limb' ? l / 2 + w * 0.3 + more : l + more, d)); im[k].push(out.multiplyMatrices(root, loc), c === undefined ? white : col.setHex(c));
 }
+function joint(a, b, l1, l2, px, py, pz) { // the elbow or knee between a and b, bending towards (px, py, pz); b is pulled in if it is out of reach
+  let x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], d = Math.hypot(x, y, z) || 1e-4; const most = (l1 + l2) * 0.995; if (d > most) { const k = most / d; x *= k; y *= k; z *= k; b[0] = a[0] + x; b[1] = a[1] + y; b[2] = a[2] + z; d = most; }
+  x /= d; y /= d; z /= d; const u = clamp((l1 * l1 - l2 * l2 + d * d) / (2 * d), -l1, l1), h = Math.sqrt(Math.max(0, l1 * l1 - u * u)), k = px * x + py * y + pz * z; px -= k * x; py -= k * y; pz -= k * z; const n = Math.hypot(px, py, pz) || 1;
+  return [a[0] + x * u + px / n * h, a[1] + y * u + py / n * h, a[2] + z * u + pz / n * h];
+}
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = t => t * t * (3 - 2 * t);
+const blow = u => u < 0.12 ? 0 : u < 0.62 ? ease((u - 0.12) / 0.5) : u < 0.76 ? 1 : 1 - ((u - 0.76) / 0.24) ** 2; // 0 as the tool lands, 1 at the top of the swing
+function pose(v, t, tool) {
+  const k = v.anim, br = Math.sin(t * 1.7 + v.seed) * 0.012, p = [0.03, 0, 0.015, 0, Math.sin(t * 0.37 + v.seed) * 0.5 * smooth(0.2, 0.7, Math.sin(t * 0.23 + v.seed * 3)), Math.sin(t * 0.5 + v.seed) * 0.02, -0.3, 0.86 + br, 0.08, 0.3, 0.86 + br, 0.08, -0.12, 0, 0, 0.13, 0, 0.05], hands = (a, b) => { p.splice(6, 6, ...a, ...b); }, feet = (a, b) => { p.splice(12, 6, ...a, ...b); };
+  const h = clamp((v.aimY ?? 1.2) / v.look.h, 0.3, 1.75), beat = v.beat ?? t * 0.9 % 1, a = blow(beat);
+  const both = (g, d, len, head, gap = 0.34) => { hands([g[0] + d[0] * 0.05, g[1] + d[1] * 0.05, g[2] + d[2] * 0.05], [g[0] + d[0] * gap, g[1] + d[1] * gap, g[2] + d[2] * gap]); Object.assign(tool, { from: g.map((q, i) => q - d[i] * 0.08), d, len, head }); };
+  const unit = d => { const l = Math.hypot(...d); return d.map(q => q / l); };
+  if (k === 'walk') {
+    const w = v.phase, step = o => { const u = ((w + o) / 6.2832 % 1 + 1) % 1; return u < 0.56 ? [0, 0.4 - 0.8 * u / 0.56, 0] : (q => [Math.sin(q * Math.PI) * 0.13, -0.4 + 0.8 * ease(q), 1])((u - 0.56) / 0.44); }, l = step(0), r = step(Math.PI), s = Math.cos(w - 0.55);
+    p[0] = 0.07; p[1] = s * 0.2; p[2] = 0.045 - Math.cos(2 * w - 1.1) * 0.022; p[4] = 0; p[5] = Math.sin(w - 0.55) * 0.025; feet([-0.09, l[0], l[1]], [0.09, r[0], r[1]]); hands([-0.29, 0.92 + Math.abs(s) * 0.06, 0.06 - s * 0.27], [0.29, 0.92 + Math.abs(s) * 0.06, 0.06 + s * 0.27]);
+  } else if (k === 'chop' && v.job === 'woodcutter') { // from over the right shoulder, round and into the trunk
+    const g = mix([-0.12, 1.02, 0.4], [0.14, 1.36, 0.12], a), d = unit(mix([-0.1, 0.06, 1], [0.5, 0.75, -0.5], a)); both(g, d, 0.86, 'axe', 0.18 + a * 0.24); p[0] = 0.2 - a * 0.14; p[1] = -0.35 + a * 0.85; p[2] = 0.1 - a * 0.05; p[4] = -p[1] * 0.7; feet([-0.2, 0, 0.2], [0.2, 0, -0.16]);
+  } else if (k === 'chop') { // a pick, straight over the head
+    const g = mix([0, 0.92, 0.36], [0.02, 1.62, 0.02], a), d = unit(mix([0, -0.25, 1], [0.05, 0.75, -0.65], a)); both(g, d, 0.86, 'pick'); p[0] = 0.5 - a * 0.58; p[2] = 0.16 - a * 0.12; p[3] = 0.1; feet([-0.2, 0, 0.22], [0.2, 0, -0.18]);
+  } else if (k === 'hammer') {
+    const low = smooth(0.75, 0.35, h), y = clamp(h, 0.42, 1.72), g = mix([0.1, y + 0.02, 0.36], [0.27, y + 0.3, 0.16], a), d = unit(mix([-0.1, 0.1, 1], [0.1, 0.9, -0.1], a)); p[0] = 0.14 + low * 0.35; p[1] = a * 0.3 - 0.1; p[2] = 0.04 + low * 0.42; p[3] = (1.3 - y) * 0.35; p[4] = 0;
+    hands([-0.07, y - 0.02, 0.46], g); Object.assign(tool, { from: g.map((q, i) => q - d[i] * 0.06), d, len: 0.36, head: 'hammer', nail: 1 }); if (low > 0.5) feet([-0.16, 0, 0.26], [0.17, 0, -0.2]); else feet([-0.15, 0, 0.1], [0.16, 0, -0.08]);
+  } else if (k === 'saw') { // long strokes across the log, the left hand holding it still
+    const s = Math.sin((beat + 0.25) * 6.2832), y = v.log ? (v.log.y - floorAt(v.x, v.z)) / v.look.h : 1.1, far = v.log ? Math.hypot(v.log.x - v.x, v.log.z - v.z) / v.look.h : 0.7, cut = 0.17 - 0.19 * (v.work || 0);
+    p[0] = 0.24 + s * 0.08; p[1] = -0.25 + s * 0.16; p[2] = 0.05; p[3] = 0.35; p[4] = 0.1; hands([-0.26, y + 0.13, far - 0.03], [0.09, y + cut + 0.03, far - 0.47 + s * 0.14]); tool.saw = [0.09, y + cut, far - 0.47 + s * 0.14]; tool.logAt = [0.09, y, far]; feet([-0.17, 0, 0.24], [0.17, 0, -0.24]);
+  } else if (k === 'bend') { p[0] = 0.75; p[2] = 0.36; p[3] = 0.2; p[4] = 0; hands([-0.17, 0.3, 0.5], [0.17, 0.3 + Math.sin(t * 5) * 0.05, 0.52 + Math.cos(t * 5) * 0.04]); feet([-0.17, 0, 0.14], [0.17, 0, -0.16]);
+  } else if (k === 'hoe') { const u = v.beat ?? t * 0.55 % 1, q = blow(u), g = mix([0.06, 1.12, 0.06], [0.1, 1.28, 0.04], q), d = unit(mix([-0.05, -0.8, 0.75], [-0.05, -0.05, 1], q)); both(g, d, 1.35, v.job === 'brickmaker' ? 'shovel' : 'hoe', 0.42); p[0] = 0.32 - q * 0.16; p[1] = 0.2; p[2] = 0.08; p[3] = 0.2; p[4] = -0.2; feet([-0.17, 0, 0.2], [0.17, 0, -0.18]);
+  } else if (k === 'eat') { // sitting on the grass
+    const u = t * 0.62 % 1, q = u < 0.3 ? ease(u / 0.3) : u < 0.55 ? 1 : u < 0.8 ? 1 - ease((u - 0.55) / 0.25) : 0; p[0] = 0.12; p[2] = 0.7; p[3] = 0.12 - q * 0.1; hands([-0.17, 0.56, 0.36], mix([0.16, 0.58, 0.38], [0.04, 0.9, 0.2], q)); feet([-0.2, 0, 0.52], [0.2, 0, 0.46]); tool.food = q;
+  } else if (k === 'fish') { const q = Math.sin(t * 1.3) * 0.03; hands([-0.06, 1.0 + q, 0.34], [0.1, 1.1 + q, 0.44]); tool.rod = 1; p[4] *= 0.4; feet([-0.15, 0, 0.12], [0.16, 0, -0.08]); }
+  else if (k === 'wave') { const g = Math.sin(t * 0.9 + v.seed), up = smooth(0.35, 0.6, g), talk = Math.sin(t * 2.3); hands([-0.27 - 0.06 * talk, 1.02 + 0.05 * talk, 0.3], mix([0.27, 1.02 - 0.06 * talk, 0.3], [0.42 + Math.sin(t * 8) * 0.09, 1.78, 0.16], up)); p[1] = talk * 0.08; p[3] = Math.sin(t * 1.9) * 0.05; }
+  if (v.carry && k !== 'hammer') { if (v.carry.r === 'log' || v.carry.r === 'plank') { p.splice(9, 3, 0.3, 1.58, 0.16); p[5] -= 0.03; p[4] = -0.1; } else { hands([-0.2, 1.02, 0.36], [0.2, 1.02, 0.36]); p[0] = -0.04; } }
+  return p;
+}
+function person(v, dt) {
+  if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15 }; }
+  const L = v.look, t = v.t, k = v.anim, top = JOBC[v.job] || L.cloth, tool = {}; let p = pose(v, t, tool);
+  const key = k + (v.carry ? v.carry.r : ''); if (v.poseKey !== key) { v.poseKey = key; v.poseFrom = v.poseNow; v.poseT = 0; } v.poseT += dt; const m = v.poseFrom ? ease(Math.min(1, v.poseT / 0.28)) : 1; if (m < 1) p = mix(v.poseFrom, p, m); v.poseNow = p; if (m < 0.8) tool.head = tool.saw = null;
+  mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h, L.h, L.h);
+  const [lean, twist, sink, nod, look, sway] = p, hipY = 0.88 - sink, cs = Math.cos(lean), sn = Math.sin(lean), ct = Math.cos(twist), st = Math.sin(twist), hx = sway, up = (x, y, z) => { const X = x * ct + z * st, Z = -x * st + z * ct; return [hx + X, hipY + y * cs - Z * sn, y * sn + Z * cs]; };
+  // legs
+  for (const [s, i] of [[-1, 12], [1, 15]]) {
+    const hip = [hx + s * 0.1, hipY - 0.02, 0], ankle = [p[i], p[i + 1] + 0.08, p[i + 2]], knee = joint(hip, ankle, 0.42, 0.42, s * (k === 'eat' ? 0.6 : 0.12), k === 'eat' ? 1 : 0, 1), toe = clamp(p[i + 1] * 3.2, 0, 0.5);
+    bone('limb', hip, knee, 0.185, 0.2, L.legs); bone('limb', knee, ankle, 0.145, 0.155, L.legs); P('ball', ankle[0], ankle[1] - 0.02, ankle[2] + 0.055, toe, 0, 0, 0.145, 0.12, 0.29, 0x2e221a);
+  }
+  // body, belt and skirt
+  bone('limb', [hx, hipY - 0.02, 0], up(0, 0.24, 0), 0.34, 0.25, top, 0.03); bone('limb', up(0, 0.2, 0), up(0, 0.5, 0), 0.41, 0.28, top); P('hat', hx, hipY + 0.05, 0.005, lean * 0.5, 0, 0, 0.4, 0.08, 0.31, 0x3a2a1c); if (L.skirt && k !== 'eat') P('hat', hx, hipY - 0.2, 0.02, k === 'walk' ? Math.sin(v.phase) * 0.06 : 0, 0, 0, 0.56, 0.5 - sink * 0.4, 0.48, top);
+  // arms
+  for (const [s, i] of [[-1, 6], [1, 9]]) {
+    const sh = up(s * 0.225, 0.5, 0), wrist = [p[i], p[i + 1], p[i + 2]], el = joint(sh, wrist, 0.27, 0.27, s * 0.55, -0.8, -0.55); P('ball', ...sh, 0, 0, 0, 0.17, 0.17, 0.17, top); bone('limb', sh, el, 0.125, 0.13, top); bone('limb', el, wrist, 0.095, 0.1, L.skin);
+    const q = [wrist[0] + (wrist[0] - el[0]) * 0.16, wrist[1] + (wrist[1] - el[1]) * 0.16, wrist[2] + (wrist[2] - el[2]) * 0.16]; P('ball', ...q, 0, 0, 0, 0.115, 0.12, 0.12, L.skin); P('ball', q[0] - s * 0.045, q[1] + 0.02, q[2] + 0.03, 0, 0, 0, 0.045, 0.07, 0.05, L.skin);
+  }
+  // neck and head
+  const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; bone('limb', up(0, 0.5, 0), hd, 0.12, 0.12, L.skin);
+  P('ball', ...on(0, 0, 0), a, hy, 0, 0.27, 0.32, 0.29, L.skin); P('ball', ...on(0, -0.01, 0.15), 0, 0, 0, 0.05, 0.06, 0.05, L.skin); const blink = (t * 0.31 + v.seed * 0.1) % 1 < 0.03 ? 0.12 : 1; for (const s of [-1, 1]) P('ball', ...on(s * 0.06, 0.03, 0.125), a, hy, 0, 0.035, 0.045 * blink, 0.03, 0x1c1410);
+  P('ball', ...on(0, 0.055, -0.035), a, hy, 0, 0.3, 0.29, 0.29, L.hair); if (L.long) P('ball', ...on(0, -0.1, -0.1), a, hy, 0, 0.27, 0.36, 0.16, L.hair);
+  if (['farmer', 'forager', 'trader', 'fisher'].includes(v.job)) { P('hat', ...on(0, 0.13, 0), a, hy, 0, 0.62, 0.04, 0.62, 0xe0c070); P('hat', ...on(0, 0.21, 0), a, hy, 0, 0.32, 0.15, 0.32, 0xe0c070); } else if (v.job) P('ball', ...on(0, 0.11, -0.01), a, hy, 0, 0.32, 0.23, 0.33, top);
+  // what is in the hands
+  if (tool.head) {
+    const { from: f, d, len } = tool, e = f.map((q, i) => q + d[i] * len); bone('plank', f, e, 0.042, 0.042); dirV.set(...d); quat.setFromUnitVectors(UP, dirV); const put = (kind, y, x, q, w, h, dd, c) => { loc.compose(midV.set(f[0] + d[0] * y, f[1] + d[1] * y, f[2] + d[2] * y), quat, sizeV.set(1, 1, 1)); at2.multiplyMatrices(root, loc); mat4(loc, 0, 0, x, 0, q, 0, w, h, dd); im[kind].push(out.multiplyMatrices(at2, loc), c === undefined ? white : col.setHex(c)); };
+    if (tool.head === 'axe') put('axehead', len - 0.06, -0.06, -Q, 0.26, 0.24, 0.06); else if (tool.head === 'pick') put('pickhead', len - 0.03, 0, Q, 0.62, 0.16, 0.05); else if (tool.head === 'hammer') put('metal', len - 0.02, 0, 0, 0.07, 0.08, 0.2); else if (tool.head === 'shovel') put('metal', len + 0.1, 0, 0, 0.24, 0.3, 0.03); else put('metal', len - 0.02, 0.07, 0, 0.24, 0.03, 0.18);
+    if (tool.nail) P('metal', -0.04, p[7] + 0.02, p[8] + 0.05, Q, 0, 0, 0.018, 0.12, 0.018);
+  }
+  if (tool.saw) { const [x, y, z] = tool.saw; P('plank', x, y + 0.03, z + 0.03, 0.15, 0, 0, 0.035, 0.17, 0.12, 0xb07040); P('metal', x, y + 0.01, z + 0.42, 0.02, 0, 0, 0.012, 0.11, 0.72); for (let i = 0; i < 9; i++) P('metal', x, y - 0.05, z + 0.11 + i * 0.077, 0.785, 0, 0, 0.01, 0.035, 0.035, 0xdfe6ea); }
+  if (v.log && k === 'saw') { // the log, with the cut going down through it
+    const g = v.log, u = 0.09 * L.h; at(g.x, g.y, g.z, v.ang); P('bark', u - 0.34, 0, 0, 0, 0, 0, 0.66, 0.26, 0.26); P('bark', u + 0.3, v.work > 0.93 ? -0.03 : 0, 0, 0, 0, v.work > 0.93 ? -0.06 : 0, 0.58, 0.26, 0.26); const left = 1 - (v.work || 0); if (left > 0.05) P('bark', u, -0.13 + 0.13 * left, 0, 0, 0, 0, 0.05, 0.26 * left, 0.2);
+    P('chip', u, -0.125, 0.1, 0, 0, 0, 0.3 * (v.work || 0) + 0.05, 0.02, 0.26 * (v.work || 0) + 0.05, 0xe8c890); if (g.horse) for (const e of [-0.42, 0.42]) { for (const r of [-0.6, 0.6]) P('plank', u + e, -0.33, 0, r, 0, 0, 0.07, 0.98, 0.07); P('plank', u + e, -0.42, 0, 0, 0, 0, 0.05, 0.06, 0.42); } if (g.horse) P('plank', u, -0.42, 0, 0, 0, 0, 0.9, 0.05, 0.05);
+    mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h, L.h, L.h);
+  }
+  if (tool.food !== undefined && v.meal && v.eating) { const x = p[9], y = p[10] + 0.06, z = p[11] + 0.05; if (v.meal === 'fish') P('fish', x, y, z, 0, 1.2, 0, 0.26, 0.13, 0.08, 0xc89060); else if (v.meal === 'grain') P('ball', x, y, z, 0, 0.6, 0, 0.17, 0.1, 0.11, 0xc88a48); else if (v.meal === 'veg') P('hat', x, y, z, 2.2, 0, 0, 0.07, 0.22, 0.07, 0xe07a28); else P('ball', x, y, z, 0, 0, 0, 0.1, 0.1, 0.1, 0xc8402c); P('hat', -0.16, 0.6, 0.42, Math.PI, 0, 0, 0.3, 0.1, 0.3, 0xb98650); for (let i = 0; i < 3; i++) morsel(v.meal, i, -0.22 + i * 0.06, 0.64, 0.4 + (i % 2) * 0.05); }
+  if (tool.rod) { bone('plank', [0.02, 0.98, 0.26], [0.16, 2.0, 1.9], 0.03, 0.03); P('cloth', 0.16, 1.0, 1.9, 0, 0, 0, 0.01, 2, 0.01); }
+  if (v.wish) { const b = 2.15 + Math.sin(t * 2.5) * 0.05; P('chip', 0, b + 0.2, 0, 0, t, 0, 0.09, 0.26, 0.09, 0xffc21a); P('chip', 0, b - 0.04, 0, 0, t, 0, 0.09, 0.09, 0.09, 0xffc21a); }
+  if (v.carry && k === 'hammer') { mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0); goods(v.carry.r, Math.min(v.carry.n, 16), -0.62, 0.08, -0.1, v.carry.kind); } // set down while they work
+  else if (v.carry) { if (v.carry.r === 'log' || v.carry.r === 'plank') goods(v.carry.r, Math.min(v.carry.n, 16), 0.2, 1.56 - sink, 0); else goods(v.carry.r, Math.min(v.carry.n, 16), -0.12, 1.02 - sink, 0.42, v.carry.kind); }
+}
+const at2 = new T.Matrix4();
 export function burst(x, y, z, n, c, sp = 2.4, size = 0.07) { for (let i = 0; i < n && chips.length < 250; i++) chips.push({ x, y, z, vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp + 0.6, vz: (Math.random() - 0.5) * sp, t: 0.7 + Math.random() * 0.6, c: Array.isArray(c) ? c[i % c.length] : c, s: size * (0.5 + Math.random()), a: Math.random() * 6 }); }
 const ghostOf = (g, k) => im[g + k] || im[g];
 export function ghostSite(b, target) { // the pieces still to come in this stage
   const local = new T.Matrix4(); for (const p of openParts(b)) for (let i = b.n[p.i]; i < p.pieces.length; i++) { const next = i === b.n[p.i] && target === p && !b.loose; for (const q of p.pieces[i].b) ghostOf(next ? 'next' : 'ghost', q[0]).push(boxMatrix(b, q, false, local), col.setHex(next ? 0xffd54a : 0xfff6dc)); }
 }
-export function ghostBuilding(b, ok) { const local = new T.Matrix4(); for (const s of stagesOf(b.type)) for (const p of s.parts) for (const pc of p.pieces) for (const q of pc.b) ghostOf('ghost', q[0]).push(boxMatrix(b, q, false, local), col.setHex(ok ? 0x9fe8ff : 0xff5a3c)); }
+export function ghostBuilding(b, ok) { const local = new T.Matrix4(); for (const s of stagesOf(b.type).slice(0, stagesOf(b.type).base)) for (const p of s.parts) for (const pc of p.pieces) for (const q of pc.b) ghostOf('ghost', q[0]).push(boxMatrix(b, q, false, local), col.setHex(ok ? 0x9fe8ff : 0xff5a3c)); }
 export function drawScene(dt, time, eye) {
-  if (tentUp === has('mayor')) pitchTent(!tentUp);
-  piles(); for (const v of G.people) person(v);
+  if (tentUp === !!manor()) pitchTent(!tentUp);
+  piles(); for (const v of G.people) person(v, dt);
   for (const c of chips) { c.t -= dt; c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += dt * 8; const g = heightAt(c.x, c.z) + 0.03; if (c.y < g) { c.y = g; c.vx = c.vz = c.vy = 0; } im.chip.push(mat4(out, c.x, c.y, c.z, c.a, c.a, 0, c.s, c.s * 0.4, c.s * 1.6), col.setHex(c.c)); } chips = chips.filter(c => c.t > 0);
   const fy = heightAt(FIRE.x, FIRE.z); for (let i = 0; i < 5; i++) { const f = 0.75 + Math.sin(time * (7 + i * 1.7) + i) * 0.25; im.flame.push(mat4(out, FIRE.x + Math.sin(i * 2.4) * 0.14, fy + 0.2 + f * 0.3, FIRE.z + Math.cos(i * 2.4) * 0.14, 0, i, Math.sin(time * 3 + i) * 0.1, 0.34, f * 0.75, 0.34), col.setHex([0xff7a1a, 0xffb52e, 0xff5a10][i % 3])); }
   fire.position.set(FIRE.x, fy + 0.9, FIRE.z); fire.intensity = (3 + night.value * 22) * (0.9 + Math.sin(time * 11) * 0.06 + Math.sin(time * 17) * 0.05);
   const L = night.value > 0.05 ? G.buildings.filter(b => b.done && (BP[b.type].light || BP[b.type].cap || BP[b.type].own)).map(b => ({ b, d: Math.hypot(b.x - eye.x, b.z - eye.z) - (BP[b.type].light ? 4 : 0) })).sort((a, b) => a.d - b.d) : [];
   for (let i = 1; i < lights.length; i++) { const e = L[i - 1]; lights[i].intensity = e ? night.value * 16 : 0; if (e) lights[i].position.set(e.b.x, e.b.y + (BP[e.b.type].light || 1.9), e.b.z); }
   // indoors, the better the building the brighter the room, by day as well
-  const room = G.buildings.find(b => { if (!b.done || b.lv < 2 || !(BP[b.type].cap || ['tavern', 'store', 'smith', 'hall', 'mayor'].includes(b.type))) return false; const [w, d] = dims(b.type, b.r); return Math.abs(b.x - eye.x) < w && Math.abs(b.z - eye.z) < d; });
-  if (room) { lights[1].position.set(room.x, room.y + 2.2, room.z); lights[1].intensity = Math.max(lights[1].intensity, 3 + room.lv * 1.5); }
+  const room = G.buildings.find(b => { if (!b.done || b.lv < 2 || !(BP[b.type].cap || BP[b.type].own || ['tavern', 'store', 'smith', 'hall'].includes(b.type))) return false; const [w, d] = dims(b.type, b.r); return Math.abs(b.x - eye.x) < w && Math.abs(b.z - eye.z) < d; });
+  if (room) { if (BP[room.type].own || room.type === 'townhouse' || room.type === 'hall') lights[1].position.set(eye.x, eye.y + 0.7, eye.z); else lights[1].position.set(room.x, room.y + 2.2, room.z); lights[1].intensity = Math.max(lights[1].intensity, 3 + Math.min(10, grade(room)) * 1.5); }
   for (const k in im) im[k].end();
 }

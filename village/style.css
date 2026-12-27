@@ -42,7 +42,7 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:1
 .touch #bStop{right:112px;bottom:108px;width:60px;height:60px}.touch #xp{bottom:auto;top:47%}
 @media(max-width:600px){.touch nav{top:106px}.touch #gig{top:326px}}
 @media(max-height:480px){.touch #gig{top:auto;bottom:12px;left:16px;transform:none;width:min(400px,calc(100vw - 260px))}}
-.levels{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-width:420px}.levels li{height:14px;border-radius:4px;background:#d5e0ca}.levels .has{background:#3f7d4e}.levels .next{background:var(--saw)}
+.levels{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(var(--n,9),1fr);gap:4px;max-width:420px}.levels.many{gap:2px}.levels.many li{height:9px;border-radius:2px}.levels li{height:14px;border-radius:4px;background:#d5e0ca}.levels .has{background:#3f7d4e}.levels .next{background:var(--saw)}
 .touch #bUp{right:20px;bottom:206px;width:auto;height:44px;border-radius:6px;padding:0 14px}
 @media(max-height:480px){.touch #bUp{right:206px;bottom:28px}}
 .touch button#bUp{width:auto;min-width:0;border-radius:6px;padding:0 14px}
