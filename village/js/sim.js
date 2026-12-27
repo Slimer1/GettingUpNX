@@ -1,6 +1,6 @@
 // The rules: stock, buildings, days, people and their work. Knows nothing about keys or the camera.
 import { SKILLS, JOB_SKILL, RENTS, levelAt, lvl, xpFor, carryScale, paceScale, rank } from './skills.js';
-import { BP, TIERS, JOBS, stagesOf, maxLevel, grade, TINT } from './blueprints.js';
+import { BP, TIERS, JOBS, indoor, stagesOf, maxLevel, grade, TINT } from './blueprints.js';
 import { levelCoins } from './levels.js';
 import { geoOf, GEO } from './shapes.js';
 import { nav, initNav, buildNav, route, clear, valueAt } from './nav.js';
@@ -29,9 +29,11 @@ export function gain(k, n) { // you, learning by doing
 }
 export const lessons = () => 1 + Math.min(1.5, G.people.reduce((n, v) => n + (v.job === 'teacher' && v.anim === 'teach' ? 0.5 * bonus(placeFor(v, 'school')) : 0), 0)); // how much faster everyone learns while school is in
 function learn(v, k, n) { const was = rank(lvl(v, k)); v.xp[k] = (v.xp[k] || 0) + n * lessons(); const l = lvl(v, k), now = rank(l); if (now !== was && l >= (G.people.length < 12 ? 25 : 50) && JOB_SKILL[v.job] === k) say(`${v.name} is now ${/^[AE]/.test(now) ? 'an' : 'a'} ${now.toLowerCase()} ${JOBS[v.job].name.toLowerCase()}`); }
-export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry', watercarrier: 'pump', henkeeper: 'coop', weaver: 'loom', baker: 'bakery', teacher: 'school' };
+export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry', watercarrier: 'pump', henkeeper: 'coop', weaver: 'loom', baker: 'bakery', teacher: 'school', haulier: 'store' };
 export const bonus = b => b ? 1 + grade(b) * 0.06 : 1; // a better workplace gets more done
-export const rate = v => bonus(JOB_AT[v.job] && placeFor(v, JOB_AT[v.job])) * speed() * (v.hungry ? 0.5 : 1) * (0.7 + 0.6 * v.mood / 100) * (v.job ? 1 + (lvl(v, JOB_SKILL[v.job]) - 1) * 0.012 : 1);
+export const cheer = v => 0.5 + v.mood / 100; // someone miserable works at half speed, someone delighted at half as fast again
+export const workRate = v => Math.round(cheer(v) * (v.hungry ? 0.5 : 1) * 100);
+export const rate = v => bonus(JOB_AT[v.job] && placeFor(v, JOB_AT[v.job])) * speed() * (v.hungry ? 0.5 : 1) * cheer(v) * (v.job ? 1 + (lvl(v, JOB_SKILL[v.job]) - 1) * 0.012 : 1);
 const load_ = (v, r, n) => Math.round(n * carryScale(lvl(v, 'strength')));
 
 export const pools = {};
@@ -41,12 +43,34 @@ export function initSim(scene) {
   pools.bark = new Pool(scene, logGeo, M.bark, 4000);
   for (const r of RES) G.stock[r] = 0; G.stock.water = 0;
 }
-export const capacity = () => 60 + G.buildings.reduce((n, b) => n + (b.done && BP[b.type].store ? BP[b.type].store + grade(b) * 25 : 0), 0);
+// ---------- where things are kept ----------
+// G.stock is all there is of everything. Each building's `hold` says how much of it lies there; the rest is in the yard at camp.
+// Everywhere below, a place is a building, or null for the yard.
+const YARD = 60, HOLDS = {};
+const holdOf = (b, r) => (HOLDS[b.type] ??= Object.fromEntries((BP[b.type].hold || []).map(h => [h.r, h])))[r];
+export const capAt = (b, r) => !b ? YARD : !b.done || r === 'water' ? 0 : BP[b.type].store ? Math.round(BP[b.type].store * (1 + grade(b) * 0.25)) : holdOf(b, r) ? Math.round(holdOf(b, r).cap * (1 + grade(b) * 0.1)) : 0;
+export const heldAt = (b, r) => { if (b) return b.hold?.[r] || 0; let n = G.stock[r]; for (const o of G.buildings) n -= o.hold?.[r] || 0; return Math.max(0, n); };
+export const roomAt = (b, r) => Math.max(0, capAt(b, r) - heldAt(b, r));
+const isInput = (b, r) => !!b && !!holdOf(b, r)?.in, keeps = r => G.buildings.filter(b => capAt(b, r) > 0), isStore = b => !!BP[b.type].store;
+export const capacity = r => r === 'water' ? YARD + G.buildings.reduce((n, b) => n + (b.done ? BP[b.type].water ? Math.round(BP[b.type].water * (1 + grade(b) * 0.25)) : BP[b.type].store && !BP[b.type].as ? capAt(b, 'food') : 0 : 0), 0) : keeps(r).reduce((n, b) => n + capAt(b, r), YARD);
+const put = (b, r, n) => { const k = Math.min(n, roomAt(b, r)); if (k > 0) { G.stock[r] += k; if (b) (b.hold ??= {})[r] = heldAt(b, r) + k; } return k; };
+export const addStock = (r, n, kind, at) => { // to one place if there is room, and what will not fit there to the others
+  if (r === 'water') { const k = Math.max(0, Math.min(n, capacity(r) - G.stock[r])); G.stock[r] += k; return n - k; } if (r === 'food') larder(); let left = n; const into = b => { if (left > 0) left -= put(b, r, left); };
+  if (at) into(at); into(null); if (left > 0) for (const b of keeps(r).sort((a, b) => isStore(b) - isStore(a))) into(b); if (r === 'food') G.food[kind || 'berry'] += n - left; return left;
+};
+export const putAt = (b, r, n, kind) => { if (r === 'food') larder(); const k = put(b, r, n); if (r === 'food') G.food[kind || 'berry'] += k; return n - k; }; // to this place only; says what is left over
+export const take = (r, n, at) => { // from one place, or from anywhere if none is named
+  let got = 0; const from = b => { const k = Math.min(n - got, heldAt(b, r)); if (k <= 0) return; got += k; G.stock[r] -= k; if (b) b.hold[r] -= k; }; if (at !== undefined) from(at); else { from(null); for (const b of G.buildings.filter(b => b.hold?.[r]).sort((a, b) => isInput(a, r) - isInput(b, r))) from(b); } return got;
+};
+function trim() { // nothing can hold more than there is
+  for (const r of RES) { let over = -G.stock[r]; for (const b of G.buildings) over += b.hold?.[r] || 0; for (const b of G.buildings) if (over > 0 && b.hold?.[r]) { const k = Math.min(over, b.hold[r]); b.hold[r] -= k; over -= k; } }
+}
+function spread() { for (const r of RES) for (const b of keeps(r)) if (isStore(b)) { const k = Math.min(heldAt(null, r) - YARD, roomAt(b, r)); if (k > 0) (b.hold ??= {})[r] = heldAt(b, r) + k; } } // the yard is too full: into the stores
+export function access(b, r) { if (!b) return PILES[r]; const h = holdOf(b, r), [x, z] = h ? toWorld(b, h.x + (h.ax || 0), h.z + (h.az || 0)) : toWorld(b, 0, BP[b.type].d / 2 + 1.1); return { x, z }; } // where to stand to get at it
 export const has = type => G.buildings.some(b => b.done && b.type === type);
 export const best = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, b.lv) : n, 0); // level of the best one, 0 if none
 const fine = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, 1 + grade(b)) : n, 0); // the same, on the scale where timber and stone both end at 10
 export const speed = () => (has('smith') ? 1.47 + best('smith') * 0.03 : 1);
-export const addStock = (r, n, kind) => { const k = Math.max(0, Math.min(n, capacity() - G.stock[r])); if (r === 'food') larder(); G.stock[r] += k; if (r === 'food') G.food[kind || 'berry'] += k; return n - k; };
 export const FOODS = { berry: 'berries', veg: 'vegetables', grain: 'grain', bread: 'bread', egg: 'eggs', fish: 'fish' };
 export function larder() { // what the food is made up of; whatever was taken came from the kind there is most of
   const f = G.food; let n = 0; for (const k in FOODS) n += f[k] = Math.max(0, f[k] || 0);
@@ -83,11 +107,14 @@ export function boxColour(b, q, out = c1) {
 }
 const out4 = new T.Matrix4();
 function showPiece(b, p, i, loose) { return p.pieces[i].b.map(q => [q[0], pools[q[0]].add(boxMatrix(b, q, loose, out4), boxColour(b, q))]); }
+export function waterNear(x, z, far) { // the nearest spot deep enough for a pipe to draw from
+  for (let d = 2; d <= far; d += 0.5) for (let i = 0; i < 32; i++) { const px = x + Math.sin(i * 0.19635) * d, pz = z + Math.cos(i * 0.19635) * d; if (heightAt(px, pz) < WATER - 0.3) return { x: px, z: pz, d }; } return null;
+}
 export const has2 = type => G.buildings.some(b => b.type === type); // built or marked out
 export function placeProblem(type, x, z, r, self) {
   const [w, d] = dims(type, r), bp = BP[type], gap = bp.small ? 0 : 0.6;
   if (bp.own && has2(type)) return 'You already have one'; if (type === 'mayor' && has2('mansion')) return 'The mansion takes its place'; if (Math.hypot(x, z) > FAR) return 'Too far from camp';
-  for (const [dx, dz] of [[-w, -d], [w, -d], [-w, d], [w, d]]) if (heightAt(x + dx, z + dz) < WATER + 0.5) return 'Too close to the water';
+  for (const [dx, dz] of [[-w, -d], [w, -d], [-w, d], [w, d]]) if (heightAt(x + dx, z + dz) < WATER + (bp.shore ? 0.25 : 0.5)) return bp.shore ? 'Stand it on dry land beside the water' : 'Too close to the water'; if (bp.shore && !waterNear(x, z, bp.shore)) return `Needs the lake within ${bp.shore} metres, for its pipe`;
   for (const b of G.buildings) { if (b === self) continue; const [bw, bd] = dims(b.type, b.r), g = BP[b.type].small || bp.small ? 0 : gap; if (Math.abs(b.x - x) < w + bw + g - 0.05 && Math.abs(b.z - z) < d + bd + g - 0.05) return 'Something is already here'; }
   if (x + w > -6.4 && x - w < 11.8 && z + d > -5 && z - d < 5.2) return 'Leave room for the camp';
   for (const t of W.trees) if (t.state !== 2 && Math.abs(t.x - x) < w + 0.6 && Math.abs(t.z - z) < d + 0.6) return 'Fell the trees here first';
@@ -104,7 +131,7 @@ export function place(type, x, z, r, saved) {
   G.buildings.push(b); raise(b); return b;
 }
 function settle(b, y) { // make the ground ready
-  const { type, x, z } = b, [w, d] = dims(type, b.r); if (BP[type].small) { b.y = heightAt(x, z); clearGrass(x, z, w, d); } else b.y = levelFor(x, z, w, d, y);
+  const { type, x, z } = b, [w, d] = dims(type, b.r); if (BP[type].small) { b.y = heightAt(x, z); clearGrass(x, z, w, d); } else b.y = levelFor(x, z, w, d, y ?? (BP[type].shore ? Math.max(WATER + 0.8, heightAt(x, z)) : undefined));
   for (const t of W.trees) if (t.state === 2 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) { t.gone = 1; drawTree(t); }
   for (const t of W.bushes) if (Math.abs(t.x - x) < w + 0.7 && Math.abs(t.z - z) < d + 0.7) { t.gone = 1; drawBush(t); }
 }
@@ -158,7 +185,7 @@ export function cancelLevel(b) {
 export function pullDown(b) {
   for (const s of stagesOf(b.type)) for (const p of s.parts) for (let i = 0; i < b.n[p.i]; i++) addStock(p.pieces[i].r, 1);
   if (!b.done && BP[b.type].coins) G.coins += BP[b.type].coins;
-  if (G.homeId === b.id) G.homeId = 0; clearPieces(b); G.buildings.splice(G.buildings.indexOf(b), 1); for (const v of G.people) if (v.site === b) restart(v);
+  if (G.homeId === b.id) G.homeId = 0; clearPieces(b); G.buildings.splice(G.buildings.indexOf(b), 1); spread(); for (const v of G.people) if (v.site === b) restart(v);
 }
 export const upTo = b => BP[b.type].up === 'townhouse' && placeProblem('townhouse', b.x, b.z, b.r, b) ? 'rowhouse' : BP[b.type].up; // no room for the wide house: build the narrow one
 export function upgradeProblem(b) { const up = BP[b.type].up; if (!b.done || !up) return 'none'; if (b.goal > b.lv) return 'Finish the work inside first'; if (G.tier < BP[up].tier) return `Needs a ${TIERS[BP[up].tier].name.toLowerCase()}`; if (G.coins < (BP[up].coins || 0)) return `Needs ${BP[up].coins} coins`; return ''; }
@@ -191,7 +218,7 @@ export function addPerson(home, x, z, saved) {
   G.nextId = Math.max(G.nextId, v.id + 1); v.gen = life(v, !saved); G.people.push(v); return v;
 }
 export function setJob(v, job) { if (v.job === job) return; v.job = job; restart(v); if (job) G.stats.hired = (G.stats.hired || 0) + 1; }
-function restart(v) { v.gen.return(); if (v.carry) { addStock(v.carry.r, v.carry.n, v.carry.kind); v.carry = null; } v.site = v.haul = v.beat = null; v.hidden = false; v.gen = life(v); }
+function restart(v) { v.gen.return(); if (v.carry) { addStock(v.carry.r, v.carry.n, v.carry.kind); v.carry = null; } v.site = v.haul = v.trip = v.beat = null; v.cart = false; v.hidden = false; v.gen = life(v); }
 export const homeOf = v => G.buildings.find(b => b.id === v.home);
 export function pushOut(o, r) {
   let hit = false;
@@ -204,7 +231,7 @@ export function pushOut(o, r) {
 }
 export function floorAt(x, z, y) { // with y, the height of your feet, upper floors and stairs count as well
   if (x > JETTY.x0 && x < JETTY.x1 && z > JETTY.z0 && z < JETTY.z1) return JETTY.y;
-  const h = heightAt(x, z); for (const b of G.buildings) { const bp = BP[b.type]; if (bp.small || !bp.cap && !bp.own && !['store', 'smith', 'hall', 'tavern'].includes(b.type)) continue; const [w, d] = dims(b.type, b.r); if (Math.abs(x - b.x) < w && Math.abs(z - b.z) < d && b.n.some((n, i) => n && i > 5)) { let best = Math.max(h, b.y + 0.2); if (y !== undefined && b.decks.length) { const [u, v] = toLocal(b, x, z); for (const [x0, x1, z0, z1, a, c] of b.decks) if (u >= x0 && u <= x1 && v >= z0 && v <= z1) { const t = b.y + a + (c - a) * (v - z0) / (z1 - z0); if (t > best && t <= y + 0.55) best = t; } } return best; } } return h;
+  const h = heightAt(x, z); for (const b of G.buildings) { const bp = BP[b.type]; if (bp.small || !bp.cap && !bp.own && !indoor(b.type)) continue; const [w, d] = dims(b.type, b.r); if (Math.abs(x - b.x) < w && Math.abs(z - b.z) < d && b.n.some((n, i) => n && i > 5)) { let best = Math.max(h, b.y + 0.2); if (y !== undefined && b.decks.length) { const [u, v] = toLocal(b, x, z); for (const [x0, x1, z0, z1, a, c] of b.decks) if (u >= x0 && u <= x1 && v >= z0 && v <= z1) { const t = b.y + a + (c - a) * (v - z0) / (z1 - z0); if (t > best && t <= y + 0.55) best = t; } } return best; } } return h;
 }
 // ---------- finding the way ----------
 let navDirty = true, navT = 0;
@@ -232,7 +259,7 @@ function* walk(v, x, z, near = 0.6) {
     if (!way) { way = route(v.x, v.z, x, z); i = 0; ver = nav.ver; }
     const [tx, tz] = way.pts[i], last = i === way.pts.length - 1, dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz); if (d < (last ? 0.12 : 0.2)) { if (last) break; i++; continue; }
     if (last && d < 1) { let taken = false; others(o => { if (o !== v && o.anim !== 'walk' && Math.hypot(o.x - tx, o.z - tz) < 0.4 && Math.hypot(o.x - v.x, o.z - v.z) < 0.7) taken = true; }); if (taken) break; } // someone is standing there already, so beside them will do
-    const a = d < 0.35 && !last ? Math.atan2(dx, dz) : sidestep(v, Math.atan2(dx, dz), tx, tz), s = Math.min(d, (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (v.hungry ? 0.7 : 1) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
+    const a = d < 0.35 && !last ? Math.atan2(dx, dz) : sidestep(v, Math.atan2(dx, dz), tx, tz), s = Math.min(d, (v.carry ? 2 : 2.6) * paceScale(lvl(v, 'athletics')) * (v.hungry ? 0.7 : 1) * (0.85 + 0.3 * v.mood / 100) * v.dt), ox = v.x, oz = v.z; v.x += Math.sin(a) * s; v.z += Math.cos(a) * s;
     if (ghost > 0) ghost -= v.dt; else if (!(way.out && valueAt(v.x, v.z) === 255)) pushOut(v, 0.28); // a walled-in villager may climb out
     if (Math.hypot(v.x - mx, v.z - mz) > 0.6) { mx = v.x; mz = v.z; mt = 0; } else if ((mt += v.dt) > 1) { v.squeeze = 1.5; mt = 0; } // dancing about in front of someone: just squeeze past
     if (Math.hypot(tx - v.x, tz - v.z) > d - s * 0.4) { if ((stuck += v.dt) > 0.6) { stuck = 0; way = null; v.squeeze = 1.5; if (++tries > 3) { ghost = 1; tries = 0; G.stats.ghosts = (G.stats.ghosts || 0) + 1; } } } else stuck = Math.max(0, stuck - v.dt * 0.5);
@@ -262,16 +289,27 @@ function* toil(v, sec, anim, at, sound, beat = 0.9) { // work with a sound on ev
   for (let t = 0; t < sec; t += v.dt * sp) { v.beat = (t / beat + 0.4) % 1; v.work = t / sec; if (sk) learn(v, sk, v.dt * 0.2); if (t > (n + 0.6) * beat) { n++; cue(sound, { x: at.x, y: heightAt(at.x, at.z) + 1, z: at.z, far: 1 }); } yield; } v.anim = 'idle'; v.beat = null;
 }
 function spot(f) { let p = f(); const bad = p => { let b = valueAt(...p) > 0; others(o => { if (Math.hypot(o.x - p[0], o.z - p[1]) < 0.8) b = true; }); return b; }; for (let i = 0; i < 12 && bad(p); i++) p = f(); return p; } // somewhere clear to stand, if there is one
-function* deliver(v) {
-  if (!v.carry) return; const p = nearestDrop(v, v.carry.r); yield* walk(v, p.x, p.z, 1.3); yield* wait(v, 0.4, 'bend', p); addStock(v.carry.r, v.carry.n, v.carry.kind); v.carry = null;
+function* deliver(v, own) { // to your own workplace if it has room, or else to the nearest place that does
+  for (let i = 0; v.carry && i < 5; i++) { const { r, n, kind } = v.carry, p = dropFor(v, r, own); if (!p) break; yield* walk(v, p.x, p.z, 1.3); yield* wait(v, 0.4, 'bend', p); const left = putAt(p.b, r, n, kind); v.carry = left ? { r, n: left, kind } : null; }
+  if (v.carry) { addStock(v.carry.r, v.carry.n, v.carry.kind); v.carry = null; }
 }
-function nearestDrop(v, r) { let best = PILES[r], d = Math.hypot(best.x - v.x, best.z - v.z); for (const b of G.buildings) if (b.done && b.type === 'store') { const [x, z] = toWorld(b, 0, 3.6), e = Math.hypot(x - v.x, z - v.z); if (e < d) { d = e; best = { x, z }; } } return best; }
+const closest = (v, list, r, far) => { let best = null, d = 1e9; for (const b of list) { const p = access(b, r), e = Math.hypot(p.x - v.x, p.z - v.z) + far(b); if (e < d) { d = e; best = { ...p, b }; } } return best; };
+export const dropFor = (v, r, own) => own && roomAt(own, r) > 0 ? { ...access(own, r), b: own } : closest(v, [null, ...keeps(r).filter(b => isStore(b) || isInput(b, r))].filter(b => roomAt(b, r) > 0), r, () => 0);
+export const sourceFor = (v, r, inputs = true) => closest(v, [null, ...G.buildings.filter(b => b.hold?.[r] && (inputs || !isInput(b, r)))].filter(b => heldAt(b, r) > 0), r, b => isInput(b, r) ? 200 : 0); // what a workshop is waiting to use is the last to go
+function* fetchIn(v, b, r) { // bring in something to work with; false if there is none to be had
+  const p = sourceFor(v, r, false); if (!p) return false; v.note = `Fetching ${PLURAL[r]}`; yield* walk(v, p.x, p.z, 1.3); const n = take(r, Math.min(load_(v, r, r === 'log' ? 6 : 8), Math.max(1, roomAt(b, r))), p.b); if (!n) return true;
+  v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); yield* deliver(v, b); return true;
+}
 const nearest = (list, x, z, ok) => { let b = null, d = 1e9; for (const t of list) if (ok(t)) { const e = (t.x - x) ** 2 + (t.z - z) ** 2; if (e < d) { d = e; b = t; } } return b; };
-const spare = r => G.stock[r] < capacity() - 3;
+const spare = (r, own) => { if (r === 'water') return G.stock.water < capacity(r) - 3; let n = roomAt(null, r) + (own ? roomAt(own, r) : 0); for (const b of G.buildings) if (b !== own && (isStore(b) || isInput(b, r))) n += roomAt(b, r); return n > 3; };
 function* rest(v, why) { v.note = why; const a = Math.random() * 6.3, d = 3 + Math.random() * 4; yield* walk(v, 2 + Math.cos(a) * d, 1 + Math.sin(a) * d, 1.2); yield* wait(v, 2 + Math.random() * 3); }
-export function workplaces(type) { return G.buildings.filter(b => b.done && b.type === type); }
-const placeFor = (v, type) => { const w = workplaces(type); return w.length ? w[G.people.filter(p => p.job === v.job).indexOf(v) % w.length] : null; };
-export const slots = job => { const t = JOBS[job].at; return t ? workplaces(t).reduce((n, b) => n + BP[t].slots[1] + Math.floor(grade(b) / 3), 0) : 99; };
+export function workplaces(type) { return G.buildings.filter(b => b.done && (b.type === type || BP[b.type].as === type)); }
+const seatsIn = b => BP[b.type].slots[1] + Math.floor(grade(b) / 3);
+function seat(v, type) { // which building someone works at, and which place in it: the first place in each is filled before the second in any
+  const w = workplaces(type); if (!w.length) return null; const n = w.map(seatsIn), all = n.reduce((a, b) => a + b, 0); let i = G.people.filter(p => p.job === v.job).indexOf(v) % all; for (let k = 0; ; k++) for (let j = 0; j < w.length; j++) if (k < n[j] && i-- <= 0) return { b: w[j], k };
+}
+const placeFor = (v, type) => seat(v, type)?.b || null;
+export const slots = job => { const t = JOBS[job].at; return t ? workplaces(t).reduce((n, b) => n + seatsIn(b), 0) : 99; };
 
 // What a builder should do next, given what the others are already bringing: fill this stage's needs, then the next one's.
 function task(v) {
@@ -302,6 +340,19 @@ function* approach(v, at) {
 function nextUse(b, r, v) { // where the site will next want this material
   for (const s of stagesOf(b.type)) { let at = null, d = 1e9; for (const p of s.parts) if (live(b, p)) for (let i = b.n[p.i]; i < p.pieces.length; i++) if (p.pieces[i].r === r) { const q = piecePos(b, p, i), e = Math.hypot(q.x - v.x, q.z - v.z); if (e < d) { d = e; at = q; } break; } if (at) return at; } return null;
 }
+export const placeName = b => b ? `the ${BP[b.type].name.toLowerCase()}` : 'camp';
+function topFoodAt(n) { let k = 'berry', most = -1; const f = G.food; for (const q in FOODS) if ((f[q] || 0) > most) { most = f[q] || 0; k = q; } f[k] = Math.max(0, f[k] - n); larder(); return k; } // what goes on the cart is one kind of food
+// What a haulier should move next: first what a workshop is short of, then what is piling up where it was made, then a crowded yard.
+function errand(v, home) {
+  const others = G.people.filter(o => o !== v && o.trip).map(o => o.trip), jobs = [], add = (from, to, r, worth) => { if (others.some(t => t.r === r && (t.from === from && (from || t.to === to) || t.to === to && isInput(to, r)))) return; const a = access(from, r), b = access(to, r); jobs.push({ from, to, r, worth: worth - (Math.hypot(a.x - v.x, a.z - v.z) + Math.hypot(a.x - b.x, a.z - b.z)) / 200 }); };
+  for (const r of RES) {
+    const stores = [home, ...G.buildings.filter(b => b.done && isStore(b) && b !== home)].filter(b => roomAt(b, r) > 3), store = stores[0], ins = G.buildings.filter(b => b.done && isInput(b, r));
+    for (const b of ins) { const k = heldAt(b, r) / capAt(b, r); if (k > 0.5) continue; const p = closest(access(b, r), [null, ...G.buildings.filter(o => o.hold?.[r] && !isInput(o, r))].filter(o => heldAt(o, r) > 0), r, () => 0); if (p) add(p.b, b, r, 2 - k); }
+    if (!store) continue; for (const b of G.buildings) if (b.done && holdOf(b, r) && !isInput(b, r)) { const n = heldAt(b, r), k = n / capAt(b, r); if (k > 0.35 && n > 3) add(b, store, r, 0.5 + k); }
+    const y = heldAt(null, r); if (y > YARD / 2) add(null, store, r, y / YARD);
+  }
+  return jobs.sort((a, b) => b.worth - a.worth)[0] || null;
+}
 const WORK = {
   *woodcutter(v) {
     if (!spare('log')) return yield* rest(v, 'The log pile is full');
@@ -313,19 +364,20 @@ const WORK = {
     } finally { t.claim = null; t.by = null; } yield* deliver(v);
   },
   *sawyer(v) {
-    if (G.stock.log < 1 || !spare('plank')) return yield* rest(v, G.stock.log < 1 ? 'Waiting for logs' : 'The plank pile is full'); v.note = 'Sawing planks';
-    const mill = placeFor(v, 'sawmill'), i = G.people.filter(p => p.job === 'sawyer').indexOf(v);
+    const mill = placeFor(v, 'sawmill'); if (G.stock.log < 1 || !spare('plank', mill)) return yield* rest(v, G.stock.log < 1 ? 'Waiting for logs' : 'Nowhere left to put planks');
+    if (mill && roomAt(mill, 'plank') < 5) { const p = access(mill, 'plank'); v.note = 'Clearing planks out of the mill'; yield* walk(v, p.x, p.z, 1.3); const n = take('plank', limit('plank', v), mill); if (n) { v.carry = { r: 'plank', n }; yield* wait(v, 0.4, 'bend', p); yield* deliver(v); } return; }
+    if (mill && heldAt(mill, 'log') < 1) { if (!(yield* fetchIn(v, mill, 'log'))) yield* rest(v, 'Waiting for logs'); return; } v.note = 'Sawing planks'; const i = G.people.filter(p => p.job === 'sawyer').indexOf(v);
     // each has a log of their own: on the mill's bench, on the workbench, or on a sawhorse beside it
     const u = -1.8 + (i % 4) * 1.2, s = i % 2 ? 1 : -1, k = i % 8, [x, z] = mill ? toWorld(mill, u, s * 1.06) : k < 4 ? [BENCH.x + (k < 2 ? -0.55 : 0.55), BENCH.z + s * 0.92] : [1.5 + (k - 4) * 1.9, -4.1];
-    const [lx, lz] = mill ? toWorld(mill, u, s * 0.3) : k < 4 ? [x, BENCH.z + s * 0.2] : [x, -3.35]; yield* walk(v, x, z, 0.15); if (G.stock.log < 1) return; G.stock.log--;
+    const [lx, lz] = mill ? toWorld(mill, u, s * 0.3) : k < 4 ? [x, BENCH.z + s * 0.2] : [x, -3.35]; yield* walk(v, x, z, 0.15); if (!take('log', 1, mill || undefined)) return;
     v.log = { x: lx, z: lz, y: mill ? mill.y + 1.09 : k < 4 ? heightAt(BENCH.x, BENCH.z) + 1.1 : heightAt(lx, lz) + 0.8, horse: !mill && k > 3 }; try { yield* toil(v, mill ? 2.4 : 7, 'saw', { x: lx, z: lz }, 'saw', 0.8); } finally { v.log = null; }
-    addStock('plank', 4 + (Math.random() * 100 < lvl(v, 'sawing') - 1 ? 1 : 0));
+    addStock('plank', 4 + (Math.random() * 100 < lvl(v, 'sawing') - 1 ? 1 : 0), undefined, mill);
   },
   *builder(v) {
     if (!G.buildings.some(isSite)) return yield* rest(v, 'Nothing marked out to build');
     const t = task(v); if (!t.site) return yield* rest(v, t.wait.length ? `Waiting for ${t.wait.map(k => PLURAL[k]).join(' and ')}` : 'Everything needed is on its way');
     const { site, r } = t; v.site = site; v.haul = t; v.note = `${r ? 'Bringing ' + PLURAL[r] + ' to' : 'Working on'} the ${BP[site.type].name.toLowerCase()}`; try {
-      if (r) { const p = nearestDrop(v, r); yield* walk(v, p.x, p.z, 1.4); const n = Math.min(t.n, G.stock[r]); if (!n) return; G.stock[r] -= n; v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); }
+      if (r) { const p = sourceFor(v, r); if (!p) return; yield* walk(v, p.x, p.z, 1.4); const n = take(r, t.n, p.b); if (!n) return; v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); }
       let idle = 0;
       while (isSite(site) && (v.carry || site.loose)) {
         const ps = openParts(site), busy = p => G.people.filter(o => o !== v && o.site === site && o.part === p.i).length, mine = p => Math.min(site.n[p.i] + (site.loose ? 0 : busy(p)), p.pieces.length - 1), far = p => { const q = piecePos(site, p, mine(p)); return Math.hypot(q.x - v.x, q.z - v.z); }, left = p => { let n = 0; for (let i = site.n[p.i]; p.pieces[i]?.r === v.carry?.r && i < p.pieces.length; i++) n++; return n - busy(p); };
@@ -342,37 +394,44 @@ const WORK = {
     try { yield* walk(v, b.x, b.z, 0.9); if (!b.full) return; yield* wait(v, 3 / rate(v), 'bend', b); if (!b.full) return; pickBush(b); learn(v, 'farming', 1.5); v.carry = { r: 'food', n: 3 + Math.floor(lvl(v, 'farming') / 12), kind: 'berry' }; } finally { b.claim = null; } yield* deliver(v);
   },
   *farmer(v) {
-    const f = placeFor(v, 'farm'); if (!f || !spare('food')) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); v.note = 'Working the field';
-    for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * 8, -2.4 + (Math.random() * 5 | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / rate(v), 'hoe'); learn(v, 'farming', 0.7); } v.carry = { r: 'food', n: load_(v, 'food', f.wet > G.time ? 9 : 6), kind: Math.random() < (has('bakery') ? 0.35 : 0.5) ? 'veg' : 'grain' }; yield* deliver(v);
+    const f = placeFor(v, 'farm'); if (!f || !spare('food', f)) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); v.note = 'Working the field';
+    for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * (BP[f.type].w - 2), BP[f.type].d / 2 - 1.6 - (Math.random() * Math.floor((BP[f.type].d - 1.8) / 1.2) | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / rate(v), 'hoe'); learn(v, 'farming', 0.7); } v.carry = { r: 'food', n: load_(v, 'food', f.wet > G.time ? 9 : 6), kind: Math.random() < (has('bakery') ? 0.35 : 0.5) ? 'veg' : 'grain' }; yield* deliver(v, f);
   },
   *mason(v) {
-    if (!spare('stone')) return yield* rest(v, 'The stone pile is full'); const q = placeFor(v, 'quarry'), r = q ? null : nearest(W.rocks, 0, 0, r => r.left > 0 && !r.claim); if (!q && !r) return yield* rest(v, 'No boulders left. Build a quarry'); v.note = 'Cutting stone';
+    const q = placeFor(v, 'quarry'); if (!spare('stone', q)) return yield* rest(v, 'The stone pile is full'); const r = q ? null : nearest(W.rocks, 0, 0, r => r.left > 0 && !r.claim); if (!q && !r) return yield* rest(v, 'No boulders left. Build a quarry'); v.note = 'Cutting stone';
     if (q) { const i = G.people.filter(p => p.job === 'mason').indexOf(v), [x, z] = toWorld(q, -3 + (i % 4) * 2, -0.2), [cx, cz] = toWorld(q, -3 + (i % 4) * 2, -2); yield* walk(v, x, z, 0.5); yield* toil(v, 6, 'chop', { x: cx, z: cz }, 'clink', 1.1); v.carry = { r: 'stone', n: load_(v, 'stone', 4) }; }
-    else { r.claim = v; try { yield* walk(v, r.x, r.z, 1.6); yield* toil(v, 7, 'chop', r, 'clink', 1.1); if (r.left < 1) return; r.left -= 2; drawRock(r); v.carry = { r: 'stone', n: 2 }; } finally { r.claim = null; } } yield* deliver(v);
+    else { r.claim = v; try { yield* walk(v, r.x, r.z, 1.6); yield* toil(v, 7, 'chop', r, 'clink', 1.1); if (r.left < 1) return; r.left -= 2; drawRock(r); v.carry = { r: 'stone', n: 2 }; } finally { r.claim = null; } } yield* deliver(v, q);
   },
   *brickmaker(v) {
-    const k = placeFor(v, 'kiln'); if (!k || G.stock.stone < 1 || G.stock.log < 1 || !spare('brick')) return yield* rest(v, !k ? 'No brickworks' : spare('brick') ? 'Waiting for stone and logs' : 'The brick pile is full'); v.note = 'Firing bricks';
-    G.stock.stone--; G.stock.log--; const [x, z] = toWorld(k, 0.8 - Math.random() * 2, 2.6), [cx, cz] = toWorld(k, -1, 0); yield* walk(v, x, z, 0.6); yield* toil(v, 6, 'hoe', { x: cx, z: cz }, 'fire', 2); v.carry = { r: 'brick', n: load_(v, 'brick', 6) }; yield* deliver(v);
+    const k = placeFor(v, 'kiln'); if (!k || !spare('brick', k)) return yield* rest(v, k ? 'The brick pile is full' : 'No brickworks');
+    for (const r of ['stone', 'log']) if (heldAt(k, r) < 1) { if (!(yield* fetchIn(v, k, r))) yield* rest(v, `Waiting for ${PLURAL[r]}`); return; } v.note = 'Firing bricks'; take('stone', 1, k); take('log', 1, k); const [x, z] = toWorld(k, 0.8 - Math.random() * 2, 2.6), [cx, cz] = toWorld(k, -1, 0); yield* walk(v, x, z, 0.6); yield* toil(v, 6, 'hoe', { x: cx, z: cz }, 'fire', 2); v.carry = { r: 'brick', n: load_(v, 'brick', 6) }; yield* deliver(v, k);
   },
-  *trader(v) { const m = placeFor(v, 'market'); if (!m) return yield* rest(v, 'No market'); v.note = 'Selling at the market'; const i = G.people.filter(p => p.job === 'trader').indexOf(v), [x, z] = toWorld(m, -2.9 + (i % 3) * 2.9, -2.3), [cx, cz] = toWorld(m, -2.9 + (i % 3) * 2.9, 0); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.5); yield* wait(v, 7 / rate(v), 'wave', { x: cx, z: cz }); learn(v, 'trading', 1.4); G.coins++; },
+  *haulier(v) {
+    const home = placeFor(v, 'store'); if (!home) return yield* rest(v, 'No storehouse'); const t = errand(v, home); if (!t) { v.note = 'Everything is where it should be'; const p = access(home, 'food'); if (Math.hypot(p.x - v.x, p.z - v.z) > 5) yield* walk(v, p.x + Math.random() * 3 - 1.5, p.z + 0.8, 1); yield* wait(v, 2); return; }
+    const { from, to, r } = t; v.trip = t; v.cart = true; try {
+      let p = access(from, r); v.note = `Collecting ${PLURAL[r]} from ${placeName(from)}`; yield* walk(v, p.x, p.z, 1.4); yield* wait(v, 1.4 / rate(v), 'bend', p); const n = take(r, Math.min(limit(r, v) * 3, Math.max(1, roomAt(to, r))), from); if (!n) return; let kind; if (r === 'food') { kind = topFoodAt(n); }
+      v.carry = { r, n, kind }; p = access(to, r); v.note = `Taking ${PLURAL[r]} to ${placeName(to)}`; yield* walk(v, p.x, p.z, 1.5); yield* wait(v, 1.2 / rate(v), 'bend', p); const left = putAt(to, r, n, kind); v.carry = left ? { r, n: left, kind } : null; learn(v, 'strength', 1.5); G.stats.hauled = (G.stats.hauled || 0) + n - left; if (left) yield* deliver(v);
+    } finally { v.trip = null; v.cart = false; }
+  },
+  *trader(v) { const s = seat(v, 'market'), m = s?.b; if (!m) return yield* rest(v, 'No market'); v.note = 'Selling at the market'; const [px, pz] = BP[m.type].posts?.[0] || [-2.9 + (s.k % 3) * 2.9, -2.3], [x, z] = toWorld(m, px, pz), [cx, cz] = toWorld(m, px, pz + 2.3); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.5); yield* wait(v, 7 / rate(v), 'wave', { x: cx, z: cz }); learn(v, 'trading', 1.4); G.coins++; },
   *innkeeper(v) { const m = placeFor(v, 'tavern'); if (!m) return yield* rest(v, 'No tavern'); v.note = 'Behind the bar'; const i = G.people.filter(p => p.job === 'innkeeper').indexOf(v), [x, z] = toWorld(m, i % 2 ? 0.4 : 1.7, i % 2 ? -0.4 : -1.4), [cx, cz] = toWorld(m, -1, -1.2); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.4); yield* wait(v, 7 / rate(v), 'wave', { x: cx, z: cz }); learn(v, 'trading', 1.4); G.coins++; },
   *watercarrier(v) {
-    const b = placeFor(v, 'pump'); if (!b) return yield* rest(v, 'No water pump'); const farm = workplaces('farm').filter(f => !(f.wet > G.time + 60) && !G.people.some(o => o !== v && o.job === 'watercarrier' && o.site === f)).sort((a, c) => (a.wet || 0) - (c.wet || 0))[0];
+    const b = placeFor(v, 'pump'); if (!b) return yield* rest(v, 'No water pump'); const farm = workplaces('farm').filter(f => !(f.wet > G.time + 90) && !G.people.some(o => o !== v && o.job === 'watercarrier' && o.site === f)).sort((a, c) => (a.wet || 0) - (c.wet || 0))[0];
     if (!spare('water') && !farm) return yield* rest(v, 'Every barrel is full'); const [x, z] = toWorld(b, 1.32, -0.4), [cx, cz] = toWorld(b, 0, -0.4); v.note = 'Pumping water'; yield* walk(v, x, z, 0.15); yield* toil(v, 6, 'pump', { x: cx, z: cz }, 'pour', 1.4); addStock('water', load_(v, 'water', 6));
-    if (!farm || G.stock.water < 3) return; G.stock.water -= 3; v.carry = { r: 'water', n: 3 }; v.site = farm; v.note = 'Taking water to the farm';
-    try { const [fx, fz] = toWorld(farm, (Math.random() - 0.5) * 6, Math.random() < 0.5 ? -1.2 : 1.2); yield* walk(v, fx, fz, 0.8); v.note = 'Watering the crops'; yield* wait(v, 2, 'bend'); cue('splash', { x: fx, y: farm.y + 0.4, z: fz, far: 1 }); farm.wet = G.time + 170; v.carry = null; } finally { v.site = null; }
+    if (!farm || G.stock.water < 3) return; take('water', 3, null); v.carry = { r: 'water', n: 3 }; v.site = farm; v.note = 'Taking water to the farm';
+    try { const [fx, fz] = toWorld(farm, (Math.random() - 0.5) * 6, Math.random() < 0.5 ? -1.2 : 1.2); yield* walk(v, fx, fz, 0.8); v.note = 'Watering the crops'; yield* wait(v, 2, 'bend'); cue('splash', { x: fx, y: farm.y + 0.4, z: fz, far: 1 }); farm.wet = G.time + 300; v.carry = null; } finally { v.site = null; }
   },
   *henkeeper(v) {
-    const c = placeFor(v, 'coop'); if (!c || !spare('food')) return yield* rest(v, c ? 'The food store is full' : 'No chicken coop'); v.note = 'Feeding the hens'; const at = (x, z) => toWorld(c, x, z);
+    const c = placeFor(v, 'coop'); if (!c || !spare('food', c)) return yield* rest(v, c ? 'The food store is full' : 'No chicken coop'); v.note = 'Feeding the hens'; const at = (x, z) => toWorld(c, x, z);
     yield* walk(v, ...at(0, 2.2), 0.4); yield* walk(v, ...at(Math.random() * 2.4 - 1, 0.7 + Math.random()), 0.4); yield* wait(v, 4 / rate(v), 'scatter'); learn(v, 'farming', 1); v.note = 'Collecting eggs'; const n = Math.random() * 3 | 0, [ex, ez] = at(1 + n * 0.75, -2.45); yield* walk(v, ...at(1 + n * 0.75, -1.5), 0.3); yield* wait(v, 5 / rate(v), 'bend', { x: ex, z: ez }); learn(v, 'farming', 1.5);
-    v.carry = { r: 'food', n: load_(v, 'food', 6), kind: 'egg' }; yield* walk(v, ...at(0, 2.2), 0.4); yield* deliver(v);
+    v.carry = { r: 'food', n: load_(v, 'food', 6), kind: 'egg' }; yield* walk(v, ...at(0, 2.2), 0.4); yield* deliver(v, c);
   },
   *weaver(v) { const m = placeFor(v, 'loom'); if (!m) return yield* rest(v, 'No weaver’s workshop'); const i = G.people.filter(p => p.job === 'weaver').indexOf(v) / workplaces('loom').length & 1, u = i ? 1.6 : -1.6, [x, z] = toWorld(m, u, -0.55), [cx, cz] = toWorld(m, u, -1.5); v.note = i ? 'Spinning yarn' : 'Weaving cloth'; if (Math.hypot(x - v.x, z - v.z) > 0.6) yield* walk(v, x, z, 0.25); yield* toil(v, 7, 'weave', { x: cx, z: cz }, 'thud', 1.4); learn(v, 'craft', 1.4); G.coins++; },
   *baker(v) {
-    const b = placeFor(v, 'bakery'); if (!b || !spare('food')) return yield* rest(v, b ? 'The food store is full' : 'No bakery'); larder(); if (G.food.grain < 2) return yield* rest(v, 'Waiting for grain from the farm');
-    const p = nearestDrop(v, 'food'); v.note = 'Fetching grain'; yield* walk(v, p.x, p.z, 1.4); larder(); if (G.food.grain < 2) return; const n = Math.min(4, G.food.grain & ~1); G.stock.food -= n; G.food.grain -= n; v.carry = { r: 'food', n, kind: 'grain' }; yield* wait(v, 0.4, 'bend', p);
+    const b = placeFor(v, 'bakery'); if (!b || !spare('food', b)) return yield* rest(v, b ? 'The food store is full' : 'No bakery'); larder(); if (G.food.grain < 2) return yield* rest(v, 'Waiting for grain from the farm');
+    const p = sourceFor(v, 'food'); if (!p) return; v.note = 'Fetching grain'; yield* walk(v, p.x, p.z, 1.4); larder(); const n = Math.min(4, G.food.grain & ~1, heldAt(p.b, 'food') & ~1); if (n < 2) { yield* wait(v, 1); return; } take('food', n, p.b); G.food.grain -= n; v.carry = { r: 'food', n, kind: 'grain' }; yield* wait(v, 0.4, 'bend', p);
     const i = G.people.filter(p => p.job === 'baker').indexOf(v) / workplaces('bakery').length & 1, [x, z] = toWorld(b, -1.85 + i * 0.75, -0.7), [cx, cz] = toWorld(b, -1.85 + i * 0.75, -1.6), [ox, oz] = toWorld(b, 1.75 + i * 0.5, -0.6), [fx, fz] = toWorld(b, 2, -1.7);
-    yield* walk(v, x, z, 0.25); v.carry = null; v.dough = n; v.note = 'Kneading dough'; try { yield* toil(v, 5, 'knead', { x: cx, z: cz }, 'rustle', 1.1); const wet = G.stock.water > 0; if (wet) G.stock.water--; v.note = 'Baking bread'; yield* walk(v, ox, oz, 0.25); yield* toil(v, 4, 'bake', { x: fx, z: fz }, 'fire', 2); v.dough = 0; v.carry = { r: 'food', n: Math.round(n * (wet ? 3 : 2.5)), kind: 'bread' }; } finally { if (v.dough) { addStock('food', v.dough, 'grain'); v.dough = 0; } } yield* deliver(v);
+    yield* walk(v, x, z, 0.25); v.carry = null; v.dough = n; v.note = 'Kneading dough'; try { yield* toil(v, 5, 'knead', { x: cx, z: cz }, 'rustle', 1.1); const wet = G.stock.water > 0; if (wet) G.stock.water--; v.note = 'Baking bread'; yield* walk(v, ox, oz, 0.25); yield* toil(v, 4, 'bake', { x: fx, z: fz }, 'fire', 2); v.dough = 0; v.carry = { r: 'food', n: Math.round(n * (wet ? 3 : 2.5)), kind: 'bread' }; } finally { if (v.dough) { addStock('food', v.dough, 'grain'); v.dough = 0; } } yield* deliver(v, b);
   },
   *teacher(v) { const m = placeFor(v, 'school'); if (!m) return yield* rest(v, 'No schoolhouse'); const [x, z] = toWorld(m, Math.random() * 1.6 - 1, -2.35), [cx, cz] = toWorld(m, 0, 1); v.note = 'Teaching a class'; yield* walk(v, x, z, 0.3); yield* wait(v, 12, 'teach', { x: cx, z: cz }); learn(v, 'teaching', 2); },
   *fisher(v) {
@@ -384,10 +443,10 @@ const doorOf = v => { const h = homeOf(v); if (!h) { const m = manor(); return m
 // Three meals a day: breakfast, lunch and supper. Anyone hungry goes as soon as there is food.
 const MEALS = [6.4, 12, 17.2], mealNow = v => { const h = G.hour - v.seed % 100 / 80; return G.day * 3 + (h >= MEALS[2] ? 2 : h >= MEALS[1] ? 1 : h >= MEALS[0] ? 0 : -1); };
 const mealDue = v => G.stock.food > 0 && !(v.mealWait > G.time) && (v.hungry || (v.ate || 0) < mealNow(v));
-const fed = v => { v.meal = topFood(); G.stock.food--; larder(); v.ate = mealNow(v); v.bites = (v.bites || 0) + 1; v.hungry = false; G.hungry = G.people.some(p => p.hungry); };
+const fed = (v, at) => { v.meal = topFood(); take('food', 1, at); larder(); v.ate = mealNow(v); v.bites = (v.bites || 0) + 1; v.hungry = false; G.hungry = G.people.some(p => p.hungry); };
 function* meal(v) {
-  v.note = 'Fetching something to eat'; const p = nearestDrop(v, 'food'); yield* walk(v, p.x, p.z, 1.3); if (G.stock.food < 1) { v.mealWait = G.time + 20; return; }
-  yield* wait(v, 0.4, 'bend', p); if (G.stock.food < 1) return; fed(v); v.note = `Eating ${FOODS[v.meal]}`; v.eating = true;
+  v.note = 'Fetching something to eat'; const p = sourceFor(v, 'food'); if (!p) return; yield* walk(v, p.x, p.z, 1.3); if (G.stock.food < 1) { v.mealWait = G.time + 20; return; }
+  yield* wait(v, 0.4, 'bend', p); if (heldAt(p.b, 'food') < 1) return; fed(v, p.b); v.note = `Eating ${FOODS[v.meal]}`; v.eating = true;
   try { const [x, z] = spot(() => { const a = Math.random() * 6.3, d = 2 + Math.random() * 2.5; return [p.x + Math.sin(a) * d, p.z + Math.cos(a) * d]; }); yield* walk(v, x, z, 0.5); for (let i = 0; i < 5; i++) { yield* wait(v, 1.5, 'eat'); cue('rustle', { x: v.x, y: heightAt(v.x, v.z) + 1.4, z: v.z, far: 1 }); } G.stats.meals = (G.stats.meals || 0) + 1; } finally { v.eating = false; }
 }
 function* life(v, fresh) {
@@ -427,9 +486,9 @@ function dawn() {
 }
 export function sleep() { if (G.hour > 12) { G.hour = 5.99; } else G.hour = 5.99; for (const v of G.people) if (!v.hidden) { const h = homeOf(v); if (h) { [v.x, v.z] = doorOf(v); restart(v); } } }
 export function nextTier() { const t = TIERS[G.tier + 1]; if (!t) return null; return { ...t, missing: (t.needs || []).filter(n => !has(n)) }; }
-const foodWanted = n => Math.min(n * 2, Math.floor(capacity() * 0.6)); // before anyone new will come
+const foodWanted = n => Math.min(n * 2, Math.floor(capacity('food') * 0.6)); // before anyone new will come
 export function step(dt) {
-  G.time += dt; const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
+  G.time += dt; trim(); const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
   updateTrees(dt); if ((G.autoT = (G.autoT || 0) + dt) > 3) { G.autoT = 0; if (G.buildings.filter(isSite).length < 4) { const b = G.buildings.filter(b => b.auto && b.done && !levelProblem(b)).sort((a, c) => a.lv - c.lv)[0]; if (b) startLevel(b); } }
   if (navDirty && G.time - navT > 1.5 || G.time - navT > 30) refreshNav(); // felled trees and mined boulders are picked up now and then
   for (const v of G.people) { v.dt = dt; v.t += dt; if (v.squeeze > 0) v.squeeze -= dt; v.gen.next(); } makeRoom(dt);
@@ -445,14 +504,14 @@ export function step(dt) {
 // ---------- saving ----------
 export function save() {
   larder(); return { v: 1, rules: 2, drank: G.drank, food: G.food, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
-    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
+    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
     trees: W.trees.filter(t => t.state).map(t => [t.i, t.state === 1 ? 2 : t.state, t.state === 1 ? 300 : +t.t.toFixed(2), t.gone || 0]), rocks: W.rocks.map(r => r.left), bushes: W.bushes.map(b => b.full) };
 }
 export function load(s) {
   Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player, me: s.me || { xp: {} }, homeId: s.homeId || 0, food: s.food || {}, drank: !!s.drank, rested: !!s.rested, autoLet: s.autoLet ?? (s.me ? -1 : 2) }); for (const r of [...RES, 'water']) G.stock[r] = s.stock[r] || 0;
   for (const [i, state, t, gone] of s.trees) { Object.assign(W.trees[i], { state, t, gone }); drawTree(W.trees[i]); } s.rocks.forEach((n, i) => { if (W.rocks[i]) { W.rocks[i].left = n; drawRock(W.rocks[i]); } }); s.bushes.forEach((f, i) => { if (W.bushes[i]) { W.bushes[i].full = f; W.bushes[i].t = 60; drawBush(W.bushes[i]); } });
   const grow = []; if (!(s.rules > 1)) for (const b of s.b) modernise(b, grow);
-  for (const b of s.b) if (BP[b.type]) place(b.type, b.x, b.z, b.r, { ...b, let: b.let ?? !!BP[b.type].cap }); /* homes from before renting are let */ for (const p of s.p) { if (p.carry) { addStock(p.carry.r, p.carry.n, p.carry.kind); p.carry = null; } addPerson({ id: p.home }, p.x, p.z, p); } for (const [r, x, z, rot] of s.items) dropItem(r, x, z, rot);
+  for (const b of s.b) if (BP[b.type]) place(b.type, b.x, b.z, b.r, { ...b, let: b.let ?? !!BP[b.type].cap }); /* homes from before renting are let */ spread(); for (const p of s.p) { if (p.carry) { addStock(p.carry.r, p.carry.n, p.carry.kind); p.carry = null; } addPerson({ id: p.home }, p.x, p.z, p); } for (const [r, x, z, rot] of s.items) dropItem(r, x, z, rot);
   for (const id of grow) { const b = G.buildings.find(b => b.id === id); if (b && !placeProblem('townhouse', b.x, b.z, b.r, b)) retype(b, 'townhouse'); }
 }
 // Before the second rules every building had 10 levels, and brick houses were narrow.

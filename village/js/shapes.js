@@ -1,6 +1,7 @@
 // Rounded and organic shapes: sacks, barrels, crops, flowers, jars, tools. Each fills a 1 x 1 x 1 cube, so it can be
 // placed exactly like a box. White parts take the colour of the piece; parts made with a fixed colour keep their own.
 import { T, M, boxGeo } from './gfx.js';
+import { figure, boulder } from './sculpt.js';
 import { rng } from './util.js';
 const Q = Math.PI / 2, col = new T.Color(), V2 = (x, y) => new T.Vector2(x, y), V3 = (x, y, z) => new T.Vector3(x, y, z);
 const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
@@ -50,7 +51,7 @@ export const GEO = {
   flower: make([[cyl(0.03, 0.04, 0.75, 0, 0.37, 0, 5), 0x4f7f30], [blade(0.4, 0.16, 0.5, 0.9, 0.4), 0x5c8a34], [blade(0.4, 0.16, 0.5, 0.8, 3.4), 0x5c8a34], ...spin(7, a => [new T.SphereGeometry(0.16, 7, 5).scale(1.15, 0.35, 0.7).translate(0.2, 0, 0).rotateZ(0.35).rotateY(a).translate(0, 0.77, 0)]), [ball(0.1, 0, 0.8, 0, 8, 6), 0xf0c030]]),
   bush: clump([[0, 0.05, 0, 0.42], [0.26, -0.1, 0.1, 0.3], [-0.26, -0.08, -0.1, 0.32], [0.05, -0.12, -0.28, 0.28], [-0.04, -0.12, 0.28, 0.28]], 0.1, 3),
   crown: clump([[0, 0.2, 0, 0.4], [0.28, 0, 0.14, 0.32], [-0.28, -0.02, 0.12, 0.33], [0.06, -0.05, -0.3, 0.33], [0, 0.02, 0.3, 0.28], [-0.1, 0.42, -0.05, 0.26]], 0.12, 9),
-  statue: make([[lathe([[0, 0], [0.34, 0], [0.36, 0.04], [0.28, 0.2], [0.22, 0.45], [0.2, 0.56], [0.25, 0.68], [0.24, 0.74], [0.1, 0.8], [0.08, 0.84], [0, 0.84]], 14), (x, y, z) => 0.86 + Math.sin(Math.atan2(z, x) * 9) * 0.1 * (y < 0.5 ? 1 : 0)], [ball(0.095, 0, 0.9, 0, 12, 9).scale(1, 1.06, 1)], [cyl(0.05, 0.06, 0.32, 0, 0, 0, 8).rotateZ(0.5).translate(0.27, 0.6, 0.02)], [cyl(0.045, 0.05, 0.3, 0, 0, 0, 8).rotateX(-1).translate(-0.24, 0.6, 0.12)], [cyl(0.022, 0.022, 0.95, -0.25, 0.47, 0.27, 6), 0.7]]),
+  statue: make([[figure(0.05)]]),
   anvil: make([[plate([[-0.3, 0], [0.3, 0], [0.26, 0.16], [0.12, 0.26], [0.12, 0.5], [0.3, 0.62], [0.34, 0.8], [0.34, 1], [-0.2, 1], [-0.62, 0.92], [-0.24, 0.66], [-0.12, 0.5], [-0.12, 0.26], [-0.26, 0.16]], 0.5, 0.03), 0x687078]]),
   axehead: make([[plate([[-0.12, -0.16], [0.14, -0.13], [0.14, 0.13], [-0.12, 0.16], [-0.38, 0.38], [-0.5, 0.2], [-0.54, 0], [-0.5, -0.2], [-0.38, -0.38]], 0.12, 0.02), x => x < -0.36 ? 0xdfe6ea : 0x646c74, true]]),
   pickhead: make([[new T.TorusGeometry(0.62, 0.05, 6, 16, 1.5).rotateZ(Q - 0.75).scale(1, 1, 1.2), x => Math.abs(x) > 0.34 ? 0xd4dade : 0x646c74, true]]),
@@ -58,11 +59,8 @@ export const GEO = {
   crate: make([[box(0.92, 0.92, 0.92), 0.9], ...[-1, 1].flatMap(a => [-1, 1].flatMap(b => [[box(1, 0.13, 0.05, 0, a * 0.435, b * 0.475), 1.05], [box(0.05, 0.13, 1, a * 0, 0, 0).translate(a * 0.475, b * 0.435, 0), 1.05], [box(0.13, 0.76, 0.05, a * 0.435, 0, b * 0.475), 1.05], [box(0.05, 0.76, 0.13, a * 0.475, 0, b * 0.435), 1.05]])), ...[-1, 1].flatMap(b => [[box(0.12, 1.02, 0.03).rotateZ(0.8).translate(0, 0, b * 0.468), 1]])], false),
   bulb: make([[lathe([[0, 0], [0.42, 0], [0.5, 0.06], [0.5, 0.94], [0.42, 1], [0, 1]], 12)]]), flame: make([[-0.24, 0.7, 0.05], [0.02, 1, 0], [0.26, 0.6, -0.05], [-0.06, 0.55, 0.2], [0.12, 0.5, 0.2]].map(([x, h, z]) => [lathe([[0, 0], [0.12, 0.08 * h], [0.17, 0.25 * h], [0.13, 0.5 * h], [0.05, 0.8 * h], [0, h]], 10).translate(x, 0, z)])),
   cap: make([[lathe([[0, 1], [0.07, 0.96], [0.07, 0.8], [0.2, 0.68], [0.38, 0.4], [0.5, 0.1], [0.5, 0], [0, 0]], 14)]]),
-  rock: rough(new T.BoxGeometry(0.86, 0.9, 0.86, 3, 3, 3).toNonIndexed(), 0.2, 5), // a hewn boulder
+  rock: make([[boulder(0.15), (x, y, z) => 0.27 + 0.08 * (y + 0.5) + 0.04 * Math.sin(x * 9 + z * 7) * Math.sin(y * 11 + z * 4)]]), // a hewn stone
 };
-{ // knock the corners off the boulder so it is not a crate
-  const p = GEO.rock.attributes.position; for (let i = 0; i < p.count; i++) { const v = V3(p.getX(i), p.getY(i), p.getZ(i)), l = v.length(); if (l > 0.56) v.multiplyScalar((0.56 + (l - 0.56) * 0.35) / l); p.setXYZ(i, v.x, v.y, v.z); } GEO.rock.computeVertexNormals();
-}
 // One hat for each job, worn on a head whose middle is at 0, facing +z. The parts left white take the wearer's own colour.
 const dome = (r, h, y, k = 0.5) => [[r + 0.005, y - 0.02], [r, y], ...[0.35, 0.6, 0.8, 0.94, 1].map(t => [r * Math.pow(1 - t * t, k), y + h * t])], band = (r, y, h) => cyl(r, r + 0.004, h, 0, y, 0, 20);
 const quill = (x, y, z, len, tilt) => ball(0.5, 0, 0, 0, 8, 6).scale(0.02, len, 0.075).rotateX(tilt).translate(x, y, z);
@@ -78,6 +76,7 @@ export const HATS = {
   innkeeper: make([[band(0.17, 0.12, 0.08)], [clump([[0, 0.24, 0, 0.13], ...spin(6, a => [Math.cos(a) * 0.11, 0.22, Math.sin(a) * 0.11, 0.095])], 0.01, 9).scale(0.44, 0.24, 0.44).translate(0, 0.25, 0), 0xf4efe4]], false), // a cook's puffed cap
   watercarrier: make([[lathe([[0.1, 0.13], [0.31, 0.05], [0.312, 0.062], [0.16, 0.16], [0, 0.29]], 20), 0xc8b078], [cyl(0.172, 0.215, 0.035, 0, 0.13, 0, 20)]], false), // a rain hat of woven straw
   henkeeper: make([[lathe(dome(0.178, 0.17, 0.02), 18).translate(0, 0.06, -0.03), 0xf0e4d0], [new T.TorusGeometry(0.178, 0.03, 6, 20).rotateX(Q - 0.5).translate(0, 0.075, 0.005)], [ball(0.05, 0, 0.0, -0.2)]], false), // a frilled bonnet
+  haulier: make([[cyl(0.176, 0.168, 0.13, 0, 0.155, 0, 20), 0x3a3f4c], [cyl(0.18, 0.176, 0.012, 0, 0.222, 0, 20)], [band(0.171, 0.11, 0.035)], [cyl(0.13, 0.13, 0.016, 0, 0, 0, 16).scale(1, 1, 0.75).rotateX(0.3).translate(0, 0.09, 0.165), 0x20242e], [ball(0.022, 0, 0.165, 0.175), 0xe8c040]], false), // a porter's cap with a badge
   weaver: make([[ball(0.5, 0, 0, 0, 18, 10).scale(0.46, 0.15, 0.46).rotateZ(0.22).translate(0.045, 0.19, -0.02), 0x8c2f5a], [band(0.166, 0.105, 0.04)], [ball(0.028, 0.03, 0.275, -0.02)]], false), // a big soft beret
   baker: make([[band(0.17, 0.11, 0.06)], [lathe([[0.168, 0.13], [0.165, 0.27], [0.2, 0.36], [0.17, 0.42], [0, 0.43]], 14), 0xfaf6ec]], false), // a tall white hat
   teacher: make([[lathe(dome(0.17, 0.12, 0.09), 18), 0x1f2430], [box(0.44, 0.025, 0.44).rotateY(0.785).translate(0, 0.225, 0), 0x1f2430], [cyl(0.008, 0.008, 0.2, 0, 0, 0, 5).rotateX(Q).translate(0.02, 0.245, 0.1)], [cyl(0.01, 0.026, 0.12, 0.02, 0.18, 0.2, 7)]], false), // a mortarboard

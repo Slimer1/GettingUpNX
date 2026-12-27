@@ -1,5 +1,6 @@
 // The valley: ground, lake, trees, boulders, berry bushes, grass and sky.
 import { T, merge, swayMat, groundTex, mat4, M } from './gfx.js';
+import { pineGeometry, oakGeometry, boulderGeometry, bushGeometry } from './sculpt.js';
 import { clamp, lerp, smooth, rng, noise, fbm } from './util.js';
 
 export const SIZE = 560, CELL = 2, N = SIZE / CELL + 1, WATER = -1.3, EDGE = 236, FAR = 186; // FAR: how far from camp you may build
@@ -68,14 +69,10 @@ export function clearGrass(x, z, hw, hd, edge = 0) {
     if (hit) t.m.instanceMatrix.needsUpdate = true;
   }
 }
-const TILE = 24, WOOD = 96; // grass and trees are drawn in squares, so what is behind you or far away costs nothing
-const jag = (g, k, r) => { const p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); const o = seen[key] ??= [(r() - 0.5) * k, (r() - 0.5) * k, (r() - 0.5) * k]; p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]); } const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
+const TILE = 24, WOOD = 48; // grass and trees are drawn in squares, so what is behind you or far away costs nothing
 function plant(scene, low) {
-  const r = rng(20), brown = () => [0.2, 0.12, 0.07];
-  const pine = [[new T.CylinderGeometry(0.13, 0.27, 7, 7).translate(0, 3.4, 0), brown]];
-  for (let k = 0; k < 6; k++) { const y = 1.9 + k * 1.12, R = 2 - k * 0.3; pine.push([jag(new T.ConeGeometry(R, 2.1, 9, 1).translate(0, y + 0.8, 0), 0.3, r), (a, b, c) => { const e = clamp(Math.hypot(a, c) / R, 0, 1); return [0.045 + e * 0.07, 0.14 + e * 0.14 + k * 0.012, 0.06 + e * 0.035]; }]); }
-  const oak = [[new T.CylinderGeometry(0.17, 0.33, 3.8, 7).translate(0, 1.8, 0), () => [0.3, 0.22, 0.15]]];
-  for (const [x, y, z, s] of [[0, 4.9, 0, 1.8], [1.2, 4.2, 0.4, 1.25], [-1.1, 4.3, 0.6, 1.3], [0.1, 4.1, -1.2, 1.3], [0.2, 6, 0.3, 1.15]]) oak.push([jag(new T.IcosahedronGeometry(s, 1).translate(x, y, z), 0.35, r), (a, b) => { const e = clamp((b - 3) / 4, 0, 1); return [0.15 + e * 0.17, 0.27 + e * 0.2, 0.05 + e * 0.04]; }]);
+  const r = rng(20);
+  const skip = n => { while (n--) r(); }; skip(846); // the first tree shapes used these throws, and older saves expect every tree where it was
   const spots = [];
   for (let t = 0; t < 9000 && spots.length < 560; t++) {
     const a = r() * 6.283, d = 17 + Math.sqrt(r()) * 113, x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -87,17 +84,17 @@ function plant(scene, low) {
   const r2 = rng(77), beyond = (list, n, tries, from, to, gap, make) => { for (let t = 0; t < tries && list.length < n; t++) { const a = r2() * 6.283, d = Math.sqrt(from * from + r2() * (to * to - from * from)), x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 32 || (x > 0 && Math.abs(z - roadZ(x)) < 5)) continue; const o = make(x, z, d); if (o && !gap.some(([l, g]) => l.some(s => (s.x - x) ** 2 + (s.z - z) ** 2 < g * g))) list.push(o); } };
   beyond(spots, 2050, 16000, 122, 252, [[spots, 2.6]], (x, z, d) => r2() > smooth(0.36, 0.62, fbm(x * 0.035 + 20, z * 0.035)) + (d > 205 ? 0.5 : 0.1) ? null : { x, z, y: heightAt(x, z), s: 0.8 + r2() * 0.6, sp: fbm(x * 0.03 + 50, z * 0.03) > 0.47 ? 0 : 1, rot: r2() * 6, hp: 6, state: 0, t: 0, fall: 0, dir: 0, tint: 0.8 + r2() * 0.4, warm: r2() });
   W.trees = spots; const woods = {}; for (const s of spots) (woods[[s.sp, Math.round(s.x / WOOD), Math.round(s.z / WOOD)]] ??= []).push(s);
-  const treeG = [pine, oak].map(merge), treeMat = swayMat(0.012, { flatShading: true });
+  const treeG = low ? [pineGeometry(5, 7, 1), oakGeometry(0.75)] : [pineGeometry(8, 11, 3), oakGeometry(0.36)], treeMat = swayMat(0.0121, { side: T.DoubleSide }, true); treeFar = low ? treeG : [pineGeometry(5, 7, 1), oakGeometry(0.75)]; treeNear = treeG;
   for (const l of Object.values(woods)) { const m = new T.InstancedMesh(treeG[l[0].sp], treeMat, l.length); m.castShadow = m.receiveShadow = true; scene.add(m); l.forEach((s, k) => { s.m = m; s.k = k; }); }
   stumpM = new T.InstancedMesh(new T.CylinderGeometry(0.27, 0.36, 0.45, 9), [M.bark[0], M.bark[1], M.bark[1]], spots.length); stumpM.frustumCulled = false; stumpM.receiveShadow = true; scene.add(stumpM);
-  spots.forEach((s, i) => { s.i = i; drawTree(s); s.m.setColorAt(s.k, col.setRGB(s.tint * (s.sp ? 1 + s.warm * 0.5 : 1), s.tint, s.tint)); }); for (const l of Object.values(woods)) { l[0].m.computeBoundingSphere(); l[0].m.boundingSphere.radius += 9; } // room for falling trees
-  const rg = jag(jag(new T.IcosahedronGeometry(1, 2), 0.3, r), 0.06, r);
+  spots.forEach((s, i) => { s.i = i; drawTree(s); s.m.setColorAt(s.k, col.setRGB(s.tint * (s.sp ? 1 + s.warm * 0.5 : 1), s.tint, s.tint)); }); for (const l of Object.values(woods)) { l[0].m.computeBoundingSphere(); l[0].m.boundingSphere.radius += 9; woodland.push({ m: l[0].m, sp: l[0].sp, c: l[0].m.boundingSphere.center }); } // room for falling trees
+  skip(552);
   for (let t = 0; t < 900 && W.rocks.length < 30; t++) { const a = r() * 6.3, d = 20 + r() * 75, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 5) || spots.some(s => Math.hypot(s.x - x, s.z - z) < 2.5) || W.rocks.some(s => Math.hypot(s.x - x, s.z - z) < 6)) continue; W.rocks.push({ x, z, s: 0.9 + r() * 0.8, rot: r() * 6, left: 14, hp: 3 }); }
   while (W.rocks.length < 30) W.rocks.push({ x: 0, z: 0, s: 1, rot: 0, left: 0, hp: 3 }); beyond(W.rocks, 80, 3000, 96, 200, [[spots, 2.5], [W.rocks, 6]], (x, z) => ({ x, z, s: 0.9 + r2() * 1.1, rot: r2() * 6, left: 14, hp: 3 }));
-  rockM = new T.InstancedMesh(rg, new T.MeshStandardMaterial({ color: 0x96938b, roughness: 1, flatShading: true }), W.rocks.length);
+  rockM = new T.InstancedMesh(boulderGeometry(low ? 0.3 : 0.2), new T.MeshStandardMaterial({ color: 0xa5a198, roughness: 1, vertexColors: true }), W.rocks.length); skip(378);
   for (let t = 0; t < 900 && W.bushes.length < 34; t++) { const a = r() * 6.3, d = 15 + r() * 65, x = Math.cos(a) * d, z = Math.sin(a) * d; if (lakeD(x, z) < 33 || (x > 0 && Math.abs(z - roadZ(x)) < 4) || [...spots, ...W.rocks].some(s => Math.hypot(s.x - x, s.z - z) < 2)) continue; W.bushes.push({ x, z, s: 0.8 + r() * 0.4, rot: r() * 6, full: 1, t: 0 }); }
   while (W.bushes.length < 34) W.bushes.push({ x: 0, z: 0, s: 1, rot: 0, full: 0, t: 1e9, gone: 1 }); beyond(W.bushes, 90, 3000, 82, 195, [[spots, 2], [W.rocks, 2]], (x, z) => ({ x, z, s: 0.8 + r2() * 0.4, rot: r2() * 6, full: 1, t: 0 }));
-  bushM = new T.InstancedMesh(merge([[0, 0.45, 0, 0.62], [0.45, 0.35, 0.2, 0.45], [-0.4, 0.35, -0.2, 0.48]].map(([x, y, z, s]) => [jag(new T.IcosahedronGeometry(s, 1).translate(x, y, z), 0.12, r), (a, b) => [0.1 + b * 0.1, 0.24 + b * 0.18, 0.08]])), swayMat(0.02, { flatShading: true }), W.bushes.length);
+  bushM = new T.InstancedMesh(bushGeometry(low ? 0.22 : 0.165), swayMat(0.0201, { side: T.DoubleSide }, true), W.bushes.length);
   const bs = []; for (let i = 0; i < 22; i++) { const a = r() * 6.3, e = r() * 1.2; bs.push([new T.IcosahedronGeometry(0.065, 0).translate(Math.cos(a) * Math.cos(e) * 0.66, 0.45 + Math.sin(e) * 0.55, Math.sin(a) * Math.cos(e) * 0.62), () => [0.75, 0.05, 0.08]]); }
   berryM = new T.InstancedMesh(merge(bs), swayMat(0.02, { roughness: 0.4 }), W.bushes.length);
   for (const m of [rockM, bushM, berryM]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
@@ -116,6 +113,8 @@ function plant(scene, low) {
     m.computeBoundingSphere(); m.boundingSphere.radius += 2; scene.add(m); grass.push({ x: a * TILE, z: b * TILE, at, m });
   }
 }
+let treeNear, treeFar; const woodland = [];
+export function nearWoods(x, z) { for (const w of woodland) { const d = Math.hypot(Math.max(0, Math.abs(w.c.x - x) - WOOD / 2), Math.max(0, Math.abs(w.c.z - z) - WOOD / 2)), g = (d < 20 ? treeNear : treeFar)[w.sp]; if (w.m.geometry !== g) { const s = w.m.boundingSphere; w.m.geometry = g; w.m.boundingSphere = s; } } } // full detail only where you can see it
 const q = new T.Quaternion(), q2 = new T.Quaternion(), ax = new T.Vector3(), UP = new T.Vector3(0, 1, 0), p3 = new T.Vector3(), s3 = new T.Vector3();
 export function drawTree(t) {
   const k = t.state === 2 ? 0 : t.state === 3 ? t.s * clamp(t.t, 0.05, 1) : t.s;

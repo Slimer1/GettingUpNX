@@ -74,6 +74,51 @@ export function rowhouse(W, D) {
     ['Gilding, portraits and a crest', ...gild([W - 0.3, 0.05, 0.05, 0, 1.03, -Z + 0.22], [W - 0.3, 0.05, 0.05, 0, f1 + 0.83, -Z + 0.22], [W - 0.3, 0.05, 0.05, 0, f2 + 0.83, -Z + 0.22]), ...painting(-wx * 0.98, f1 + 1.95, -Z + 0.2, 0, 0.7, 2).slice(wide ? 0 : 1), ...chandelier(-0.4, f1 + 2.2, 0.3, 0.5, 0.32), ...sign(0, 2.7, Z + 0.2)],
   ] };
 }
+// ---- the bigger buildings ----
+const upstairs = [F + 2.6, F + 5.2]; export const BLOCK_BEDS = upstairs.flatMap(f => [[-5.2, -3.1, f], [-5.2, 3.1, f], [-0.9, -3.1, f], [-1.6, 3.1, f], [2.6, -3.1, f], [1.6, 3.1, f]]);
+const row = (n, x0, dx, f) => Array.from({ length: n }, (_, i) => f(x0 + i * dx, i)).flat();
+const longhouse = () => { const beds = [[-4.6, -1.75], [-1.9, -1.75], [1.9, -1.75], [4.6, -1.75], [-4.6, 1.75], [4.6, 1.75]]; return [
+  ['Quilts, a long table and benches', ...beds.map(([x, z]) => pc('plank', box('cloth', 1.35, 0.14, 0.98, x + 0.3, F + 0.5, z, { c: TINT }), box('cushion', 0.42, 0.18, 0.4, x - 0.7, F + 0.58, z, { c: WHITE }))), ...longTable(-2.3, 0.9, 1.9), ...bench(-2.3, 1.7, 1.7, F)],
+  ['Rugs, lanterns and curtains', ...rug(0, 0, 2, 1.6), ...rug(3.4, 0, 2, 1.2), ...row(3, -3.6, 3.6, x => lantern(x, 2.15, 0)), ...curtains([[-2.7, 2.33], [2.7, 2.33], [-5.85, 0, 1], [5.85, 0, 1]])],
+  ['Shelves, chests and flower tubs', ...shelf(0, -2.3), ...dresser(-3.25, -2.2), ...dresser(3.25, -2.2), ...tub(-1.5, 2.95), ...tub(2.2, 2.95), ...barrel(2.5, 1.9)],
+  ['Painted walls, paintings and gilding', ...panels(12, 5, 0.85), ...row(2, -1.9, 3.8, (x, i) => painting(x, 1.9, -2.33, 0, 0.8, i)), ...chandelier(0, 2.45, 0.3), ...sign(0, 2.7, 2.7), ...gild([11.6, 0.05, 0.05, 0, 1.08, -2.28])],
+]; };
+const bigfarm = () => [
+  ['Rain barrels, seed sacks and a gate lamp', ...barrel(-7.4, 5.1, 0), ...barrel(-6.7, 5.1, 0), ...sacks(6.6, 4.95, 0), ...lampPost(-1, 5.7)],
+  ['Two scarecrows and stone paths', ...[-3.7, 3.7].flatMap((x, i) => [pc('log', post('bark', 1.9, 0.09, x, 0, 0), box('bark', 1.4, 0.07, 0.07, x, 1.4, 0)), pc('plank', box('cone', 0.6, 0.75, 0.34, x, 1.15, 0, { c: i ? OCHRE : TINT }), ...[-1, 1].map(k => box('cone', 0.2, 0.6, 0.2, x + k * 0.42, 1.42, 0, { rz: k * Q, c: i ? OCHRE : TINT })), box('sack', 0.36, 0.42, 0.36, x, 1.76, 0, { rx: Math.PI, c: 0xd8c498 }), box('cyl', 0.72, 0.03, 0.72, x, 1.94, 0, { c: 0xe0c070 }), box('cone', 0.36, 0.24, 0.36, x, 2.06, 0, { c: 0xe0c070 }))]), ...[-3.6, 1.2].flatMap(z => slabs(-7, z, 19, 1, 0.76))],
+  ['Water channels and a fruit row', ...[-1.2, 3.6].map(z => pc('plank', box('plank', 14.8, 0.14, 0.3, 0, 0.09, z), box('water', 14.7, 0.04, 0.2, 0, 0.17, z))), ...row(5, -6.4, 3.2, x => [pc('log', post('bark', 0.9, 0.12, x, 0, -5.05), box('crown', 0.9, 0.8, 0.8, x, 1.2, -5.05, { c: GREEN }), ...[0, 1, 2].map(k => box('ball', 0.12, 0.12, 0.12, x - 0.25 + k * 0.25, 1.1 + (k % 2) * 0.2, -4.68, { c: RED })))])],
+  ['Beehives, flowers and a painted sign', ...[-5, -4, 4.6].map(x => pc('plank', box('barrel', 0.6, 0.55, 0.6, x, 0.75, 5, { c: 0xe0c070 }), box('cone', 0.66, 0.3, 0.66, x, 1.17, 5, { c: 0xc8a050 }), box('stool', 0.6, 0.45, 0.6, x, 0.23, 5, { c: WOOD }))), ...tub(-1.7, 5.8), ...tub(1, 5.8), pc('log', post('bark', 2.4, 0.11, -0.65, 0, 5.5), post('bark', 2.4, 0.11, 0.65, 0, 5.5)), ...sign(0, 2.2, 5.5)],
+];
+const shed = () => [
+  ['Shelves and a lantern', ...shelf(-1.75, 0, 1, F, undefined, ['pot', 'bottle', 'basket']), ...lantern(0, 1.95, 0.2)], ['A barrel and tools on the wall', ...barrel(1.45, -0.95), ...rack(1.8, 0.1, 1)],
+  ['Flower tubs and a stone step', ...tub(-1.4, 1.95), ...tub(1.4, 1.95), pc('stone', box('stone', 1.6, 0.14, 0.6, 0, 0.07, 1.95))], ['Painted walls and a gilded sign', ...panels(4, 3, 0.8), ...sign(0, 2.45, 1.7), ...gild([3.6, 0.05, 0.05, 0, 1.02, -1.28])],
+];
+const stall = () => [
+  ['Crates and a basket of loaves', ...crate(-1.1, -1, 0, 0.6), pc('plank', box('basket', 0.5, 0.24, 0.4, 0, 1.12, 0.62, { c: 0xc8a064 }), ...[0, 1, 2].map(i => box('ball', 0.26, 0.15, 0.15, -0.13 + i * 0.13, 1.26, 0.62, { ry: 1.3 + i * 0.3, c: 0xc88a48 })))], ['Lanterns and a rug', ...lantern(-0.95, 1.8, 0.85), ...lantern(0.95, 1.8, 0.85), ...rug(0, -0.75, 1.4, 0.8, 0)],
+  ['Flower tubs and jars', ...tub(-1.05, 1.25), ...tub(1.05, 1.25), ...pots(0.9, -1.1)], ['Banners and a gilded sign', ...banner(-1.25, 1.6, 0.95, 0, 0.8), ...banner(1.25, 1.6, 0.95, 0, 0.8), ...sign(0, 2.05, 1.06), ...gild([2.5, 0.05, 0.06, 0, 0.93, 0.84])],
+];
+const tank = () => [
+  ['Buckets and a trough', pc('plank', box('plank', 1.6, 0.4, 0.7, -0.5, 0.22, 0.6), box('water', 1.45, 0.04, 0.55, -0.5, 0.41, 0.6)), pc('plank', ...[0.7, 1].map(x => box('barrel', 0.3, 0.32, 0.3, x, 0.16, 0.9, { c: 0xb07a48 })))], ['Paving and lanterns', ...slabs(-1.3, -1.3, 4, 3, 0.86), ...lantern(-1.25, 2.4, 1.45), ...lantern(1.25, 2.4, 1.45)],
+  ['A rail round the platform', pc('log', ...[-1, 1].flatMap(a => [-1, 1].map(b => post('bark', 0.8, 0.07, a * 1.58, 3.1, b * 1.55)))), pc('log', ...[-1, 1].flatMap(s => [box('bark', 3.2, 0.06, 0.06, 0, 3.85, s * 1.55), box('bark', 3.1, 0.06, 0.06, s * 1.58, 3.85, 0, { ry: Q })]))], ['Banners and a golden fish', ...banner(0, 4.3, 1.55, 0, 1.3), ...banner(0, 4.3, -1.55, 0, 1.3), pc('stone', box('metal', 0.05, 0.5, 0.05, 0, 6.4, 0), box('fish', 1.1, 0.5, 0.26, 0, 6.8, 0, { c: GOLD })), ...tub(-1.3, 1.85), ...tub(1.3, 1.85)],
+];
+const warehouse = () => [
+  ['Painted bay signs', ...row(4, -4.4, 2.95, x => sign(x, 2.75, -3.78))], ['Lanterns down the middle', ...row(3, -3, 3, x => lantern(x, 2.9, 0.4))], ['Shelves by the door', ...shelf(-2.3, 3.7, 0, F, undefined, ['pot', 'bottle', 'basket']), ...shelf(2.3, 3.7, 0, F, undefined, ['basket', 'pot', 'pot'])],
+  ['Barrels and sacks', ...barrel(-3.4, 3.4), ...barrel(3.4, 3.4), ...sacks(5.1, 3.2)], ['A cobbled loading yard', ...slabs(-2.1, 5.4, 6, 2, 0.86)], ['Racks for tools', ...rack(5.72, 2, 1), ...rack(-5.72, 0, 1)], ['A clerk’s desk', ...dresser(0, -3.65), ...rug(0, -0.2, 2.4, 1.6)], ['Painted walls', ...panels(12, 8, 0.9)],
+  ['A grand sign and banners', ...sign(0, 3, 4.24), ...banner(-2.2, 2.2, 4.24, 0, 1.6), ...banner(2.2, 2.2, 4.24, 0, 1.6), ...gild([11.6, 0.06, 0.05, 0, 1.13, -3.76]), ...tub(-2.4, 4.6), ...tub(2.6, 4.6)],
+];
+const depot = () => [
+  ['Bay signs along the back', ...row(5, -6, 3, x => sign(x, 3.1, -4.76))], ['Lanterns', ...row(3, -4.6, 4.6, x => lantern(x, 3.4, 0.6))], ['A cobbled loading yard', ...slabs(-2.6, 6.6, 7, 2, 0.88)], ['Barrels by the door', ...barrel(-2.2, 4.4), ...barrel(-2.9, 4.4), ...barrel(2.2, 4.4)], ['Sacks of grain', ...sacks(3.1, 4.1), ...sacks(-4.4, 4.1)],
+  ['Shelves on the end walls', ...shelf(-7.7, -2.2, 1, F, undefined, ['pot', 'bottle', 'basket']), ...shelf(7.7, -2.2, 1, F, undefined, ['basket', 'pot', 'pot'])], ['Racks for tools', ...rack(7.72, 0.2, 1), ...rack(-7.72, 0.4, 1)], ['A clerk’s desk', ...dresser(0, -2.3), ...rug(0, -1.2, 2.6, 1.6)], ['Curtains', ...curtains([[-5.6, 4.82], [-3.4, 4.82], [3.4, 4.82], [5.6, 4.82]])], ['Yard lamps', ...lampPost(-3.4, 6.2), ...lampPost(3.4, 6.2)],
+  ['Crates stacked high', ...row(3, -1.6, 1.1, (x, i) => crate(x + 0.5, 0.9 - i * 0.05, F, 0.8))], ['Banners inside', ...row(4, -6, 4, x => banner(x, 3, 4.72, 0, 1.4))], ['Flower tubs', ...tub(-2.7, 5.8), ...tub(2.7, 5.8), ...tub(-5.6, 5.4), ...tub(5.6, 5.4)], ['Painted walls', ...panels(16, 10, 1)], ['A second row of lanterns', ...row(3, -4.6, 4.6, x => lantern(x, 3.4, -2.4))],
+  ['Benches for the hauliers', ...bench(-4.6, 6, 1.7), ...bench(4.8, 6, 1.7)], ['A chandelier', ...chandelier(0, 3.2, 1.2, 0.9)], ['Long banners outside', ...banner(-2.2, 2.6, 5.22, 0, 2), ...banner(2.2, 2.6, 5.22, 0, 2)], ['Gilding and a golden crest', ...gild([15.6, 0.07, 0.06, 0, 1.23, -4.74], [9.6, 0.07, 0.06, -7.72, 1.23, 0, 1], [9.6, 0.07, 0.06, 7.72, 1.23, 0, 1]), ...sign(0, 3.4, 5.24, RED), pc('stone', box('ball', 0.7, 0.7, 0.3, 0, 4.3, 5.2, { c: GOLD }))],
+];
+const block = () => { const [f1, f2] = upstairs, W = 13, D = 8; return [
+  ['Quilts and pillows', ...BLOCK_BEDS.map(([x, z, f]) => pc('plank', box('cloth', 1.35, 0.14, 0.98, x + 0.3, f + 0.5, z, { c: TINT }), box('cushion', 0.42, 0.18, 0.4, x - 0.7, f + 0.58, z - 0.2, { c: WHITE }), box('cushion', 0.42, 0.18, 0.4, x - 0.7, f + 0.58, z + 0.2, { c: WHITE })))],
+  ['Long tables downstairs', ...longTable(-4.2, 1.6, 2.6), ...longTable(-4.2, -1, 2.6)], ['Benches', ...bench(-4.2, 2.45, 2.2, F), ...bench(-4.2, -0.15, 2.2, F), ...bench(-4.2, -1.85, 2.2, F)], ['Curtains', ...curtains([-5, -2.7, 2.7, 5].map(x => [x, 3.82]))], ['Rugs and shelves', ...rug(0.6, 0.4, 2.8, 2), ...shelf(-6.15, 0, 1), ...shelf(-0.9, -3.7)],
+  ['Flower tubs and a doorstep', ...tub(-1.4, 4.6), ...tub(2, 4.6), pc('stone', box('stone', 1.8, 0.14, 0.7, 0, 0.07, 4.5))], ['Two brick hearths', ...hearth(-3.2, -3.56), ...hearth(1.6, -3.56)], ['Painted walls downstairs', ...panels(W, D, 0.85)], ['Chests of drawers', ...upstairs.flatMap(f => [...dresser(-6.05, 0, 1, f), ...dresser(-3.3, 3.55, 0, f)])], ['Chandeliers', ...chandelier(-4.2, 2.42, 0.4, 0.6, 0.32), ...chandelier(0.6, 2.42, 0.4, 0.6, 0.32)],
+  ['Paintings', ...painting(-1.4, 1.95, 3.8, 0, 0.8, 0), ...painting(-6.3, 1.95, 2.6, 1, 0.8, 1)], ['Rugs upstairs', ...upstairs.flatMap(f => [...rug(-3.2, 0, 2.4, 1.6, f), ...rug(1, 0, 2.4, 1.6, f)])], ['Reading lamps', ...upstairs.flatMap(f => [...lantern(-3.2, f + 1.9, 0), ...lantern(1, f + 1.9, 0)])], ['Curtains upstairs', ...upstairs.flatMap(f => curtains([-5, -2.7, 0, 2.7, 5].map(x => [x, 3.82]), f - F))], ['Window boxes', ...upstairs.flatMap(f => [-5, -2.7, 0, 2.7, 5].map(x => pc('plank', box('plank', 1, 0.2, 0.26, x, f + 0.68, 4.32, { c: DARK }), box('bush', 0.9, 0.24, 0.26, x, f + 0.84, 4.32, { c: GREEN }), ...[-0.3, 0, 0.3].map((u, i) => box('flower', 0.2, 0.26, 0.2, x + u, f + 0.96, 4.34, { c: [RED, OCHRE, WHITE][i] })))))],
+  ['Painted walls on the first floor', ...panels(W, D, 0.85, f1)], ['Painted walls under the roof', ...panels(W, D, 0.85, f2)], ['Four-poster beds', ...BLOCK_BEDS.flatMap(([x, z, f]) => canopy(x, z, f))], ['Gilding, portraits and a crest', ...gild([W - 0.4, 0.05, 0.05, 0, F + 0.88, -D / 2 + 0.22], [W - 0.4, 0.05, 0.05, 0, f1 + 0.88, -D / 2 + 0.22], [W - 0.4, 0.05, 0.05, 0, f2 + 0.88, -D / 2 + 0.22]), ...painting(-6.3, f1 + 1.95, 1.9, 1, 0.8, 2), ...sign(0, 2.75, D / 2 + 0.2), ...lampPost(-2.1, 4.5), ...lampPost(2.8, 4.5)],
+]; };
 const kilnBand = (y, j, h, c) => [0, 1].map(k => pc('stone', ...[0, 1, 2].map(i => { const r = 2.02 - j * 0.32, a = (i * 2 + k) * Math.PI / 3; return box('tile', r * 1.08, h, 0.06, -1 + Math.sin(a) * r, y, -0.4 + Math.cos(a) * r, { ry: a, c }); })));
 // ---- the mansion: nine rooms, and eleven rounds of finery in each ----
 const sofa = (x, z, turn = 0, f = F, w = 1.7, c = RED) => { const s = Math.sin(turn), k = Math.cos(turn), at = (u, v) => [x + u * k + v * s, z - u * s + v * k], b = (m, a, h, d, u, y, v, col) => { const [X, Z] = at(u, v); return box(m, a, h, d, X, f + y, Z, { ry: turn, c: col }); }; return [pc('plank', b('plank', w, 0.2, 0.7, 0, 0.18, 0, DARK), b('cushion', w * 0.96, 0.26, 0.62, 0, 0.4, 0.03, c), b('cushion', w, 0.62, 0.24, 0, 0.66, -0.3, c), b('cushion', 0.2, 0.44, 0.7, -w / 2, 0.46, 0, c), b('cushion', 0.2, 0.44, 0.7, w / 2, 0.46, 0, c))]; };
@@ -110,7 +155,7 @@ function mansion() {
   return Array.from({ length: 99 }, (_, i) => rooms[i % 9][i / 9 | 0]);
 }
 const LISTS = {
-  cottage: () => homes(false, [], -1.2), townhouse: () => rowhouse(9, 7).list, rowhouse: () => rowhouse(6, 5).list, mansion: () => mansion(),
+  cottage: () => homes(false, [], -1.2), townhouse: () => rowhouse(9, 7).list, rowhouse: () => rowhouse(6, 5).list, mansion: () => mansion(), longhouse, bigfarm, shed, stall, tank, warehouse, depot, block,
   farm: () => [
     ['Side fences', ...[-1, 1].flatMap(s => [-1, 1].map(k => pc('log', box('bark', 4, 0.1, 0.1, s * 5, 0.75, k * 2, { ry: Q }), post('bark', 1, 0.14, s * 5, 0, k * 0.1), post('bark', 1, 0.14, s * 5, 0, k * 2))))],
     ['A scarecrow', pc('log', post('bark', 1.9, 0.09, 0, 0, 0.6), box('bark', 1.4, 0.07, 0.07, 0, 1.4, 0.6)), pc('plank', box('cone', 0.6, 0.75, 0.34, 0, 1.15, 0.6, { c: TINT }), ...[-1, 1].map(k => box('cone', 0.2, 0.6, 0.2, k * 0.42, 1.42, 0.6, { rz: k * Q, c: TINT })), ...[-1, 1].map(k => box('wheat', 0.24, 0.24, 0.24, k * 0.75, 1.4, 0.6, { rz: -k * Q, c: 0xe0c070 })), box('sack', 0.36, 0.42, 0.36, 0, 1.76, 0.6, { rx: Math.PI, c: 0xd8c498 }), ...[-1, 1].map(k => box('ball', 0.05, 0.05, 0.05, k * 0.08, 1.82, 0.77, { c: 0x2a1c14 })), box('cyl', 0.72, 0.03, 0.72, 0, 1.94, 0.6, { c: 0xe0c070 }), box('cone', 0.36, 0.24, 0.36, 0, 2.06, 0.6, { c: 0xe0c070 }))],
@@ -198,9 +243,9 @@ const LISTS = {
   ],
 };
 // Timber buildings get the same fittings in 4 bigger steps.
-const TIMBER = ['coop', 'loom', 'cabin', 'farm', 'store', 'sawmill', 'tavern', 'market'], inFour = l => [[0, 2], [2, 4], [4, 6], [6, 9]].map(([a, b]) => { const g = l.slice(a, b); return [g.map(([n], i) => i ? n[0].toLowerCase() + n.slice(1) : n).join(', '), ...g.flatMap(([, ...p]) => p)]; });
+const TIMBER = ['longhouse', 'bigfarm', 'shed', 'stall', 'tank', 'coop', 'loom', 'cabin', 'farm', 'store', 'sawmill', 'tavern', 'market'], inFour = l => [[0, 2], [2, 4], [4, 6], [6, 9]].map(([a, b]) => { const g = l.slice(a, b); return [g.map(([n], i) => i ? n[0].toLowerCase() + n.slice(1) : n).join(', '), ...g.flatMap(([, ...p]) => p)]; });
 export function levelStages(type, panes) {
-  let list = type === 'cabin' ? homes(true, panes, 0) : LISTS[type]?.(); if (!list) return []; if (TIMBER.includes(type)) list = inFour(list);
+  let list = type === 'cabin' ? homes(true, panes, 0) : LISTS[type]?.(); if (!list) return []; if (TIMBER.includes(type) && list.length > 4) list = inFour(list);
   return list.map(([name, ...pieces], i) => { const p = part(pieces.flat().sort((a, b) => a.r < b.r ? -1 : a.r > b.r ? 1 : 0)), s = stage(name, p); s.lv = p.lv = i + 2; return s; });
 }
 const COINS = [0, 0, 0, 5, 10, 15, 25, 35, 50, 70, 100], WOOD_COINS = [0, 0, 0, 20, 50, 150];

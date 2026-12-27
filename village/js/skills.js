@@ -19,7 +19,7 @@ export const lvl = (who, k) => Math.floor(levelAt(who.xp[k]) + 1e-6);
 export const carryScale = l => 1 + (l - 1) * 0.02;
 export const paceScale = l => 1 + (l - 1) * 0.005;
 export const rank = l => l < 10 ? 'Novice' : l < 25 ? 'Apprentice' : l < 50 ? 'Skilled' : l < 75 ? 'Expert' : 'Master';
-export const JOB_SKILL = { woodcutter: 'woodcutting', sawyer: 'sawing', builder: 'building', forager: 'farming', farmer: 'farming', mason: 'mining', brickmaker: 'craft', trader: 'trading', innkeeper: 'trading', fisher: 'fishing', watercarrier: 'strength', henkeeper: 'farming', weaver: 'craft', baker: 'craft', teacher: 'teaching' };
+export const JOB_SKILL = { woodcutter: 'woodcutting', sawyer: 'sawing', builder: 'building', forager: 'farming', farmer: 'farming', mason: 'mining', brickmaker: 'craft', trader: 'trading', innkeeper: 'trading', fisher: 'fishing', watercarrier: 'strength', henkeeper: 'farming', weaver: 'craft', baker: 'craft', teacher: 'teaching', haulier: 'strength' };
 export const JOB_LIST = Object.keys(SKILLS);
 
 // Paid work you can do yourself: stop the marker in the yellow. A run of good ones pays more.

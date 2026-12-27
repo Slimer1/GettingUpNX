@@ -11,12 +11,23 @@ gilded halls: 5 levels for timber, 10 for stone, 20 for brick. Only people witho
 The mayor's house replaces your tent and makes you learn faster, and the mayor's mansion, with 100 levels, replaces the house. You
 earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
 
+Goods lie where they are made: each sawmill, quarry, farm, brickworks, coop and bakery keeps its own stock, and only the yard at camp
+and the stores hold everything. Hauliers, who work from storehouses and warehouses, move goods between them by handcart. Happiness sets how
+fast people work: half speed when miserable, half as fast again when delighted.
+
+| Store | Room for each kind of goods | Hauliers |
+| --- | --- | --- |
+| Shed (timber) | 40 | none |
+| Storehouse (timber) | 100 | 1 |
+| Stone warehouse | 300 | 3 |
+| Brick warehouse | 800 | 6 |
+
 Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks, market and tavern there are five that change the rest of the village:
 
 | Workplace | Worker | What it does |
 | --- | --- | --- |
 | Chicken coop | Hen keeper | Brings in eggs |
-| Water pump | Water carrier | Watered farms give half as much again; people are happier with enough to drink (1 water each a day); bakers use it too |
+| Water pump | Water carrier | Has to stand within 10 metres of the lake, and lays its own pipe. Watered farms give half as much again; people are happier with enough to drink (1 water each a day); bakers use it too |
 | Weaver's workshop | Weaver | Earns coins and keeps everyone happier |
 | Bakery | Baker | Turns 2 grain into 5 loaves, 6 with water |
 | Schoolhouse | Teacher | Workers learn half as fast again while school is in |
@@ -38,6 +49,7 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 |---|---|
 | `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
+| `js/sculpt.js` | The sculpted models: people, trees, boulders, bushes, hens and your own hand, each shaped as one smooth surface |
 | `js/shapes.js` | Sacks, barrels, crops, flowers, jars, chairs, statues and other rounded shapes, and a hat for each job |
 | `js/nav.js` | How villagers find their way round walls, furniture, fences and water |
 | `js/levels.js` | What each building gains with each level, one line a level, the mansion's rooms, and what the levels cost |

@@ -86,7 +86,6 @@ export function initMaterials() {
   M.brick = boxMat(canvas(512, courses(196, 104, 74, 8, 4, 3, 0.3, '#cdbfae')), [0.962, 0.962], {}, 0, 0.015, 2);
   M.tile = boxMat(canvas(256, courses(176, 82, 58, 4, 6, 2, 0.3, '#6a2c1e')), [0.7, 1.4], {}, 1, 0.03, 2.5);
   M.plaster = boxMat(canvas(128, flat(238, 226, 200, 0.05)), [0.5, 0.5]);
-  M.rock = boxMat(canvas(128, flat(150, 146, 138, 0.14)), [0.4, 0.4], { flatShading: true }, 1, 0);
   M.soil = boxMat(canvas(128, flat(104, 72, 48, 0.12)), [0.5, 0.5], {}, 1, 0.12, 2);
   M.cloth = bevelMat(0.045, { color: 0xf3ead8, roughness: 1 });
   M.leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true });
