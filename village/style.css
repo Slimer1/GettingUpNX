@@ -46,3 +46,4 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:1
 .touch #bUp{right:20px;bottom:206px;width:auto;height:44px;border-radius:6px;padding:0 14px}
 @media(max-height:480px){.touch #bUp{right:206px;bottom:28px}}
 .touch button#bUp{width:auto;min-width:0;border-radius:6px;padding:0 14px}
+#panel.wait button,#panel.wait select,#panel.wait input{opacity:.5}

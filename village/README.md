@@ -6,7 +6,8 @@ and the camp grows: homestead, hamlet, village, town, city.
 
 It runs in a web browser and has nothing to do with the Switch port in the rest of this repository.
 
-You and every villager get better at whatever you do. You rent out the homes you build, set the rent, and take every building through 10 levels, from a shack with cots to gilded halls. You
+You and every villager get better at whatever you do. You rent out the homes you build, set the rent, and take every building through 10 levels, from a shack with cots to gilded halls. Only
+people without a job pay rent, and everyone eats once a day. The mayor's house replaces your tent and makes you learn faster. You
 earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
 
 ## Running it
