@@ -20,7 +20,7 @@ export function initScene(scene) {
   im.flame = new Imm(scene, new T.ConeGeometry(0.5, 1, 7), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 12, false);
   for (const k of ['bark', ...Object.keys(GEO)]) for (const [g, o, n] of [['ghost', 0.2, 160], ['next', 0.6, 40]]) im[g + k] = new Imm(scene, k === 'bark' ? logGeo : GEO[k], new T.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false }), n, false);
   im.ghost = new Imm(scene, boxGeo, new T.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }), 900, false);
-  im.next = new Imm(scene, boxGeo, new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false }), 40, false);
+  im.next = new Imm(scene, boxGeo, new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false }), 130, false);
   for (let i = 0; i < 5; i++) { const l = new T.PointLight(0xffa64d, 0, 17, 1.6); scene.add(l); lights.push(l); } fire = lights[0];
   { const c = Q0.fine ? 1 : 1.6, m = new T.MeshStandardMaterial({ roughness: 0.95 }); for (const [k, g] of [['hen', henBody(0.021 * c)], ['henhead', henHead(0.015 * c)], ['henlegs', henLegs(0.008 * c)], ['hencomb', henComb(0.009 * c)]]) im[k] = new Imm(scene, g, m, 60); }
   folk = new Folk(scene, bodyGeometry(Q0.fine, Q0.fine ? 0.0098 : 0.0125), 90); folkFar = new Folk(scene, bodyGeometry(false, 0.02), 160); folkTiny = new Folk(scene, bodyGeometry(false, 0.034, 2.9), 160);
@@ -64,6 +64,7 @@ export function goods(r, n, x = 0, y = 0, z = 0, kind = 'berry') { // an armful,
 }
 function morsel(kind, i, x, y, z) { // one helping, as it lies in a basket or a hand
   if (kind === 'fish') P('fish', x, y + 0.02, z, 0, i * 0.7, 0.2, 0.3, 0.15, 0.1, [0xa8c0cc, 0x8aa4b4][i % 2]);
+  else if (kind === 'fruit') P('ball', x, y + 0.01, z, 0, i, 0, 0.15, 0.14, 0.15, [0xc8402c, 0xa8b83c, 0xd86a3a][i % 3]);
   else if (kind === 'egg') P('ball', x, y, z, 0.3, i, 0, 0.1, 0.13, 0.1, [0xf4e8d4, 0xd8a878, 0xfaf4ea][i % 3]);
   else if (kind === 'bread') { P('ball', x, y + 0.02, z, 0, 0.5 + i * 0.4, 0, 0.27, 0.13, 0.14, [0xc07a38, 0xd0924a][i % 2]); P('chip', x, y + 0.085, z, 0, 0.5 + i * 0.4, 0, 0.12, 0.01, 0.02, 0xf0d8a0); }
   else if (kind === 'grain') P('ball', x, y + 0.01, z, 0, i, 0, 0.19, 0.11, 0.12, [0xc88a48, 0xd9a050][i % 2]);
@@ -72,7 +73,7 @@ function morsel(kind, i, x, y, z) { // one helping, as it lies in a basket or a 
 }
 // What is in store, by kind: baskets of berries, crates of vegetables, sacks and loaves, and fish laid out in rows.
 function pantry(x, y, z, a, room) { // room: how many containers fit
-  const f = larder(), list = [], KINDS = ['berry', 'veg', 'grain', 'bread', 'egg', 'fish']; for (const k of KINDS) for (let n = Math.ceil(f[k]); n > 0; n -= 10) list.push([k, Math.min(n, 9)]);
+  const f = larder(), list = [], KINDS = ['berry', 'fruit', 'veg', 'grain', 'bread', 'egg', 'fish']; for (const k of KINDS) for (let n = Math.ceil(f[k]); n > 0; n -= 10) list.push([k, Math.min(n, 9)]);
   list.sort((a, b) => b[1] - a[1]); const shown = []; for (const k of KINDS) { const l = list.filter(e => e[0] === k), all = list.length; shown.push(...l.slice(0, all <= room ? l.length : Math.max(1, Math.round(l.length / all * room)))); }
   shown.slice(0, room).forEach(([k, n], i) => { const s = Math.sin(a), c = Math.cos(a), u = -0.56 + (i % 3) * 0.56, v = -0.27 + ((i / 3 | 0) % 2) * 0.52; at(x + u * c + v * s, y + (i / 6 | 0) * 0.4, z - u * s + v * c, a);
     if (k === 'veg') { P('crate', 0, 0.1, 0, 0, 0, 0, 0.5, 0.2, 0.42, 0xc89a62); P('crop', 0.1, 0.3, 0.05, 0, i, 0, 0.26, 0.2, 0.26, 0x5c9a3c); for (let j = 0; j < n; j++) morsel(k, j, -0.16 + (j % 3) * 0.16, 0.24, -0.1 + (j / 3 | 0) * 0.1); }
@@ -106,10 +107,10 @@ function features(v) { // everything about how one person looks, worked out from
   L.crown = fem ? p(dark ? [1, 3, 3, 2] : [1, 1, 5, 2, 3]) : old && some(0.6) ? p([4, 4, 0]) : p(dark ? [1, 1, 3, 0, 2] : [1, 2, 5, 5, 2, 1, 4, 0]); L.back = fem ? (L.crown === 3 ? p([0, 0, 2]) : p([1, 1, 2, 3, 4, 0])) : L.crown === 1 && some(0.2) ? p([1, 3]) : 0; if ((L.crown === 1 || L.crown === 5) && some(fem ? 0.4 : 0.12)) L.crown += 100;
   L.beard = fem ? 0 : some(old ? 0.75 : 0.5) ? p(old ? [1, 2, 4, 4] : [1, 1, 2, 3, 3, 4]) : 0; const stubble = fem || L.beard === 1 || L.beard === 4 ? 0 : r() * 4 | 0, freckles = !dark && some(0.3) ? 1 : 0, lips = fem ? 1 + (r() * 3 | 0) : 1 + (r() * 2 | 0), age = old ? 3 : r() * 2.4 | 0, brow = fem ? r() * 2 | 0 : 1 + (r() * 3 | 0); L.beard += 10 * (stubble + 8 * lips + 32 * freckles + 64 * age + 256 * brow);
   const f = fem ? -0.4 : 0.3, wide = dark ? 0.45 : 0; // width, length, jaw, cheeks | nose length, width, tip, bump | mouth, eye spacing, eye size, brow ridge | eye tilt, lips, chin, forehead
-  L.face = [g(1.1), g(1.1) + f * 0.4, g(1.1) + f, g(1.3), g(1.2) + f * 0.4, g(1.1) + wide, g(1.1) - f * 0.6, g(1.1) + f * 0.3, g(1.2), g(1.1), g(1) - f, g(0.9) + f * 1.2, g(1.2) - f * 0.6, g(1) + wide - f * 0.8, g(1.1) + f * 0.7, g(1.1)];
+  L.face = [g(1.1), g(1.1) + f * 0.4, g(1.1) + f, g(1.3), g(1.2) + f * 0.4, g(1.1) + wide, g(1.1) - f * 0.6, g(1.1) + f * 0.3, g(1.2), g(1.1), g(1) - f, g(0.9) + f * 1.2, g(1.2) - f * 0.6, g(1) + wide - f * 0.8, g(1.1) + f * 0.7, g(1.1)].map((n, i) => n * [0.85, 0.85, 0.7, 0.6, 0.75, 0.7, 0.75, 0.6, 0.8, 0.8, 0.7, 0.45, 0.75, 0.75, 0.65, 0.8][i]); // enough to tell people apart, without anyone looking like a caricature
   L.gait = { swing: 0.8 + r() * 0.5, bounce: 0.75 + r() * 0.6, sway: 0.7 + r() * (fem ? 1 : 0.7), lean: r() * 0.07, bend: r() * 0.08, wide: r() * 0.025, step: 0.94 + r() * 0.12, tilt: r() * 6 }; return L;
 }
-const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forager: 0x6a8a3c, farmer: 0x7a9a4a, mason: 0x77787c, brickmaker: 0xa85a3c, trader: 0x7a4a8a, innkeeper: 0x7a5a30, fisher: 0x3f6f8a, watercarrier: 0x3f8a9a, henkeeper: 0xc08a5a, weaver: 0x8c4a6a, baker: 0xe4dccb, teacher: 0x2c3444, haulier: 0xa8642c };
+const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forager: 0x6a8a3c, farmer: 0x7a9a4a, mason: 0x77787c, brickmaker: 0xa85a3c, trader: 0x7a4a8a, innkeeper: 0x7a5a30, fisher: 0x3f6f8a, watercarrier: 0x3f8a9a, henkeeper: 0xc08a5a, weaver: 0x8c4a6a, baker: 0xe4dccb, teacher: 0x2c3444, potter: 0x4f7288, healer: 0x4a8a6a, haulier: 0xa8642c };
 // ---------- people ----------
 // Every villager has shoulders, elbows, wrists, waist, neck, hips, knees and ankles. A pose says where the hands and feet
 // go and how the body leans; the elbows and knees are worked out from that, and one pose melts into the next.
@@ -158,6 +159,7 @@ function pose(v, t, tool) {
   else if (k === 'pump') { const y = (1.5 + 0.9 * Math.sin(pumpAng(beat))) / v.look.h, u = clamp((1.7 - y) * 1.6, 0, 1); hands([-0.07, y + 0.03, 0.4], [0.07, y + 0.03, 0.4]); p[0] = 0.05 + u * 0.38; p[2] = 0.02 + u * 0.12; p[4] = 0; feet([-0.16, 0, 0.12], [0.16, 0, -0.12]); }
   else if (k === 'knead') { const s = Math.sin(beat * 6.2832), y = 1.06 / v.look.h; hands([-0.1, y + 0.03 - s * 0.03, 0.42 + s * 0.07], [0.1, y + 0.03 + s * 0.03, 0.42 - s * 0.07]); p[0] = 0.32 + Math.abs(s) * 0.07; p[2] = 0.05; p[3] = 0.25; p[4] = 0; }
   else if (k === 'bake') { const s = Math.sin(beat * 6.2832) * 0.12; hands([-0.1, 1.0, 0.24 + s], [0.12, 1.06, 0.42 + s]); Object.assign(tool, { from: [-0.14, 0.96, 0.1 + s], d: unit([0.1, 0.13, 1]), len: 0.95, head: 'peel' }); p[0] = 0.14 + s * 0.6; p[4] = 0; feet([-0.15, 0, 0.16], [0.16, 0, -0.14]); }
+  else if (k === 'pick') { const s = beat === undefined ? Math.sin(t * 2.4) : 0, y = 1.72 / v.look.h; hands([-0.16, y + s * 0.07, 0.42 + s * 0.05], [0.18, y - s * 0.07, 0.42 - s * 0.05]); p[0] = -0.04; p[3] = -0.3; p[4] = s * 0.1; }
   else if (k === 'weave') { const s = Math.sin(beat * 6.2832), y = 1.16 / v.look.h; hands([-0.2 + s * 0.1, y + Math.max(0, s) * 0.1, 0.4], [0.2 + s * 0.1, y + Math.max(0, -s) * 0.1, 0.4]); p[0] = 0.16; p[1] = s * 0.12; p[3] = 0.2; p[4] = -s * 0.15; }
   else if (k === 'scatter') { const u = t * 0.8 % 1, q = u < 0.5 ? ease(u * 2) : 1 - ease(u * 2 - 1); hands([-0.16, 0.98, 0.26], mix([-0.02, 0.98, 0.3], [0.5, 1.05, 0.4], q)); p[1] = 0.15 - q * 0.4; p[3] = 0.2; tool.seed = q; }
   else if (k === 'teach') { const g = Math.sin(t * 0.7 + v.seed), s = Math.sin(t * 1.9); hands([-0.17, 1.05 + s * 0.02, 0.32], mix([0.26, 1.05 + s * 0.06, 0.34], [0.4, 1.62, 0.24], smooth(0.1, 0.5, g))); p[1] = Math.sin(t * 0.5) * 0.14; p[4] = Math.sin(t * 0.8) * 0.35; tool.book = 1; }
@@ -227,15 +229,22 @@ export function ghostSite(b, target) { // the pieces still to come in this stage
   const local = new T.Matrix4(); for (const p of openParts(b)) for (let i = b.n[p.i]; i < p.pieces.length; i++) { const next = i === b.n[p.i] && target === p && !b.loose; for (const q of p.pieces[i].b) ghostOf(next ? 'next' : 'ghost', q[0]).push(boxMatrix(b, q, false, local), col.setHex(next ? 0xffd54a : 0xfff6dc)); }
 }
 export function ghostBuilding(b, ok) { if (b.type === 'pump' && ok) pipe(b, 0x9fe8ff); const local = new T.Matrix4(); for (const s of stagesOf(b.type).slice(0, stagesOf(b.type).base)) for (const p of s.parts) for (const pc of p.pieces) for (const q of pc.b) ghostOf('ghost', q[0]).push(boxMatrix(b, q, false, local), col.setHex(ok ? 0x9fe8ff : 0xff5a3c)); }
-// The moving parts of workplaces: pump handles, running water, and hens.
+export const ghostMarked = l => { for (const b of l) { const bp = BP[b.type], h = bp.flat ? 0.1 : 0.9; mat4(out, b.x, b.y + h / 2, b.z, 0, b.r * Q, 0, bp.w - 0.1, h, Math.max(0.1, bp.d - 0.1)); im.ghost.push(out, col.setHex(0xfff6dc)); } }; // a long strip still to do, shown simply
+export function ghostStrip(type, tiles) { const bp = BP[type], h = bp.flat ? 0.12 : 1; for (const t of tiles) { mat4(out, t.x, heightAt(t.x, t.z) + h / 2, t.z, 0, t.r * Q, 0, bp.w - 0.08, h, Math.max(0.12, bp.d - 0.08)); im[bp.flat ? 'next' : 'ghost'].push(out, col.setHex(t.bad ? 0xff5a3c : 0x9fe8ff)); } }
+// The moving parts of workplaces: pump handles, running water, windmill sails, and hens.
 function pipe(b, ghost) { // from the pump, along the ground and down into the lake
   if (!b.pipe || b.pipeT !== `${b.x},${b.z}` || G.time > b.pipeAt + 10) { b.pipeT = `${b.x},${b.z}`; b.pipeAt = G.time; const [x, z] = toWorld(b, 0, -0.4), w = waterNear(b.x, b.z, BP.pump.shore + 3); b.pipe = []; if (w) { const n = Math.ceil(Math.hypot(w.x - x, w.z - z) / 0.7); for (let i = 0; i <= n; i++) { const px = lerp(x, w.x, i / n), pz = lerp(z, w.z, i / n); b.pipe.push([px, Math.max(heightAt(px, pz) + (i ? 0.13 : 0.3), WATER - 0.22), pz]); } } }
   const l = b.pipe, k = ghost ? 'ghost' : 'cyl', c = ghost || 0x4a6a5c; if (l.length < 2) return; at(0, 0, 0, 0); for (let i = 1; i < l.length; i++) bone(k, l[i - 1], l[i], 0.15, 0.15, c, 0.04); if (ghost) return;
   for (let i = 1; i < l.length; i += 3) bone('cyl', l[i], l[i].map((q, j) => q + (l[i - 1][j] - q) * 0.12), 0.23, 0.23, 0x33483f); const e = l[l.length - 1]; bone('cyl', [e[0], e[1] + 0.1, e[2]], [e[0], e[1] - 0.45, e[2]], 0.3, 0.3, 0x33483f); at(e[0], e[1] + 0.3, e[2], 0); P('barrel', 0.3, -0.12, 0, 0, 0, 0, 0.3, 0.34, 0.3, 0xc8502c);
 }
 const pumpAng = k => -0.12 + 0.42 * Math.cos(k * 6.2832);
+function sails(b, time) { // four lattice sails, turning on the front of the cap
+  const [x, z] = toWorld(b, 0, 2.62), r = time * 0.55 + b.id; mat4(root, x, b.y + 6.85, z, 0, b.r * Q, 0, 1, 1, 1); for (let i = 0; i < 4; i++) { const a = r + i * Q, s = Math.sin(a), c = Math.cos(a), put = (k, u, v, w, w1, h, c1) => P(k, -s * v + c * u, c * v + s * u, w, 0, 0, a, w1, h, 0.05, c1); put('plank', 0, 2.1, 0, 0.13, 4.3, 0x7a5030); put('cloth', 0.42, 2.5, -0.02, 0.76, 3.1, 0xf2ead6); for (let j = 0; j < 5; j++) put('plank', 0.42, 1 + j * 0.75, 0.02, 0.84, 0.05, 0x8a5a38); put('plank', 0.82, 2.5, 0.02, 0.05, 3.1, 0x8a5a38); }
+}
+function jets(b, time) { at(b.x, b.y, b.z, 0); for (let i = 0; i < 24; i++) { const a = i % 8 * Math.PI / 4, f = (time * 0.9 + i * 0.381) % 1, r = 0.12 + f * 0.95, y = 2.65 + f * 0.9 - f * f * 2.9; P('ball', Math.cos(a) * r, y, Math.sin(a) * r, 0, 0, 0, 0.07, 0.11, 0.07, 0xd4eef4); } }
 function works(time, eye) {
   for (const b of G.buildings) {
+    if (b.type === 'windmill' && b.done && Math.hypot(b.x - eye.x, b.z - eye.z) < 260) { sails(b, time); continue; } if (b.type === 'fountain' && b.done && Math.hypot(b.x - eye.x, b.z - eye.z) < 50) { jets(b, time); continue; }
     if (!b.done && b.type !== 'pump' || b.type !== 'pump' && b.type !== 'coop' || Math.hypot(b.x - eye.x, b.z - eye.z) > 90) continue; const a = b.r * Math.PI / 2, here = (u, w, y, ang = 0) => { const [x, z] = toWorld(b, u, w); at(x, b.y + y, z, a + ang); };
     if (b.type === 'pump') { if (!b.done) continue; pipe(b); let busy = G.hand?.b === b, r = busy ? pumpAng(G.hand.k / 2) : 0.28; const [hx, hz] = toWorld(b, 1.32, -0.4); for (const v of G.people) if (v.anim === 'pump' && Math.hypot(v.x - hx, v.z - hz) < 1) { busy = true; r = pumpAng(v.beat ?? 0); }
       here(0, -0.4, 1.5); P('metal', 0.45 * Math.cos(r), 0.45 * Math.sin(r), 0, 0, 0, r, 1, 0.05, 0.06, 0x3a4448); P('ball', 0.93 * Math.cos(r), 0.93 * Math.sin(r), 0, 0, 0, 0, 0.1, 0.1, 0.24, 0xb07040); if (busy) { P('cloth', 0, -0.8, 0.6, 0, 0, 0, 0.07, 0.42, 0.07, 0x7cc4dc); for (let i = 0; i < 3; i++) P('ball', Math.sin(time * 9 + i * 2) * 0.1, -0.97, 0.6 + Math.cos(time * 8 + i * 2) * 0.1, 0, 0, 0, 0.09, 0.04, 0.09, 0xd4eef4); } }
@@ -245,7 +254,7 @@ function works(time, eye) {
       P('henhead', 0, hy, hz, tip, 0, 0, 1.15, 1.15, 1.15, c); P('hencomb', 0, hy, hz, tip, 0, 0, 1.15, 1.15, 1.15, 0xc8302c); const on = (y, z) => [hy + y * Math.cos(tip) - z * Math.sin(tip), hz + y * Math.sin(tip) + z * Math.cos(tip)], [by, bz] = on(0.008, 0.075), [ey, ez] = on(0.026, 0.042); P('hat', 0, by, bz, Q + tip, 0, 0, 0.03, 0.045, 0.026, 0xe8a030); for (const s of [-1, 1]) P('ball', s * 0.036, ey, ez, 0, 0, 0, 0.013, 0.014, 0.014, 0x1a120c); }
   }
 }
-const JOBS_IN = ['bakery', 'loom', 'school']; // people work in here all day, so there is always a light on
+const JOBS_IN = ['bakery', 'loom', 'school', 'pottery', 'apothecary', 'library', 'chapel', 'bathhouse']; // people work in here all day, so there is always a light on
 export function drawScene(dt, time, eye) {
   if (tentUp === !!manor()) pitchTent(!tentUp);
   eyeAt.x = eye.x; eyeAt.z = eye.z; piles(); for (const v of G.people) person(v, dt); folk.end(); folkFar.end(); folkTiny.end(); works(time, eye);

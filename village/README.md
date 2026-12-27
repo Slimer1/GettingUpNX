@@ -22,7 +22,14 @@ fast people work: half speed when miserable, half as fast again when delighted.
 | Stone warehouse | 300 | 3 |
 | Brick warehouse | 800 | 6 |
 
-Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks, market and tavern there are five that change the rest of the village:
+Three stores take only certain goods: the lumber yard (200 logs, 200 planks), the mason's yard (200 stone, 200 bricks) and the granary (250 food).
+
+The build book has six tabs: homes, food and water, workshops, stores, town and streets. Roads, boardwalks, fences and hedges are
+stretched: press once to start, look or walk to the size you want, and press again to lay up to 80 pieces.
+
+In the mayor's house or mansion you can let people without a job find their own. They take what the village needs most and what they are best at.
+
+Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks, market and tavern, these change the rest of the village:
 
 | Workplace | Worker | What it does |
 | --- | --- | --- |
@@ -31,6 +38,16 @@ Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks
 | Weaver's workshop | Weaver | Earns coins and keeps everyone happier |
 | Bakery | Baker | Turns 2 grain into 5 loaves, 6 with water |
 | Schoolhouse | Teacher | Workers learn half as fast again while school is in |
+| Orchard | Farmer | Brings in apples |
+| Pottery | Potter | Earns coins |
+| Apothecary | Healer | Calls on whoever is unhappiest, and keeps everyone happier |
+| Fisher's hut | none | Within 14 metres of the lake. Every fisher lands nearly half as much again |
+| Windmill | none | A third more bread from the same grain |
+| Chapel | none | Everyone is happier |
+| Bath house | none | Everyone is happier while there are 10 water a day for it |
+| Library | none | You and everyone else learn a fifth faster |
+
+Benches, trees, gardens, fountains, lanterns and the founder's statue make everyone a little happier too.
 
 ## Running it
 

@@ -15,21 +15,21 @@ export const CARRY = { log: 3, plank: 10, stone: 6, brick: 12, food: 10 };
 export const BLOCK = { x: 9.7, z: -1.7 };
 export const BENCH = { x: 3, z: 0 }, TENT = { x: -4, z: -3 }, FIRE = { x: -1.2, z: -1.5 };
 export const PILES = { log: { x: 6.8, z: -1.4 }, plank: { x: 3.4, z: 3.4 }, stone: { x: 7.4, z: 3 }, brick: { x: 10.4, z: 2.2 }, food: { x: 0.4, z: 3.6 } };
-export const G = { stock: {}, bench: 0, coins: 0, hour: 7.2, day: 1, tier: 0, buildings: [], people: [], items: [], cols: [], time: 0, stats: {}, hungry: false, arrive: 14, cues: [], nextId: 1, player: { x: 0.5, z: 6.5 }, me: { xp: {} }, homeId: 0, rested: false, autoLet: -1, last: null, food: {} };
+export const G = { stock: {}, bench: 0, coins: 0, hour: 7.2, day: 1, tier: 0, buildings: [], people: [], items: [], cols: [], time: 0, stats: {}, hungry: false, arrive: 14, cues: [], nextId: 1, player: { x: 0.5, z: 6.5 }, me: { xp: {} }, homeId: 0, rested: false, autoLet: -1, selfJobs: false, washed: false, last: null, food: {} };
 const cue = (type, d = {}) => G.cues.push({ type, ...d }); // sounds, chips and messages for the front end
 const say = (text, big) => cue('say', { text, big });
 export { cue, say };
 // ---------- skills ----------
 export const limit = (r, who = G.me) => Math.round(CARRY[r] * carryScale(lvl(who, 'strength')));
-export const learnRate = () => 1 + Math.max(best('mayor') * 0.1, has('mansion') ? 1 + best('mansion') * 0.02 : 0); // the mayor's house: a tenth faster for every level; the mansion starts at double and ends at four times
+export const learnRate = () => 1 + Math.max(best('mayor') * 0.1, has('mansion') ? 1 + best('mansion') * 0.02 : 0) + (has('library') ? 0.2 + grade(finest('library')) * 0.01 : 0); // the mayor's house: a tenth faster for every level; the mansion starts at double and ends at four times
 export const manor = () => G.buildings.find(b => b.done && BP[b.type].own); // the player's own house, once there is one
 export function gain(k, n) { // you, learning by doing
   const xp = G.me.xp, was = lvl(G.me, k), had = k === 'strength' ? limit('log') : 0; xp[k] = (xp[k] || 0) + n * (G.rested ? 1.25 : 1) * learnRate(); G.last = { k, t: G.time }; const l = lvl(G.me, k); if (l === was) return;
   cue('level'); say(`${SKILLS[k].name} ${l}${had && limit('log') > had ? `. You can now carry ${count('log', limit('log'))} or ${count('plank', limit('plank'))}` : k === 'building' && was < 40 && l >= 40 ? '. One blow now sets a piece' : ''}`);
 }
-export const lessons = () => 1 + Math.min(1.5, G.people.reduce((n, v) => n + (v.job === 'teacher' && v.anim === 'teach' ? 0.5 * bonus(placeFor(v, 'school')) : 0), 0)); // how much faster everyone learns while school is in
+export const lessons = () => 1 + (has('library') ? 0.2 + grade(finest('library')) * 0.01 : 0) + Math.min(1.5, G.people.reduce((n, v) => n + (v.job === 'teacher' && v.anim === 'teach' ? 0.5 * bonus(placeFor(v, 'school')) : 0), 0)); // how much faster everyone learns while school is in
 function learn(v, k, n) { const was = rank(lvl(v, k)); v.xp[k] = (v.xp[k] || 0) + n * lessons(); const l = lvl(v, k), now = rank(l); if (now !== was && l >= (G.people.length < 12 ? 25 : 50) && JOB_SKILL[v.job] === k) say(`${v.name} is now ${/^[AE]/.test(now) ? 'an' : 'a'} ${now.toLowerCase()} ${JOBS[v.job].name.toLowerCase()}`); }
-export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry', watercarrier: 'pump', henkeeper: 'coop', weaver: 'loom', baker: 'bakery', teacher: 'school', haulier: 'store' };
+export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry', watercarrier: 'pump', henkeeper: 'coop', weaver: 'loom', potter: 'pottery', healer: 'apothecary', baker: 'bakery', teacher: 'school', haulier: 'store' };
 export const bonus = b => b ? 1 + grade(b) * 0.06 : 1; // a better workplace gets more done
 export const cheer = v => 0.5 + v.mood / 100; // someone miserable works at half speed, someone delighted at half as fast again
 export const workRate = v => Math.round(cheer(v) * (v.hungry ? 0.5 : 1) * 100);
@@ -38,8 +38,8 @@ const load_ = (v, r, n) => Math.round(n * carryScale(lvl(v, 'strength')));
 
 export const pools = {};
 export function initSim(scene) {
-  for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, geoOf(k), M[k], { plank: 16000, shingle: 5000, stone: 9000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
-  for (const k in GEO) pools[k] ??= new Pool(scene, GEO[k], M[k], ['books', 'flower', 'cyl', 'crop', 'wheat', 'pot'].includes(k) ? 3600 : 1800);
+  for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, geoOf(k), M[k], { plank: 16000, shingle: 5000, stone: 14000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
+  for (const k in GEO) pools[k] ??= new Pool(scene, GEO[k], M[k], ['books', 'flower', 'cyl', 'crop', 'wheat', 'pot', 'bush', 'ball'].includes(k) ? 3600 : 1800);
   pools.bark = new Pool(scene, logGeo, M.bark, 4000);
   for (const r of RES) G.stock[r] = 0; G.stock.water = 0;
 }
@@ -48,11 +48,11 @@ export function initSim(scene) {
 // Everywhere below, a place is a building, or null for the yard.
 const YARD = 60, HOLDS = {};
 const holdOf = (b, r) => (HOLDS[b.type] ??= Object.fromEntries((BP[b.type].hold || []).map(h => [h.r, h])))[r];
-export const capAt = (b, r) => !b ? YARD : !b.done || r === 'water' ? 0 : BP[b.type].store ? Math.round(BP[b.type].store * (1 + grade(b) * 0.25)) : holdOf(b, r) ? Math.round(holdOf(b, r).cap * (1 + grade(b) * 0.1)) : 0;
+export const capAt = (b, r) => !b ? YARD : !b.done || r === 'water' || BP[b.type].only && !BP[b.type].only.includes(r) ? 0 : BP[b.type].store ? Math.round(BP[b.type].store * (1 + grade(b) * 0.25)) : holdOf(b, r) ? Math.round(holdOf(b, r).cap * (1 + grade(b) * 0.1)) : 0;
 export const heldAt = (b, r) => { if (b) return b.hold?.[r] || 0; let n = G.stock[r]; for (const o of G.buildings) n -= o.hold?.[r] || 0; return Math.max(0, n); };
 export const roomAt = (b, r) => Math.max(0, capAt(b, r) - heldAt(b, r));
 const isInput = (b, r) => !!b && !!holdOf(b, r)?.in, keeps = r => G.buildings.filter(b => capAt(b, r) > 0), isStore = b => !!BP[b.type].store;
-export const capacity = r => r === 'water' ? YARD + G.buildings.reduce((n, b) => n + (b.done ? BP[b.type].water ? Math.round(BP[b.type].water * (1 + grade(b) * 0.25)) : BP[b.type].store && !BP[b.type].as ? capAt(b, 'food') : 0 : 0), 0) : keeps(r).reduce((n, b) => n + capAt(b, r), YARD);
+export const capacity = r => r === 'water' ? YARD + G.buildings.reduce((n, b) => n + (b.done ? BP[b.type].water ? Math.round(BP[b.type].water * (1 + grade(b) * 0.25)) : BP[b.type].store && !BP[b.type].as && !BP[b.type].only ? capAt(b, 'food') : 0 : 0), 0) : keeps(r).reduce((n, b) => n + capAt(b, r), YARD);
 const put = (b, r, n) => { const k = Math.min(n, roomAt(b, r)); if (k > 0) { G.stock[r] += k; if (b) (b.hold ??= {})[r] = heldAt(b, r) + k; } return k; };
 export const addStock = (r, n, kind, at) => { // to one place if there is room, and what will not fit there to the others
   if (r === 'water') { const k = Math.max(0, Math.min(n, capacity(r) - G.stock[r])); G.stock[r] += k; return n - k; } if (r === 'food') larder(); let left = n; const into = b => { if (left > 0) left -= put(b, r, left); };
@@ -69,9 +69,11 @@ function spread() { for (const r of RES) for (const b of keeps(r)) if (isStore(b
 export function access(b, r) { if (!b) return PILES[r]; const h = holdOf(b, r), [x, z] = h ? toWorld(b, h.x + (h.ax || 0), h.z + (h.az || 0)) : toWorld(b, 0, BP[b.type].d / 2 + 1.1); return { x, z }; } // where to stand to get at it
 export const has = type => G.buildings.some(b => b.done && b.type === type);
 export const best = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, b.lv) : n, 0); // level of the best one, 0 if none
+const finest = type => G.buildings.filter(b => b.done && b.type === type).sort((a, b) => b.lv - a.lv)[0];
+export const charm = () => Math.min(10, G.buildings.reduce((n, b) => n + (b.done && BP[b.type].charm || 0), 0) * 0.5); // how handsome the streets are
 const fine = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, 1 + grade(b)) : n, 0); // the same, on the scale where timber and stone both end at 10
 export const speed = () => (has('smith') ? 1.47 + best('smith') * 0.03 : 1);
-export const FOODS = { berry: 'berries', veg: 'vegetables', grain: 'grain', bread: 'bread', egg: 'eggs', fish: 'fish' };
+export const FOODS = { berry: 'berries', veg: 'vegetables', grain: 'grain', fruit: 'apples', bread: 'bread', egg: 'eggs', fish: 'fish' };
 export function larder() { // what the food is made up of; whatever was taken came from the kind there is most of
   const f = G.food; let n = 0; for (const k in FOODS) n += f[k] = Math.max(0, f[k] || 0);
   if (n < G.stock.food) f.berry += G.stock.food - n; for (; n > G.stock.food; n--) f[mostly()]--; return f;
@@ -114,8 +116,8 @@ export const has2 = type => G.buildings.some(b => b.type === type); // built or 
 export function placeProblem(type, x, z, r, self) {
   const [w, d] = dims(type, r), bp = BP[type], gap = bp.small ? 0 : 0.6;
   if (bp.own && has2(type)) return 'You already have one'; if (type === 'mayor' && has2('mansion')) return 'The mansion takes its place'; if (Math.hypot(x, z) > FAR) return 'Too far from camp';
-  for (const [dx, dz] of [[-w, -d], [w, -d], [-w, d], [w, d]]) if (heightAt(x + dx, z + dz) < WATER + (bp.shore ? 0.25 : 0.5)) return bp.shore ? 'Stand it on dry land beside the water' : 'Too close to the water'; if (bp.shore && !waterNear(x, z, bp.shore)) return `Needs the lake within ${bp.shore} metres, for its pipe`;
-  for (const b of G.buildings) { if (b === self) continue; const [bw, bd] = dims(b.type, b.r), g = BP[b.type].small || bp.small ? 0 : gap; if (Math.abs(b.x - x) < w + bw + g - 0.05 && Math.abs(b.z - z) < d + bd + g - 0.05) return 'Something is already here'; }
+  for (const [dx, dz] of [[-w, -d], [w, -d], [-w, d], [w, d]]) if (heightAt(x + dx, z + dz) < WATER + (bp.shore ? 0.25 : 0.5)) return bp.shore ? 'Stand it on dry land beside the water' : 'Too close to the water'; if (bp.shore && !waterNear(x, z, bp.shore)) return `Needs the lake within ${bp.shore} metres${bp.pipe ? ', for its pipe' : ''}`;
+  for (const b of G.buildings) { if (b === self) continue; const [bw, bd] = dims(b.type, b.r), g = BP[b.type].small || bp.small ? bp.line && BP[b.type].line ? -Math.min(bp.d, BP[b.type].d) / 2 : 0 : gap; if (Math.abs(b.x - x) < w + bw + g - 0.05 && Math.abs(b.z - z) < d + bd + g - 0.05) return 'Something is already here'; }
   if (x + w > -6.4 && x - w < 11.8 && z + d > -5 && z - d < 5.2) return 'Leave room for the camp';
   for (const t of W.trees) if (t.state !== 2 && Math.abs(t.x - x) < w + 0.6 && Math.abs(t.z - z) < d + 0.6) return 'Fell the trees here first';
   for (const t of W.rocks) if (t.left > 0 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) return 'A boulder is in the way';
@@ -130,6 +132,20 @@ export function place(type, x, z, r, saved) {
   if (!saved && bp.coins) G.coins -= bp.coins;
   G.buildings.push(b); raise(b); return b;
 }
+// ---------- strips: roads, fences and hedges, stretched from one point to another ----------
+export function anchorFor(type, x, z) { // line up with what is already there
+  const bp = BP[type], near = G.buildings.filter(b => b.type === type && Math.hypot(b.x - x, b.z - z) < (bp.area ? 9 : 4)); let best = null, d = bp.area ? 1e9 : 1.2;
+  if (bp.area) { for (const b of near) { const e = Math.hypot(b.x - x, b.z - z); if (e < d) { d = e; best = b; } } return best ? { x: best.x + Math.round((x - best.x) / bp.w) * bp.w, z: best.z + Math.round((z - best.z) / bp.d) * bp.d } : { x: Math.round(x), z: Math.round(z) }; }
+  for (const b of near) for (const s of [-1, 1]) { const [ex, ez] = toWorld(b, s * bp.w / 2, 0), e = Math.hypot(ex - x, ez - z); if (e < d) { d = e; best = { x: ex, z: ez }; } } return best || { x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2 };
+}
+const MOST = 80; // tiles in one go
+export function strip(type, a, x, z, r) { // every tile between the first corner and here
+  const bp = BP[type], out = [], dx = x - a.x, dz = z - a.z, add = (x, z, r) => out.push({ x, z, r, bad: placeProblem(type, x, z, r) });
+  if (bp.area) { let nx = Math.min(MOST - 1, Math.abs(Math.round(dx / bp.w))) + 1, nz = Math.min(MOST - 1, Math.abs(Math.round(dz / bp.d))) + 1; while (nx * nz > MOST) nx > nz ? nx-- : nz--; const sx = Math.sign(dx) || 1, sz = Math.sign(dz) || 1; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) add(a.x + sx * i * bp.w, a.z + sz * j * bp.d, 0); return { tiles: out, nx, nz }; }
+  const along = Math.max(Math.abs(dx), Math.abs(dz)) < bp.w / 2 ? r % 2 : Math.abs(dz) > Math.abs(dx) ? 1 : 0, len = along ? dz : dx, n = Math.max(1, Math.min(MOST, Math.round(Math.abs(len) / bp.w))), s = Math.sign(len) || 1; for (let i = 0; i < n; i++) { const k = s * (i + 0.5) * bp.w; add(a.x + (along ? 0 : k), a.z + (along ? k : 0), along); } return { tiles: out, nx: n, nz: 1 };
+}
+export function layStrip(type, tiles) { const run = G.nextId; let n = 0; for (const t of tiles) if (!t.bad) { place(type, t.x, t.z, t.r).run = run; n++; } return n; }
+export function pullStrip(b) { const all = b.run && !b.n.some(Boolean) ? G.buildings.filter(o => o.run === b.run && !o.done && !o.n.some(Boolean)) : [b]; for (const o of all) pullDown(o); return all.length; } // called off before any of it is laid: the whole strip goes
 function settle(b, y) { // make the ground ready
   const { type, x, z } = b, [w, d] = dims(type, b.r); if (BP[type].small) { b.y = heightAt(x, z); clearGrass(x, z, w, d); } else b.y = levelFor(x, z, w, d, y ?? (BP[type].shore ? Math.max(WATER + 0.8, heightAt(x, z)) : undefined));
   for (const t of W.trees) if (t.state === 2 && Math.abs(t.x - x) < w + 1 && Math.abs(t.z - z) < d + 1) { t.gone = 1; drawTree(t); }
@@ -217,7 +233,20 @@ export function addPerson(home, x, z, saved) {
   const v = { id: G.nextId++, name: free.length ? free[Math.random() * free.length | 0] : `${NAMES[Math.random() * NAMES.length | 0]} ${'BCDFGHLMPRST'[Math.random() * 12 | 0]}.`, home: home.id, job: '', seed: Math.random() * 1e6 | 0, x, z, ang: 0, phase: 0, anim: 'idle', t: 0, carry: null, hidden: false, dt: 0, mood: 62, wish: null, chat: 0, bites: saved ? 1 : 2, xp: talent(), ...saved }; // they ate on the road
   G.nextId = Math.max(G.nextId, v.id + 1); v.gen = life(v, !saved); G.people.push(v); return v;
 }
-export function setJob(v, job) { if (v.job === job) return; v.job = job; restart(v); if (job) G.stats.hired = (G.stats.hired || 0) + 1; }
+export function setJob(v, job) { v.off = !job; if (v.job === job) return; v.job = job; restart(v); if (job) G.stats.hired = (G.stats.hired || 0) + 1; }
+// With the mayor's leave, people without a job take the most useful one that is open. `off` marks those you have told to have none.
+export function letWork(on) { G.selfJobs = on; if (on) for (const v of G.people) v.off = false; }
+function openJobs() { // every job there is room for, and how much the village needs one more pair of hands in it
+  const N = G.people.length, n = {}; for (const v of G.people) n[v.job] = (n[v.job] || 0) + 1; const at = j => n[j] || 0, days = G.stock.food / (N * 3 || 1), sites = G.buildings.filter(isSite).length;
+  const low = (r, want) => !spare(r) ? 0 : G.stock[r] < want / 3 ? 4 : G.stock[r] < want ? 2.6 : 0.8, feeding = ['farmer', 'henkeeper', 'forager', 'fisher', 'baker'].reduce((k, j) => k + at(j), 0), food = !spare('food') ? 0 : (days < 1.5 ? 6 : days < 4 ? 3 : 0.7) * (feeding > N / 5 ? 0.15 : 1), /* one in five can feed the rest */ first = (j, w) => at(j) ? w * 0.45 : w, want = 20 + N * 2;
+  const need = { builder: sites > at('builder') ? 4 : at('builder') ? 0.2 : 2.5, woodcutter: low('log', want), sawyer: low('plank', want * 1.5), mason: G.tier > 1 ? low('stone', want) : 0, brickmaker: low('brick', want), farmer: food * 1.4, henkeeper: food * 1.3, forager: food * 0.9, fisher: food * (has('fishhut') ? 1.3 : 1), baker: G.food.grain > 6 ? food * 1.3 : 0,
+    watercarrier: first('watercarrier', 3), healer: first('healer', 2.4), weaver: first('weaver', 2.4), innkeeper: first('innkeeper', 2), teacher: first('teacher', 2), potter: first('potter', 2), trader: first('trader', 2), haulier: G.buildings.length > 8 ? first('haulier', 2.2) : 0.5 };
+  return Object.keys(JOBS).filter(j => at(j) < slots(j) && need[j] > 0).map(j => ({ j, w: need[j] / (1 + at(j) / (1 + N * 0.12)) ** 2 }));
+}
+function findWork() {
+  const v = G.people.find(v => !v.job && !v.off && v.note === 'Looking for work'); if (!v || isNight()) return; const o = openJobs().map(o => ({ ...o, w: o.w * (1 + lvl(v, JOB_SKILL[o.j]) / 60) })).sort((a, b) => b.w - a.w)[0]; if (!o || o.w < 0.4) return;
+  setJob(v, o.j); say(`${v.name} has found work as a ${JOBS[o.j].name.toLowerCase()}`);
+}
 function restart(v) { v.gen.return(); if (v.carry) { addStock(v.carry.r, v.carry.n, v.carry.kind); v.carry = null; } v.site = v.haul = v.trip = v.beat = null; v.cart = false; v.hidden = false; v.gen = life(v); }
 export const homeOf = v => G.buildings.find(b => b.id === v.home);
 export function pushOut(o, r) {
@@ -394,7 +423,7 @@ const WORK = {
     try { yield* walk(v, b.x, b.z, 0.9); if (!b.full) return; yield* wait(v, 3 / rate(v), 'bend', b); if (!b.full) return; pickBush(b); learn(v, 'farming', 1.5); v.carry = { r: 'food', n: 3 + Math.floor(lvl(v, 'farming') / 12), kind: 'berry' }; } finally { b.claim = null; } yield* deliver(v);
   },
   *farmer(v) {
-    const f = placeFor(v, 'farm'); if (!f || !spare('food', f)) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); v.note = 'Working the field';
+    const f = placeFor(v, 'farm'); if (!f || !spare('food', f)) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); if (BP[f.type].grows) return yield* pickApples(v, f); v.note = 'Working the field';
     for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * (BP[f.type].w - 2), BP[f.type].d / 2 - 1.6 - (Math.random() * Math.floor((BP[f.type].d - 1.8) / 1.2) | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / rate(v), 'hoe'); learn(v, 'farming', 0.7); } v.carry = { r: 'food', n: load_(v, 'food', f.wet > G.time ? 9 : 6), kind: Math.random() < (has('bakery') ? 0.35 : 0.5) ? 'veg' : 'grain' }; yield* deliver(v, f);
   },
   *mason(v) {
@@ -427,16 +456,23 @@ const WORK = {
     v.carry = { r: 'food', n: load_(v, 'food', 6), kind: 'egg' }; yield* walk(v, ...at(0, 2.2), 0.4); yield* deliver(v, c);
   },
   *weaver(v) { const m = placeFor(v, 'loom'); if (!m) return yield* rest(v, 'No weaver’s workshop'); const i = G.people.filter(p => p.job === 'weaver').indexOf(v) / workplaces('loom').length & 1, u = i ? 1.6 : -1.6, [x, z] = toWorld(m, u, -0.55), [cx, cz] = toWorld(m, u, -1.5); v.note = i ? 'Spinning yarn' : 'Weaving cloth'; if (Math.hypot(x - v.x, z - v.z) > 0.6) yield* walk(v, x, z, 0.25); yield* toil(v, 7, 'weave', { x: cx, z: cz }, 'thud', 1.4); learn(v, 'craft', 1.4); G.coins++; },
+  *potter(v) { const m = placeFor(v, 'pottery'); if (!m) return yield* rest(v, 'No pottery'); const i = G.people.filter(p => p.job === 'potter').indexOf(v) / workplaces('pottery').length & 1, u = i ? 0.3 : -1.9, [x, z] = toWorld(m, u, -0.75), [cx, cz] = toWorld(m, u, -1.5); v.note = 'Throwing a pot'; if (Math.hypot(x - v.x, z - v.z) > 0.6) yield* walk(v, x, z, 0.25); yield* toil(v, 10, 'knead', { x: cx, z: cz }, 'rustle', 1.6); learn(v, 'craft', 1.8); G.coins += 2; },
+  *healer(v) {
+    const m = placeFor(v, 'apothecary'); if (!m) return yield* rest(v, 'No apothecary'); const [x, z] = toWorld(m, -1.2, -0.75), [cx, cz] = toWorld(m, -1.2, -1.6); v.note = 'Mixing medicine'; yield* walk(v, x, z, 0.25); yield* toil(v, 8, 'knead', { x: cx, z: cz }, 'rustle', 1.6); learn(v, 'craft', 1.6);
+    const o = G.people.filter(o => o !== v && !o.hidden && G.time - (o.seen ?? -999) > 240).sort((a, b) => a.mood - b.mood)[0]; if (!o || o.mood > 85) return; o.seen = G.time; v.note = `Calling on ${o.name}`;
+    for (let i = 0; i < 12 && Math.hypot(o.x - v.x, o.z - v.z) > 2.4; i++) { if (o.hidden || !G.people.includes(o)) return; const d = Math.hypot(o.x - v.x, o.z - v.z); yield* walk(v, o.x, o.z, Math.max(1.6, d - 12)); } // they keep moving, so look again every few steps
+    if (Math.hypot(o.x - v.x, o.z - v.z) > 3.5) return; yield* wait(v, 3 / rate(v), 'wave', o); o.mood = Math.min(100, o.mood + 10 * bonus(m)); learn(v, 'craft', 2); G.stats.healed = (G.stats.healed || 0) + 1;
+  },
   *baker(v) {
     const b = placeFor(v, 'bakery'); if (!b || !spare('food', b)) return yield* rest(v, b ? 'The food store is full' : 'No bakery'); larder(); if (G.food.grain < 2) return yield* rest(v, 'Waiting for grain from the farm');
     const p = sourceFor(v, 'food'); if (!p) return; v.note = 'Fetching grain'; yield* walk(v, p.x, p.z, 1.4); larder(); const n = Math.min(4, G.food.grain & ~1, heldAt(p.b, 'food') & ~1); if (n < 2) { yield* wait(v, 1); return; } take('food', n, p.b); G.food.grain -= n; v.carry = { r: 'food', n, kind: 'grain' }; yield* wait(v, 0.4, 'bend', p);
     const i = G.people.filter(p => p.job === 'baker').indexOf(v) / workplaces('bakery').length & 1, [x, z] = toWorld(b, -1.85 + i * 0.75, -0.7), [cx, cz] = toWorld(b, -1.85 + i * 0.75, -1.6), [ox, oz] = toWorld(b, 1.75 + i * 0.5, -0.6), [fx, fz] = toWorld(b, 2, -1.7);
-    yield* walk(v, x, z, 0.25); v.carry = null; v.dough = n; v.note = 'Kneading dough'; try { yield* toil(v, 5, 'knead', { x: cx, z: cz }, 'rustle', 1.1); const wet = G.stock.water > 0; if (wet) G.stock.water--; v.note = 'Baking bread'; yield* walk(v, ox, oz, 0.25); yield* toil(v, 4, 'bake', { x: fx, z: fz }, 'fire', 2); v.dough = 0; v.carry = { r: 'food', n: Math.round(n * (wet ? 3 : 2.5)), kind: 'bread' }; } finally { if (v.dough) { addStock('food', v.dough, 'grain'); v.dough = 0; } } yield* deliver(v, b);
+    yield* walk(v, x, z, 0.25); v.carry = null; v.dough = n; v.note = 'Kneading dough'; try { yield* toil(v, 5, 'knead', { x: cx, z: cz }, 'rustle', 1.1); const wet = G.stock.water > 0; if (wet) G.stock.water--; v.note = 'Baking bread'; yield* walk(v, ox, oz, 0.25); yield* toil(v, 4, 'bake', { x: fx, z: fz }, 'fire', 2); v.dough = 0; v.carry = { r: 'food', n: Math.round(n * (wet ? 3 : 2.5) * (has('windmill') ? 1.33 + grade(finest('windmill')) * 0.03 : 1)), kind: 'bread' }; } finally { if (v.dough) { addStock('food', v.dough, 'grain'); v.dough = 0; } } yield* deliver(v, b);
   },
   *teacher(v) { const m = placeFor(v, 'school'); if (!m) return yield* rest(v, 'No schoolhouse'); const [x, z] = toWorld(m, Math.random() * 1.6 - 1, -2.35), [cx, cz] = toWorld(m, 0, 1); v.note = 'Teaching a class'; yield* walk(v, x, z, 0.3); yield* wait(v, 12, 'teach', { x: cx, z: cz }); learn(v, 'teaching', 2); },
   *fisher(v) {
-    if (!spare('food')) return yield* rest(v, 'The food store is full'); v.note = 'Fishing'; const i = G.people.filter(p => p.job === 'fisher').indexOf(v), z = i % 2 ? JETTY.z0 + 0.4 : JETTY.z1 - 0.4, x = JETTY.x0 + 0.8 + (i >> 1) % 3 * 1.6;
-    yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* walk(v, x, z, 0.4); for (let k = 0; k < 4; k++) { yield* wait(v, 5 / rate(v), 'fish', { x, z: z + (i % 2 ? -3 : 3) }); learn(v, 'fishing', 1); cue('splash', { x, y: WATER, z: z + (i % 2 ? -2 : 2), far: 1 }); } v.carry = { r: 'food', n: load_(v, 'food', 9), kind: 'fish' }; yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* deliver(v);
+    const hut = G.buildings.filter(b => b.done && b.type === 'fishhut').sort((a, b) => roomAt(b, 'food') - roomAt(a, 'food'))[0]; if (!spare('food', hut)) return yield* rest(v, 'The food store is full'); v.note = 'Fishing'; const i = G.people.filter(p => p.job === 'fisher').indexOf(v), z = i % 2 ? JETTY.z0 + 0.4 : JETTY.z1 - 0.4, x = JETTY.x0 + 0.8 + (i >> 1) % 3 * 1.6;
+    yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* walk(v, x, z, 0.4); for (let k = 0; k < 4; k++) { yield* wait(v, 5 / rate(v), 'fish', { x, z: z + (i % 2 ? -3 : 3) }); learn(v, 'fishing', 1); cue('splash', { x, y: WATER, z: z + (i % 2 ? -2 : 2), far: 1 }); } v.carry = { r: 'food', n: load_(v, 'food', hut ? 13 + grade(hut) * 0.4 : 9), kind: 'fish' }; yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* deliver(v, hut);
   },
 };
 const doorOf = v => { const h = homeOf(v); if (!h) { const m = manor(); return m ? toWorld(m, 0, BP[m.type].d / 2 + 1.1) : [TENT.x, TENT.z + 3]; } const [, d] = [0, BP[h.type].d / 2]; return toWorld(h, 0, d + 1.1); };
@@ -444,13 +480,17 @@ const doorOf = v => { const h = homeOf(v); if (!h) { const m = manor(); return m
 const MEALS = [6.4, 12, 17.2], mealNow = v => { const h = G.hour - v.seed % 100 / 80; return G.day * 3 + (h >= MEALS[2] ? 2 : h >= MEALS[1] ? 1 : h >= MEALS[0] ? 0 : -1); };
 const mealDue = v => G.stock.food > 0 && !(v.mealWait > G.time) && (v.hungry || (v.ate || 0) < mealNow(v));
 const fed = (v, at) => { v.meal = topFood(); take('food', 1, at); larder(); v.ate = mealNow(v); v.bites = (v.bites || 0) + 1; v.hungry = false; G.hungry = G.people.some(p => p.hungry); };
+function* pickApples(v, f) {
+  v.note = 'Picking apples'; for (let i = 0; i < 4; i++) { const u = [-4.4, -1.5, 1.5, 4.4][Math.random() * 4 | 0], w = [-2.8, 0, 2.8][Math.random() * 3 | 0], s = Math.random() < 0.5 ? -1 : 1, [x, z] = toWorld(f, u + s * 0.9, w + 0.5), [tx, tz] = toWorld(f, u, w); yield* walk(v, x, z, 0.4); yield* wait(v, 3.5 / rate(v), 'pick', { x: tx, z: tz }); learn(v, 'farming', 0.7); }
+  v.carry = { r: 'food', n: load_(v, 'food', f.wet > G.time ? 10 : 7), kind: 'fruit' }; yield* deliver(v, f);
+}
 function* meal(v) {
   v.note = 'Fetching something to eat'; const p = sourceFor(v, 'food'); if (!p) return; yield* walk(v, p.x, p.z, 1.3); if (G.stock.food < 1) { v.mealWait = G.time + 20; return; }
   yield* wait(v, 0.4, 'bend', p); if (heldAt(p.b, 'food') < 1) return; fed(v, p.b); v.note = `Eating ${FOODS[v.meal]}`; v.eating = true;
   try { const [x, z] = spot(() => { const a = Math.random() * 6.3, d = 2 + Math.random() * 2.5; return [p.x + Math.sin(a) * d, p.z + Math.cos(a) * d]; }); yield* walk(v, x, z, 0.5); for (let i = 0; i < 5; i++) { yield* wait(v, 1.5, 'eat'); cue('rustle', { x: v.x, y: heightAt(v.x, v.z) + 1.4, z: v.z, far: 1 }); } G.stats.meals = (G.stats.meals || 0) + 1; } finally { v.eating = false; }
 }
 function* life(v, fresh) {
-  if (fresh) { v.note = 'Just arriving'; yield* walk(v, 14, roadZ(14), 1.5); const [x, z] = doorOf(v); yield* walk(v, x, z, 0.8); say(`${v.name} has moved in. Go and offer them a job.`); cue('hello', { x: v.x, y: heightAt(v.x, v.z), z: v.z }); }
+  if (fresh) { v.note = 'Just arriving'; yield* walk(v, 14, roadZ(14), 1.5); const [x, z] = doorOf(v); yield* walk(v, x, z, 0.8); say(`${v.name} has moved in.${G.selfJobs ? '' : ' Go and offer them a job.'}`); cue('hello', { x: v.x, y: heightAt(v.x, v.z), z: v.z }); }
   while (true) {
     if (isNight()) { v.note = 'Asleep'; const [x, z] = doorOf(v); yield* walk(v, x, z, 0.6); const h = homeOf(v); if (h?.done) { yield* walk(v, ...toWorld(h, 0, 0.8), 0.4); v.hidden = isNight(); } while (isNight()) yield* wait(v, 0.5); v.hidden = false; yield* wait(v, Math.random() * 4); }
     else if (mealDue(v)) yield* meal(v);
@@ -462,7 +502,7 @@ function* life(v, fresh) {
 export function pickBush(b) { b.full = 0; b.t = 90 + Math.random() * 60; drawBush(b); cue('rustle', { x: b.x, y: 0.8, z: b.z }); }
 
 // ---------- time ----------
-export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? (v.job ? 6 : RENTS[h.rent].mood) + grade(h) * 3.5 - (h.type === 'cabin' && h.lv < 2 ? 6 : 0) : -20) + (has('tavern') ? 9 + fine('tavern') : 0) + (has('well') ? 3 + best('well') : 0) + (G.drank ? 5 : 0) + (G.people.some(o => o.job === 'weaver') ? 4 + fine('loom') * 0.5 : 0) + best('tower') - (v.hungry ? 40 : 0); }
+export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? (v.job ? 6 : RENTS[h.rent].mood) + grade(h) * 3.5 - (h.type === 'cabin' && h.lv < 2 ? 6 : 0) : -20) + (has('tavern') ? 9 + fine('tavern') : 0) + (has('well') ? 3 + best('well') : 0) + (G.drank ? 5 : 0) + (G.people.some(o => o.job === 'weaver') ? 4 + fine('loom') * 0.5 : 0) + best('tower') + (has('chapel') ? 4 + fine('chapel') * 0.4 : 0) + (G.washed ? 5 + fine('bathhouse') * 0.4 : 0) + (G.people.some(o => o.job === 'healer') ? 3 + fine('apothecary') * 0.4 : 0) + charm() - (v.hungry ? 40 : 0); }
 function feelings(v) { v.mood += (Math.max(0, Math.min(100, moodTarget(v))) - v.mood) * 0.4; return v.mood > 36 || Math.random() > 0.2; }
 function leave(v) { v.gen.return(); G.people.splice(G.people.indexOf(v), 1); }
 const PRICE = { log: 1, plank: 0.6, stone: 1.2, brick: 1.2, food: 1 };
@@ -481,6 +521,7 @@ function dawn() {
   for (let m = 1; m < 4; m++) for (const v of G.people) if (v.bites < m && G.stock.food > 0) fed(v); // whatever was missed is eaten late, first meals first
   for (const v of G.people) { v.hungry = n > 2 && v.bites < 2; v.bites = 0; v.ate = G.day * 3 + 2; } // the first two bring their own food
   if (has('pump')) { G.drank = n && G.stock.water >= n; G.stock.water = Math.max(0, G.stock.water - n); } else G.drank = false; // a drink for everyone
+  G.washed = has('bathhouse') && G.stock.water >= 10; if (G.washed) G.stock.water -= 10;
   G.hungry = G.people.some(v => v.hungry); wishes(); G.day++; G.coins += rent; const starved = G.people.filter(v => v.hungry).length;
   if (n) say(G.hungry ? `Day ${G.day}. ${starved === 1 ? '1 person' : `${starved} people`} went hungry. They work slowly, and nobody new will come. Collect berries or build a farm.` : `Day ${G.day}. Everyone has eaten.${rent ? ` ${rent} coin${rent === 1 ? '' : 's'} of rent from people without a job.` : ''}${was ? ' Everyone is back to full strength.' : ''}`); else say(`Day ${G.day}`);
 }
@@ -489,7 +530,7 @@ export function nextTier() { const t = TIERS[G.tier + 1]; if (!t) return null; r
 const foodWanted = n => Math.min(n * 2, Math.floor(capacity('food') * 0.6)); // before anyone new will come
 export function step(dt) {
   G.time += dt; trim(); const h = G.hour; G.hour += dt * (isNight() ? 0.05 : 0.0333); if (h < 6 && G.hour >= 6) dawn(); if (G.hour >= 24) G.hour -= 24;
-  updateTrees(dt); if ((G.autoT = (G.autoT || 0) + dt) > 3) { G.autoT = 0; if (G.buildings.filter(isSite).length < 4) { const b = G.buildings.filter(b => b.auto && b.done && !levelProblem(b)).sort((a, c) => a.lv - c.lv)[0]; if (b) startLevel(b); } }
+  updateTrees(dt); if ((G.autoT = (G.autoT || 0) + dt) > 3) { G.autoT = 0; if (G.selfJobs) findWork(); if (G.buildings.filter(isSite).length < 4) { const b = G.buildings.filter(b => b.auto && b.done && !levelProblem(b)).sort((a, c) => a.lv - c.lv)[0]; if (b) startLevel(b); } }
   if (navDirty && G.time - navT > 1.5 || G.time - navT > 30) refreshNav(); // felled trees and mined boulders are picked up now and then
   for (const v of G.people) { v.dt = dt; v.t += dt; if (v.squeeze > 0) v.squeeze -= dt; v.gen.next(); } makeRoom(dt);
   const free = beds() - G.people.length;
@@ -498,17 +539,17 @@ export function step(dt) {
     if (enough) { for (let i = 0; i < n; i++) { const home = G.buildings.find(b => capOf(b) > G.people.filter(v => v.home === b.id).length); if (home) addPerson(home, 62 + i * 1.5, roadZ(62) + i % 2); } say(n > 1 ? `${n} people are coming up the road` : 'Someone is coming up the road'); cue('bell'); G.arrive = 28; }
     else { if (!G.foodWarn) say(`There are empty beds, but people want to see food first. Store at least ${want}.`); G.foodWarn = 1; G.arrive = 15; } } }
   if (G.stock.food > foodWanted(G.people.length + 3)) G.foodWarn = 0;
-  const nt = nextTier(); if (nt && G.people.length >= nt.pop && !nt.missing.length) { G.tier++; cue('tier'); const un = Object.values(BP).filter(b => b.tier === G.tier).map(b => b.name.toLowerCase()); say(`Your ${TIERS[G.tier - 1].name.toLowerCase()} is now a ${nt.name.toLowerCase()}`, true); if (un.length) say(`New in the build book: ${un.join(', ')}`); }
+  const nt = nextTier(); if (nt && G.people.length >= nt.pop && !nt.missing.length) { G.tier++; cue('tier'); const un = Object.values(BP).filter(b => b.tier === G.tier).map(b => b.name.toLowerCase()); say(`Your ${TIERS[G.tier - 1].name.toLowerCase()} is now a ${nt.name.toLowerCase()}`, true); if (un.length) say(`New in the build book: ${un.slice(0, 5).join(', ')}${un.length > 5 ? ` and ${un.length - 5} more` : ''}`); }
 }
 
 // ---------- saving ----------
 export function save() {
-  larder(); return { v: 1, rules: 2, drank: G.drank, food: G.food, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
-    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
+  larder(); return { v: 1, rules: 2, drank: G.drank, food: G.food, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, selfJobs: G.selfJobs, washed: G.washed, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
+    b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold, run }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto, hold, run })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, off, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, off: off || undefined, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
     trees: W.trees.filter(t => t.state).map(t => [t.i, t.state === 1 ? 2 : t.state, t.state === 1 ? 300 : +t.t.toFixed(2), t.gone || 0]), rocks: W.rocks.map(r => r.left), bushes: W.bushes.map(b => b.full) };
 }
 export function load(s) {
-  Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player, me: s.me || { xp: {} }, homeId: s.homeId || 0, food: s.food || {}, drank: !!s.drank, rested: !!s.rested, autoLet: s.autoLet ?? (s.me ? -1 : 2) }); for (const r of [...RES, 'water']) G.stock[r] = s.stock[r] || 0;
+  Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player, me: s.me || { xp: {} }, homeId: s.homeId || 0, food: s.food || {}, drank: !!s.drank, rested: !!s.rested, autoLet: s.autoLet ?? (s.me ? -1 : 2), selfJobs: !!s.selfJobs, washed: !!s.washed }); for (const r of [...RES, 'water']) G.stock[r] = s.stock[r] || 0;
   for (const [i, state, t, gone] of s.trees) { Object.assign(W.trees[i], { state, t, gone }); drawTree(W.trees[i]); } s.rocks.forEach((n, i) => { if (W.rocks[i]) { W.rocks[i].left = n; drawRock(W.rocks[i]); } }); s.bushes.forEach((f, i) => { if (W.bushes[i]) { W.bushes[i].full = f; W.bushes[i].t = 60; drawBush(W.bushes[i]); } });
   const grow = []; if (!(s.rules > 1)) for (const b of s.b) modernise(b, grow);
   for (const b of s.b) if (BP[b.type]) place(b.type, b.x, b.z, b.r, { ...b, let: b.let ?? !!BP[b.type].cap }); /* homes from before renting are let */ spread(); for (const p of s.p) { if (p.carry) { addStock(p.carry.r, p.carry.n, p.carry.kind); p.carry = null; } addPerson({ id: p.home }, p.x, p.z, p); } for (const [r, x, z, rot] of s.items) dropItem(r, x, z, rot);

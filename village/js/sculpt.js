@@ -65,10 +65,10 @@ export function bodyGeometry(fine, hc = 0.0095, q = fine ? 1 : 2.1) { // hc: how
   for (const s of S) { const d = AR(s), w = REST.wrist(s), P = (u, b, c) => along(w, d, u, b, c, s), hand = blend(0.014, orb(...P(0.048, 0.004, 0.0), 0.024, 0.048, 0.04), ...[0, 1, 2, 3].map(i => { const c = -0.032 + i * 0.0215, l = [0.9, 1, 1.03, 0.95][i]; return blend(0.006, rod(P(0.08, 0.004, c), P(0.08 + 0.036 * l, 0.022, c), 0.0125, 0.0115), rod(P(0.08 + 0.036 * l, 0.022, c), P(0.08 + 0.016 * l, 0.054, c), 0.0115, 0.0105)); }), blend(0.01, rod(P(0.022, 0.008, 0.028), P(0.055, 0.024, 0.05), 0.016, 0.0135), rod(P(0.055, 0.024, 0.05), P(0.08, 0.046, 0.044), 0.013, 0.011)));
     const f = blend(0.022, rod(REST.shoulder(s).map((v, i) => v + d[i] * 0.25), w, 0.045, 0.028), orb(...REST.shoulder(s).map((v, i) => v + d[i] * 0.35), 0.043, 0.075, 0.045), hand); const e = P(0.14, 0, 0), a = REST.elbow(s); add(sculpt(f, [Math.min(a[0], e[0]) - 0.085, e[1] - 0.05, -0.085], [Math.max(a[0], e[0]) + 0.085, a[1] + 0.1, 0.085], 0.0135 * q), 0, wArm); }
   // head and neck. This is the plain face; `Folk` below stretches it into a different one for each person.
-  const face = carve(0.011, blend(0.034, orb(0, 1.737, -0.02, 0.112, 0.121, 0.134), orb(0, 1.668, 0.012, 0.092, 0.105, 0.094), rod([0, 1.36, -0.018], [0, 1.6, -0.012], 0.056, 0.05), orb(0, 1.562, 0.08, 0.032, 0.023, 0.025), orb(0, 1.608, 0.082, 0.04, 0.034, 0.034),
-    ...S.flatMap(s => [rod([s * 0.066, 1.62, -0.004], [s * 0.022, 1.562, 0.07], 0.024, 0.024), orb(s * 0.058, 1.654, 0.058, 0.03, 0.026, 0.029), orb(s * 0.043, 1.625, 0.06, 0.038, 0.04, 0.034), rod([s * 0.016, 1.724, 0.102], [s * 0.074, 1.722, 0.07], 0.015, 0.013)])), ...S.map(s => orb(s * EYE[0], EYE[1] + 0.001, 0.111, 0.0225, 0.0115, 0.0125)));
+  const face = carve(0.011, blend(0.034, orb(0, 1.737, -0.02, 0.112, 0.121, 0.134), orb(0, 1.668, 0.012, 0.092, 0.105, 0.094), rod([0, 1.36, -0.018], [0, 1.6, -0.012], 0.056, 0.05), orb(0, 1.562, 0.08, 0.032, 0.023, 0.025), orb(0, 1.608, 0.082, 0.04, 0.034, 0.034), orb(0, 1.585, 0.0865, 0.03, 0.021, 0.0235),
+    ...S.flatMap(s => [rod([s * 0.063, 1.622, 0.002], [s * 0.026, 1.564, 0.066], 0.025, 0.025), orb(s * 0.056, 1.654, 0.057, 0.031, 0.03, 0.028), orb(s * 0.043, 1.625, 0.06, 0.038, 0.04, 0.034), rod([s * 0.016, 1.727, 0.0985], [s * 0.074, 1.724, 0.068], 0.0145, 0.013), orb(s * 0.047, 1.7125, 0.08, 0.029, 0.013, 0.0185)])), ...S.map(s => orb(s * EYE[0], EYE[1] + 0.001, 0.111, 0.0235, 0.0135, 0.0125)));
   const headF = blend(0.007, face, blend(0.012, rod([0, 1.716, 0.107], [0, 1.664, 0.129], 0.0095, 0.0125), orb(0, 1.656, 0.1325, 0.0145, 0.0125, 0.0135), ...S.map(s => orb(s * 0.0145, 1.652, 0.1235, 0.0095, 0.0088, 0.0125))),
-    ...S.flatMap(s => [rod([s * 0.003, 1.6125, 0.1155], [s * 0.031, 1.6065, 0.0965], 0.0058, 0.0035), rod([0, 1.5985, 0.1145], [s * 0.027, 1.604, 0.098], 0.0072, 0.0035), carve(0.006, orb(s * 0.113, 1.676, -0.012, 0.016, 0.034, 0.024), orb(s * 0.128, 1.679, -0.003, 0.011, 0.021, 0.013))]));
+    ...S.flatMap(s => [rod([s * 0.003, 1.6125, 0.1155], [s * 0.031, 1.6065, 0.0965], 0.0058, 0.0035), rod([0, 1.5985, 0.1145], [s * 0.027, 1.604, 0.098], 0.0064, 0.0035), carve(0.006, orb(s * 0.113, 1.676, -0.012, 0.016, 0.034, 0.024), orb(s * 0.128, 1.679, -0.003, 0.011, 0.021, 0.013))]));
   add(sculpt(headF, [-0.16, 1.38, -0.18], [0.16, 1.88, 0.17], hc), 0, wHead);
   // eyes: a ball, and two lids that turn about its middle, so that they close along the corners as real ones do
   for (const s of S) { const n = fine ? [20, 14] : [10, 8], at = g => g.translate(s * EYE[0], EYE[1], EYE[2]), lid = up => at(new T.SphereGeometry(EYE_R * 1.07, n[0], n[1], 0, Math.PI * 2, up ? 0 : Math.PI / 2, Math.PI / 2));
@@ -112,7 +112,7 @@ void face(){f0=tb(${WIDE - 7});f1=tb(${WIDE - 6});f2=tb(${WIDE - 5});m0=tb(${WID
 float bump(vec2 d){return exp(-dot(d,d));}
 vec3 shape(vec3 p,int f){
  float s=p.x<0.?-1.:1.; vec3 c=vec3(s*${EYE[0]},${EYE[1]},${EYE[2]});
- if(f==4||f==5){ float a=f==4?mix(.41+.1*m2.w-.12*max(0.,-f2.w),-.13,f1.x):mix(-.27+.09*max(0.,f1.y),-.15,f1.x),C=cos(a),D=sin(a); vec3 q=p-c; p=c+vec3(q.x,q.y*C+q.z*D,q.z*C-q.y*D); }
+ if(f==4||f==5){ float a=f==4?mix(.35+.08*m2.w-.12*max(0.,-f2.w),-.13,f1.x):mix(-.25+.09*max(0.,f1.y),-.15,f1.x),C=cos(a),D=sin(a); vec3 q=p-c; p=c+vec3(q.x,q.y*C+q.z*D,q.z*C-q.y*D); }
  if(p.y<1.5)return p;
  if(f1.w>.5&&(f>9&&f<20||f==40)&&p.y>1.7){ vec3 h=vec3(0.,1.735,-.02),q=(p-h)/vec3(.138,.115,.15); float l=length(q); if(l>1.)p=h+(p-h)/l; }
  float ax=abs(p.x),fr=smoothstep(.02,.07,p.z),h=smoothstep(1.5,1.57,p.y); vec3 d=vec3(0.);
@@ -130,40 +130,47 @@ vec3 shape(vec3 p,int f){
  return p+d*h;
 }`;
 const PAINT = `
-if(vZ==6){ vec3 q=normalize(vec3(abs(vR.x)-${EYE[0]},vR.y-${EYE[1]},vR.z-${EYE[2]})),g=normalize(vec3(vF.x*(vR.x<0.?-1.:1.),vF.y,1.)); float r=distance(q,g),a=fwidth(r)+.015; vec3 w=vec3(.74,.7,.65)*(1.-.35*smoothstep(.1,.5,q.y)-.12*smoothstep(.3,.9,abs(q.x)));
- float ray=.8+.35*sin(atan(q.y-g.y,q.x-g.x)*19.); vec3 i=vK*mix(ray,1.5,smoothstep(.2,.4,r)*.4); i=mix(i,vK*.22,smoothstep(.36,.47,r)); i=mix(vec3(.006),i,smoothstep(.17-a,.17+a,r)); w=mix(i,w,smoothstep(.47-a,.47+a,r));
- w=mix(vec3(1.3),w,smoothstep(.05,.05+a+.03,distance(q.xy*vec2(vR.x<0.?-1.:1.,1.),g.xy*vec2(vR.x<0.?-1.:1.,1.)+vec2(.13,.17)))); diffuseColor.rgb=w; }
+if(vZ==6){ vec3 q=normalize(vec3(abs(vR.x)-${EYE[0]},vR.y-${EYE[1]},vR.z-${EYE[2]})),g=normalize(vec3(vF.x*(vR.x<0.?-1.:1.),vF.y,1.)); float r=distance(q,g),a=fwidth(r)+.015; vec3 w=vec3(.66,.62,.58)*(1.-.35*smoothstep(.1,.5,q.y)-.12*smoothstep(.3,.9,abs(q.x)));
+ float ray=.8+.35*sin(atan(q.y-g.y,q.x-g.x)*19.); vec3 i=mix(vK,vec3(dot(vK,vec3(.33))),.3)*.85*mix(ray,1.5,smoothstep(.2,.4,r)*.4); i=mix(i,vK*.22,smoothstep(.36,.47,r)); i=mix(vec3(.006),i,smoothstep(.17-a,.17+a,r)); w=mix(i,w,smoothstep(.47-a,.47+a,r));
+ w=mix(vec3(1.05),w,smoothstep(.05,.05+a+.03,distance(q.xy*vec2(vR.x<0.?-1.:1.,1.),g.xy*vec2(vR.x<0.?-1.:1.,1.)+vec2(.13,.17)))); diffuseColor.rgb=w; }
 else if(vZ==4){ float k=sin(atan(vR.x,vR.z+.02)*95.+sin(vR.y*60.)*1.4+vR.y*14.)*.5+.5; diffuseColor.rgb*=.86+.24*k; }
 else if(vZ==0&&vR.y>1.5&&vL<.5){ float x=abs(vR.x),y=vR.y,front=smoothstep(.03,.07,vR.z); vec3 k=vK;
- float red=exp(-pow((x-.058)/.022,2.)-pow((y-1.647)/.017,2.))+.8*exp(-pow(x/.014,2.)-pow((y-1.655)/.012,2.))*step(.12,vR.z); k*=mix(vec3(1.),vec3(1.12,.8,.76),red*front*.55);
- k*=1.-.12*exp(-pow((x-.036)/.018,2.)-pow((y-1.668)/.006,2.))*front*vP.w; // under the eyes
- float jaw=smoothstep(1.662,1.63,y+.35*max(0.,x-.05))*smoothstep(1.5,1.55,y)*smoothstep(-.01,.03,vR.z); k=mix(k,k*.42+vH*.3,jaw*vP.x*.5);
+ float near=1.-smoothstep(.0012,.004,fwidth(y)); // the finest detail fades out before it would shimmer
+ float bl=vn(vR.xy*38.+vR.z*21.)-.5,fi=vn(vec2(vR.x+vR.z*.6,y)*420.)-.5,po=vn(vec2(vR.x+vR.z*.6,y)*1100.)-.5; k*=1.+bl*.09+(fi*.07+po*.09)*near; k.gb*=1.-bl*.05; // skin is never one flat colour
+ float red=exp(-pow((x-.057)/.026,2.)-pow((y-1.645)/.021,2.))+.75*exp(-pow(x/.016,2.)-pow((y-1.655)/.013,2.))*step(.12,vR.z)+.35*exp(-pow(x/.02,2.)-pow((y-1.565)/.012,2.)); k*=mix(vec3(1.),vec3(1.09,.86,.83),red*front*.55);
+ float ear=smoothstep(.1,.112,x)*smoothstep(.04,.0,abs(vR.z)); k*=mix(vec3(1.),vec3(1.06,.86,.82),ear*.6);
+ k*=1.-.09*exp(-pow((x-.04)/.02,2.)-pow((y-1.668)/.006,2.))*front*(.4+vP.w); // under the eyes
+ k*=1.-.1*exp(-pow((x-.013)/.005,2.))*smoothstep(1.66,1.67,y)*smoothstep(1.715,1.7,y)*front; // beside the nose
+ float cx=(x-.044)/.027,cy=1.7125-.0075*cx*cx+.0015*vF.y; k*=1.-.26*smoothstep(.0016+fwidth(y),.0,abs(y-cy))*smoothstep(1.,.6,abs(cx))*front; // the fold above the eye
+ float jaw=smoothstep(1.662,1.63,y+.35*max(0.,x-.05))*smoothstep(1.5,1.55,y)*smoothstep(-.01,.03,vR.z); k=mix(k,k*.5+vH*.25,jaw*vP.x*.38*(.8+fi*near*1.6));
  k=mix(k,k*.55+vH*.35,vP.z*smoothstep(1.735,1.775,y+max(0.,-vR.z)*.9)*.75);
- if(vP.y>0.){ vec2 u=vec2(vR.x,y)*260.,c=floor(u); float h=fract(sin(dot(c,vec2(12.99,78.23)))*43758.5); vec2 o=fract(u)-.5-.25*vec2(sin(h*40.),cos(h*70.)); k=mix(k,k*vec3(.72,.55,.42),step(.55,h)*smoothstep(.3,.12,length(o))*vP.y*front*exp(-pow((x-.035)/.045,2.)-pow((y-1.66)/.02,2.))); }
- float fold=abs(x-mix(.036,.02,clamp((y-1.605)/.045,0.,1.))); k*=1.-.3*vP.w*smoothstep(.0045,.0,fold)*smoothstep(1.595,1.612,y)*smoothstep(1.655,1.64,y)*front;
- k*=1.-.16*vP.w*smoothstep(.5,1.,sin((y+x*x*1.5)*430.))*smoothstep(1.752,1.76,y)*smoothstep(1.8,1.785,y)*smoothstep(.07,.03,x)*front;
- float t=clamp(x/.0315,0.,1.),m=1.-t*t,ym=y-1.6055,aa=fwidth(y)*.7+.0004,up=.0105*m-.0022*exp(-x*x/.00001),lo=-.0125*m; float lip=smoothstep(up+aa,up-aa,ym)*smoothstep(lo-aa,lo+aa,ym)*step(x,.0315)*step(.07,vR.z); k=mix(k,k*vF.z*vec3(1.,.62,.6),lip*.85);
- k*=1.-.8*smoothstep(.0011+aa,.0,abs(ym+.0006*m))*smoothstep(.0335,.029,x)*step(.07,vR.z);
- k*=1.-.75*smoothstep(.0042,.0022,length(vec2((x-.0085)*.8,y-1.6465)))*step(.118,vR.z);
- float b=(x-.02)/.058,by=1.7255+.0075*sin(clamp(b,0.,1.)*2.3); float th=vB*mix(1.,.35,clamp(b,0.,1.)); float brow=smoothstep(th+.0012,th-.0006,abs(y-by))*smoothstep(-.06,.06,b)*smoothstep(1.03,.9,b)*front; k=mix(k,vH*.62,brow*.92);
+ if(vP.y>0.){ vec2 u=vec2(vR.x,y)*260.,c=floor(u); float h=fract(sin(dot(c,vec2(12.99,78.23)))*43758.5); vec2 o=fract(u)-.5-.25*vec2(sin(h*40.),cos(h*70.)); k=mix(k,k*vec3(.78,.62,.5),step(.55,h)*smoothstep(.34,.1,length(o))*vP.y*front*.8*exp(-pow((x-.035)/.045,2.)-pow((y-1.66)/.02,2.))); }
+ float fold=abs(x-mix(.036,.02,clamp((y-1.605)/.045,0.,1.))); k*=1.-.15*vP.w*smoothstep(.007,.0,fold)*smoothstep(1.595,1.615,y)*smoothstep(1.655,1.635,y)*front;
+ k*=1.-.09*vP.w*smoothstep(.3,1.,sin((y+x*x*1.5+bl*.004)*430.))*smoothstep(1.752,1.76,y)*smoothstep(1.8,1.785,y)*smoothstep(.07,.03,x)*front;
+ k*=1.-.1*vP.w*vP.w*smoothstep(.2,1.,sin((y-1.69)/(x-.05)*7.))*smoothstep(.069,.074,x)*smoothstep(.09,.08,x)*smoothstep(.018,.008,abs(y-1.687))*front; // laughter lines
+ k*=1.-.1*exp(-pow(x/.0028,2.))*smoothstep(1.617,1.622,y)*smoothstep(1.641,1.634,y)*step(.09,vR.z); // the groove under the nose
+ float t=clamp(x/.0305,0.,1.),m=1.-t*t,ym=y-1.6055,aa=fwidth(y)*.7+.0009,up=.0092*m-.0016*exp(-x*x/.00001),lo=-.0108*m; float lip=smoothstep(up+aa,up-aa,ym)*smoothstep(lo-aa,lo+aa,ym)*step(x,.0305)*step(.07,vR.z); float crk=vn(vec2(vR.x*900.,y*120.))-.5; k=mix(k,k*mix(1.,vF.z,.6)*vec3(1.02,.74,.71)*(1.+crk*.16*near)*(1.+.12*exp(-pow((ym+.006)/.0025,2.))*m),lip*.72);
+ k*=1.-.55*smoothstep(.0011+aa,.0,abs(ym+.0006*m))*smoothstep(.0325,.024,x)*step(.07,vR.z);
+ k*=1.-.52*smoothstep(.0046,.0015,length(vec2((x-.0085)*.8,y-1.6465)))*step(.118,vR.z);
+ float b=(x-.02)/.056,cb=clamp(b,0.,1.),by=1.7262+.0065*sin(cb*2.3); float th=vB*mix(1.1,.4,cb),hs=vn(vec2(x*620.-(y-by)*520.,(y-by)*160.)); float brow=smoothstep(th+.0022,th-.0016,abs(y-by)+(hs-.5)*.0016*near)*smoothstep(-.1,.14,b)*smoothstep(1.05,.75,b)*front; k=mix(k,mix(vK,vH,.78)*.72,brow*mix(.74,.5+.42*hs,near));
  diffuseColor.rgb=k; }`;
 export class Folk {
   constructor(scene, geo, cap) {
     this.cap = cap; this.n = 0; this.d = new Float32Array(WIDE * 4 * cap); const tx = this.tx = new T.DataTexture(this.d, WIDE, cap, T.RGBAFormat, T.FloatType); tx.needsUpdate = true;
-    const vary = 'varying vec3 vK,vR;flat varying int vZ;flat varying vec3 vH;flat varying vec4 vF,vP;flat varying float vB,vL;';
+    const vary = 'float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}varying vec3 vK,vR;flat varying int vZ;flat varying vec3 vH;flat varying vec4 vF,vP;flat varying float vB,vL;';
     const head = `#include <common>
 attribute vec4 bi,bw;attribute vec3 zn;uniform highp sampler2D uB;${vary}
 vec4 tb(int i){return texelFetch(uB,ivec2(i,gl_InstanceID),0);}
 mat4 bone(float i){int k=int(i+.5)*3;return transpose(mat4(tb(k),tb(k+1),tb(k+2),vec4(0.,0.,0.,1.)));}
 mat4 skin(){return bone(bi.x)*bw.x+bone(bi.y)*bw.y+bone(bi.z)*bw.z+bone(bi.w)*bw.w;}${FACE}`;
     const normal = `#include <beginnormal_vertex>
-face(); { int f=int(zn.z+.5); if(position.y>1.5){ vec3 t=normalize(abs(normal.y)<.9?cross(normal,vec3(0.,1.,0.)):cross(normal,vec3(1.,0.,0.))),b=cross(normal,t),o=shape(position,f); objectNormal=normalize(cross(shape(position+t*.0015,f)-o,shape(position+b*.0015,f)-o)); } } objectNormal=mat3(skin())*objectNormal;`;
+face(); { int f=int(zn.z+.5); if(position.y>1.5){ vec3 t=normalize(abs(normal.y)<.9?cross(normal,vec3(0.,1.,0.)):cross(normal,vec3(1.,0.,0.))),b=cross(normal,t),o=shape(position,f); objectNormal=normalize(cross(shape(position+t*.0015,f)-o,shape(position+b*.0015,f)-o)); } } { int f=int(zn.z+.5); if(int(zn.x+.5)==0&&(f==0||f==4||f==5)){ vec3 q=(position-vec3(0.,1.68,-.03))/vec3(.0105,.021,.0165); objectNormal=normalize(mix(objectNormal,normalize(q),.46*smoothstep(1.55,1.6,position.y)*smoothstep(0.,.05,position.z)*smoothstep(.115,.095,abs(position.x)))); } } objectNormal=mat3(skin())*objectNormal;`;
     const body = `#include <begin_vertex>
 { face(); int f=int(zn.z+.5),z=int(zn.x+.5); vK=tb(${BONES * 3}+z).rgb*zn.y; vR=position; vZ=z; vL=f==4||f==5?1.:0.; vH=tb(${BONES * 3 + 4}).rgb; int paint=int(f0.w/10.+.01);
  vF=vec4(f2.x,f2.y,.72+.2*float((paint/8)%4),0.); vP=vec4(float(paint%4)/3.,float((paint/32)%2),f0.y<.5?1.:0.,float((paint/64)%4)/3.); vB=.0022+.0014*float((paint/256)%4);
  transformed=shape(transformed,f); transformed=(skin()*vec4(transformed,1.)).xyz; float cr=mod(f0.y,100.);
  bool on=f==1?f0.x>.5:f==40?f0.y>99.:f>=30?abs(mod(f0.w,10.)-float(f-30))<.5:f>=20?abs(f0.z-float(f-20))<.5:f>=10?abs(cr-float(f-10))<.5:true; if(!on)transformed=vec3(0.,1.,0.); }`;
-    const fit = (m, key) => { m.onBeforeCompile = s => { s.uniforms.uB = { value: tx }; s.vertexShader = s.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', normal).replace('#include <begin_vertex>', body); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + vary).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vK;' + PAINT); }; m.customProgramCacheKey = () => key; return m; };
+    const fit = (m, key) => { m.onBeforeCompile = s => { s.uniforms.uB = { value: tx }; s.vertexShader = s.vertexShader.replace('#include <common>', head).replace('#include <beginnormal_vertex>', normal).replace('#include <begin_vertex>', body); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + vary).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vK;' + PAINT).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(vZ==0)reflectedLight.indirectDiffuse*=1.22;'); }; m.customProgramCacheKey = () => key; return m; };
     const m = this.m = new T.InstancedMesh(geo, fit(new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide }), 'folk'), cap); m.customDepthMaterial = fit(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }), 'folkd');
     m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m);
   }
