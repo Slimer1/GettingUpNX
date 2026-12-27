@@ -120,7 +120,7 @@ export const BP = {
   cabin: { name: 'Plank cabin', text: 'A draughty shack: crooked boards, sacking windows and two cots. Home for 2.', tier: 0, w: 6, d: 5, cap: 2, rent: 2, up: 'cottage',
     make: () => house({ ...HOUSE, h: 2.4, row: 0.3, res: 'plank', mat: 'plank', rough: 1, rise: 1.7, windows: { left: [0], right: [0] }, beds: 2 }) },
   farm: { name: 'Farm plot', text: 'Work for 2 farmers, who grow steady food.', tier: 1, w: 10, d: 8, slots: ['farmer', 2],
-    make: () => [stage('Fence the field', ...[-1, 1].map(s => part([0, 1].map(k => pc('log', ...[0, 1, 2].map(i => post('bark', 1, 0.14, -5 + (i + k * 3) * 2, 0, s * 4)), box('bark', 5, 0.1, 0.1, -2.5 + k * 5, 0.75, s * 4)))))), stage('Dig and plant the rows', ...crops())] },
+    make: () => [stage('Fence the field', ...[-1, 1].map(s => part([0, 1].map(k => pc('log', ...[0, 1, 2].map(i => post('bark', 1, 0.14, -5 + (i + k * 3) * 2, 0, s * 4)), box('bark', s > 0 ? 4 : 5, 0.1, 0.1, s > 0 ? -3 + k * 6 : -2.5 + k * 5, 0.75, s * 4)))))), stage('Dig and plant the rows', ...crops())] },
   store: { name: 'Storehouse', text: 'Room for 100 more of everything, and a second place to drop things off.', tier: 1, w: 7, d: 5, store: 100,
     make: () => house({ w: 7, d: 5, h: 2.7, row: 0.34, res: 'plank', mat: 'plank', rise: 2.1, windows: {}, doorW: 1.8,
       extra: stage('Stack the crates', part([-2, 0, 2].map(x => pc('plank', box('plank', 1, 0.9, 1, x, 0.65, -1.6), box('plank', 0.8, 0.7, 0.8, x + 0.1, 1.45, -1.6))))) }) },

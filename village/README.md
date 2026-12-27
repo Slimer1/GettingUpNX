@@ -26,6 +26,7 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 |---|---|
 | `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
+| `js/nav.js` | How villagers find their way round walls, furniture, fences and water |
 | `js/levels.js` | What each building gains from level 2 to 10, one line a level, and what the levels cost |
 | `js/parts.js` | The small set of helpers that buildings are written with |
 | `js/skills.js` | Skills and what they give, daily work and its pay, rents |
