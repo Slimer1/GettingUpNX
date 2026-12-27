@@ -1,6 +1,6 @@
 // Draws the things that move or change every frame: people, goods, piles, ghosts, chips, lights, and the camp.
 import { T, M, Imm, boxGeo, logGeo, mat4, night } from './gfx.js';
-import { GEO, geoOf } from './shapes.js';
+import { GEO, HATS, geoOf } from './shapes.js';
 import { manor, larder, toWorld, campMoved, dims, G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
 import { BP, stagesOf, grade } from './blueprints.js';
 import { heightAt, JETTY, WATER } from './world.js';
@@ -11,6 +11,7 @@ let lights = [], fire, chips = [], tentMesh, tentUp = true, tentCol; const tentB
 export function initScene(scene) {
   for (const [k, n] of Object.entries({ plank: 900, bark: 700, stone: 300, brick: 500, cloth: 300, metal: 400, leaf: 200 })) im[k] = new Imm(scene, k === 'bark' ? logGeo : k === 'stone' ? GEO.rock : boxGeo, k === 'stone' ? M.rock : M[k], n);
   for (const [k, n] of Object.entries({ basket: 160, axehead: 60, pickhead: 60, fish: 160, sack: 40, crate: 40, crop: 80, wheat: 60 })) im[k] = new Imm(scene, GEO[k], M[k], n);
+  for (const k in HATS) im['on' + k] = new Imm(scene, HATS[k], M.worn, 60);
   im.limb = new Imm(scene, new T.CapsuleGeometry(0.5, 1, 3, 8), new T.MeshStandardMaterial({ roughness: 1 }), 2600);
   im.ball = new Imm(scene, new T.SphereGeometry(0.5, 12, 9), new T.MeshStandardMaterial({ roughness: 0.9 }), 3200);
   im.hat = new Imm(scene, new T.CylinderGeometry(0.28, 0.5, 1, 12), new T.MeshStandardMaterial({ roughness: 1 }), 400);
@@ -129,7 +130,7 @@ function pose(v, t, tool) {
   return p;
 }
 function person(v, dt) {
-  if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15 }; }
+  if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15, own: col.setHSL(v.id * 0.618034 % 1, 0.8, [0.5, 0.36, 0.68][v.id % 3]).getHex() }; } // `own` is a colour nobody else has
   const L = v.look, t = v.t, k = v.anim, top = JOBC[v.job] || L.cloth, tool = {}; let p = pose(v, t, tool);
   const key = k + (v.carry ? v.carry.r : ''); if (v.poseKey !== key) { v.poseKey = key; v.poseFrom = v.poseNow; v.poseT = 0; } v.poseT += dt; const m = v.poseFrom ? ease(Math.min(1, v.poseT / 0.28)) : 1; if (m < 1) p = mix(v.poseFrom, p, m); v.poseNow = p; if (m < 0.8) tool.head = tool.saw = null;
   mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h, L.h, L.h);
@@ -150,7 +151,7 @@ function person(v, dt) {
   const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; bone('limb', up(0, 0.5, 0), hd, 0.12, 0.12, L.skin);
   P('ball', ...on(0, 0, 0), a, hy, 0, 0.27, 0.32, 0.29, L.skin); P('ball', ...on(0, -0.01, 0.15), 0, 0, 0, 0.05, 0.06, 0.05, L.skin); const blink = (t * 0.31 + v.seed * 0.1) % 1 < 0.03 ? 0.12 : 1; for (const s of [-1, 1]) P('ball', ...on(s * 0.06, 0.03, 0.125), a, hy, 0, 0.035, 0.045 * blink, 0.03, 0x1c1410);
   P('ball', ...on(0, 0.055, -0.035), a, hy, 0, 0.3, 0.29, 0.29, L.hair); if (L.long) P('ball', ...on(0, -0.1, -0.1), a, hy, 0, 0.27, 0.36, 0.16, L.hair);
-  if (['farmer', 'forager', 'trader', 'fisher'].includes(v.job)) { P('hat', ...on(0, 0.13, 0), a, hy, 0, 0.62, 0.04, 0.62, 0xe0c070); P('hat', ...on(0, 0.21, 0), a, hy, 0, 0.32, 0.15, 0.32, 0xe0c070); } else if (v.job) P('ball', ...on(0, 0.11, -0.01), a, hy, 0, 0.32, 0.23, 0.33, top);
+  if (HATS[v.job]) P('on' + v.job, ...on(0, 0, -0.015), a, hy, 0, 1, 1, 1, L.own);
   // what is in the hands
   if (tool.head) {
     const { from: f, d, len } = tool, e = f.map((q, i) => q + d[i] * len); bone('plank', f, e, 0.042, 0.042); dirV.set(...d); quat.setFromUnitVectors(UP, dirV); const put = (kind, y, x, q, w, h, dd, c) => { loc.compose(midV.set(f[0] + d[0] * y, f[1] + d[1] * y, f[2] + d[2] * y), quat, sizeV.set(1, 1, 1)); at2.multiplyMatrices(root, loc); mat4(loc, 0, 0, x, 0, q, 0, w, h, dd); im[kind].push(out.multiplyMatrices(at2, loc), c === undefined ? white : col.setHex(c)); };

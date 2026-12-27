@@ -63,9 +63,24 @@ export const GEO = {
 { // knock the corners off the boulder so it is not a crate
   const p = GEO.rock.attributes.position; for (let i = 0; i < p.count; i++) { const v = V3(p.getX(i), p.getY(i), p.getZ(i)), l = v.length(); if (l > 0.56) v.multiplyScalar((0.56 + (l - 0.56) * 0.35) / l); p.setXYZ(i, v.x, v.y, v.z); } GEO.rock.computeVertexNormals();
 }
+// One hat for each job, worn on a head whose middle is at 0, facing +z. The parts left white take the wearer's own colour.
+const dome = (r, h, y, k = 0.5) => [[r + 0.005, y - 0.02], [r, y], ...[0.35, 0.6, 0.8, 0.94, 1].map(t => [r * Math.pow(1 - t * t, k), y + h * t])], band = (r, y, h) => cyl(r, r + 0.004, h, 0, y, 0, 20);
+const quill = (x, y, z, len, tilt) => ball(0.5, 0, 0, 0, 8, 6).scale(0.02, len, 0.075).rotateX(tilt).translate(x, y, z);
+export const HATS = {
+  woodcutter: make([[lathe(dome(0.172, 0.2, 0.1), 20), 0xa83c30], [new T.TorusGeometry(0.17, 0.032, 8, 20).rotateX(Q).translate(0, 0.09, 0), 0x7c2a22], [rough(new T.IcosahedronGeometry(0.062, 1), 0.02, 3).translate(0, 0.32, 0)]], false), // knitted, with a bobble
+  sawyer: make([[ball(0.5, 0, 0, 0, 18, 10).scale(0.42, 0.13, 0.42).translate(0, 0.17, -0.015), 0xb0823c], [cyl(0.13, 0.13, 0.02, 0, 0, 0, 16).scale(1, 1, 0.9).rotateX(0.18).translate(0, 0.115, 0.155), 0x7c5a28], [band(0.166, 0.115, 0.05)], [ball(0.024, 0, 0.237, -0.015)], [cyl(0.011, 0.011, 0.17, 0, 0, 0, 6).rotateX(Q + 0.2).translate(0.168, 0.06, 0.03), 0xe8c040]], false), // a flat cap, and a pencil behind the ear
+  builder: make([[lathe(dome(0.186, 0.17, 0.095), 20), 0xf2b824], [cyl(0.225, 0.23, 0.018, 0, 0.088, 0.018, 22), 0xe0a418], [box(0.045, 0.03, 0.3, 0, 0.262, 0), 0xe0a418], [band(0.19, 0.125, 0.035)]], false), // a hard hat
+  forager: make([[lathe([[0.16, 0.08], [0.27, 0.06], [0.275, 0.075], [0.172, 0.105], [0.14, 0.2], [0.07, 0.33], [0, 0.4]], 18), 0x55803a], [band(0.166, 0.125, 0.035), 0x3a2a1c], [quill(0.165, 0.25, -0.04, 0.32, -0.45)]], false), // a pointed felt hat with a feather
+  farmer: make([[lathe([[0.16, 0.085], [0.3, 0.07], [0.39, 0.095], [0.392, 0.105], [0.3, 0.088], [0.17, 0.11], [0.16, 0.2], [0.13, 0.245], [0, 0.255]], 24), 0xe0c070], [band(0.172, 0.13, 0.05)]], false), // wide straw
+  mason: make([[lathe(dome(0.17, 0.125, 0.09), 18), 0x8a8c94], [band(0.174, 0.095, 0.06)], [ball(0.032, 0, 0.09, -0.185)], ...[-1, 1].map(k => [box(0.05, 0.17, 0.014).rotateX(0.35).rotateZ(k * 0.35).translate(k * 0.045, 0.01, -0.215)])], false), // a knotted headscarf
+  brickmaker: make([[cyl(0.125, 0.168, 0.2, 0, 0.185, 0, 20), 0xb0502c], [cyl(0.006, 0.006, 0.15, 0, 0, 0, 5).rotateZ(Q).translate(0.07, 0.29, 0), 0x2a1c14], [cyl(0.012, 0.03, 0.13, 0.148, 0.23, 0, 8)], [ball(0.02, 0.146, 0.295, 0)]], false), // a fez with a tassel
+  trader: make([[lathe([[0.16, 0.09], [0.26, 0.085], [0.275, 0.1], [0.268, 0.108], [0.168, 0.105], [0.155, 0.24], [0.172, 0.37], [0.165, 0.38], [0, 0.38]], 22), 0x5c3470], [band(0.166, 0.138, 0.06)]], false), // a tall hat
+  innkeeper: make([[band(0.17, 0.12, 0.08)], [clump([[0, 0.24, 0, 0.13], ...spin(6, a => [Math.cos(a) * 0.11, 0.22, Math.sin(a) * 0.11, 0.095])], 0.01, 9).scale(0.44, 0.24, 0.44).translate(0, 0.25, 0), 0xf4efe4]], false), // a cook's puffed cap
+  fisher: make([[lathe(dome(0.176, 0.16, 0.095), 20), 0x2c5f78], [cyl(0.185, 0.27, 0.05, 0, 0, 0, 22).scale(0.95, 1, 1.25).rotateX(-0.13).translate(0, 0.082, -0.05), 0x24506a], [band(0.181, 0.13, 0.03)]], false), // a sou'wester, long at the back
+};
 export const geoOf = k => GEO[k] || boxGeo;
 export function initShapes() {
   const mk = o => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float keep;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.xyz=mix(vColor.xyz,color.xyz,keep);'); }; m.customProgramCacheKey = () => 'shape'; return m; };
   const soft = mk({}), steel = mk({ roughness: 0.4, metalness: 0.1 }), glazed = mk({ roughness: 0.35 }), leafy = mk({ side: T.DoubleSide, roughness: 1 });
-  for (const k in GEO) M[k] ??= ['saw', 'anvil', 'axehead', 'pickhead', 'cap', 'fish', 'ring'].includes(k) ? steel : ['pot', 'bottle', 'fruit', 'statue'].includes(k) ? glazed : ['crop', 'wheat', 'flower', 'drape'].includes(k) ? leafy : k === 'bulb' || k === 'flame' ? M.glow : soft;
+  M.worn = mk({ side: T.DoubleSide }); for (const k in GEO) M[k] ??= ['saw', 'anvil', 'axehead', 'pickhead', 'cap', 'fish', 'ring'].includes(k) ? steel : ['pot', 'bottle', 'fruit', 'statue'].includes(k) ? glazed : ['crop', 'wheat', 'flower', 'drape'].includes(k) ? leafy : k === 'bulb' || k === 'flame' ? M.glow : soft;
 }

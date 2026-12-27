@@ -287,6 +287,20 @@ function task(v) {
   }
   return { site: null, wait: [...wait] };
 }
+// Walk up to a piece and stand within arm's reach of it, on the side that can be got at, clear of the others.
+function* approach(v, at) {
+  const score = (x, z) => { const d = Math.hypot(at.x - x, at.z - z) || 0.01, k = Math.max(0, d - 0.4) / d; return Math.abs(d - 0.85) * 2 + (clear(x, z, x + (at.x - x) * k, z + (at.z - z) * k, 254) ? 0 : 3); };
+  const mates = G.people.filter(o => o !== v && !o.hidden && Math.hypot(o.x - at.x, o.z - at.z) < 6); let best = null, bs = 1e9;
+  for (const r of [0.85, 1.25, 1.8, 2.5]) for (let i = 0; i < 12; i++) {
+    const x = at.x + Math.sin(i * 0.5236) * r, z = at.z + Math.cos(i * 0.5236) * r; if (valueAt(x, z) === 255 || mates.some(o => Math.hypot(o.x - x, o.z - z) < 0.7 || o.to && Math.hypot(o.to[0] - x, o.to[1] - z) < 0.7)) continue;
+    const s = score(x, z) + Math.hypot(x - v.x, z - v.z) * 0.4 + (clear(v.x, v.z, x, z, 254) ? 0 : 3); if (s < bs) { bs = s; best = [x, z]; }
+  }
+  v.to = best || [at.x, at.z]; if (!best) { if (Math.hypot(at.x - v.x, at.z - v.z) > 1.7) yield* walk(v, at.x, at.z, 0.6); } // boxed in: as near as anyone can get
+  else if (Math.hypot(at.x - v.x, at.z - v.z) > 2.2 || bs + 2.2 < score(v.x, v.z)) yield* walk(v, best[0], best[1], 0.2);
+}
+function nextUse(b, r, v) { // where the site will next want this material
+  for (const s of stagesOf(b.type)) { let at = null, d = 1e9; for (const p of s.parts) if (live(b, p)) for (let i = b.n[p.i]; i < p.pieces.length; i++) if (p.pieces[i].r === r) { const q = piecePos(b, p, i), e = Math.hypot(q.x - v.x, q.z - v.z); if (e < d) { d = e; at = q; } break; } if (at) return at; } return null;
+}
 const WORK = {
   *woodcutter(v) {
     if (!spare('log')) return yield* rest(v, 'The log pile is full');
@@ -311,16 +325,16 @@ const WORK = {
     const t = task(v); if (!t.site) return yield* rest(v, t.wait.length ? `Waiting for ${t.wait.map(k => PLURAL[k]).join(' and ')}` : 'Everything needed is on its way');
     const { site, r } = t; v.site = site; v.haul = t; v.note = `${r ? 'Bringing ' + PLURAL[r] + ' to' : 'Working on'} the ${BP[site.type].name.toLowerCase()}`; try {
       if (r) { const p = nearestDrop(v, r); yield* walk(v, p.x, p.z, 1.4); const n = Math.min(t.n, G.stock[r]); if (!n) return; G.stock[r] -= n; v.carry = { r, n }; yield* wait(v, 0.4, 'bend', p); }
-      const [w, d] = dims(site.type, site.r), [sx, sz] = spot(() => { const a = Math.random() * 6.3; return [site.x + clamp(Math.sin(a) * 14, -w - 0.7, w + 0.7), site.z + clamp(Math.cos(a) * 14, -d - 0.7, d + 0.7)]; }); yield* walk(v, sx, sz, 0.6); let idle = 0;
+      let idle = 0;
       while (isSite(site) && (v.carry || site.loose)) {
-        const ps = openParts(site), left = p => { let n = 0; for (let i = site.n[p.i]; p.pieces[i]?.r === v.carry?.r && i < p.pieces.length; i++) n++; return n - G.people.filter(o => o !== v && o.site === site && o.part === p.i).length; };
-        const fits = v.carry ? ps.filter(p => p.pieces[site.n[p.i]]?.r === v.carry.r) : [], p = site.loose ? ps.find(p => site.loose === p.i + 1) : fits.find(p => left(p) > 0) || fits[0]; // not the piece someone else is already hammering
-        if (!p) { if ((idle += 0.5) > 25 || !needs(site)[v.carry.r]) break; v.note = 'Ready with the next materials'; yield* wait(v, 0.5); continue; }
-        idle = 0; v.part = p.i; v.note = `Building the ${BP[site.type].name.toLowerCase()}`; const at = piecePos(site, p, site.n[p.i]); yield* toil(v, 1.1, 'hammer', at, 'hammer', 0.5); v.part = -1; if (!isSite(site)) break;
+        const ps = openParts(site), busy = p => G.people.filter(o => o !== v && o.site === site && o.part === p.i).length, mine = p => Math.min(site.n[p.i] + (site.loose ? 0 : busy(p)), p.pieces.length - 1), far = p => { const q = piecePos(site, p, mine(p)); return Math.hypot(q.x - v.x, q.z - v.z); }, left = p => { let n = 0; for (let i = site.n[p.i]; p.pieces[i]?.r === v.carry?.r && i < p.pieces.length; i++) n++; return n - busy(p); };
+        const fits = v.carry ? ps.filter(p => p.pieces[site.n[p.i]]?.r === v.carry.r) : [], free = fits.filter(p => left(p) > 0), p = site.loose ? ps.find(p => site.loose === p.i + 1) : (free.length ? free : fits).reduce((a, b) => a && far(a) <= far(b) ? a : b, null); // the nearest piece that nobody else is already hammering
+        if (!p) { if ((idle += 0.5) > 25 || !needs(site)[v.carry.r]) break; v.note = 'Ready with the next materials'; const q = nextUse(site, v.carry.r, v); if (q && Math.hypot(q.x - v.x, q.z - v.z) > 2.2 && !v.to) yield* approach(v, q); yield* wait(v, 0.5); continue; } // waiting where it will be needed
+        idle = 0; const at = piecePos(site, p, mine(p)); v.part = p.i; v.to = null; v.note = `Building the ${BP[site.type].name.toLowerCase()}`; yield* approach(v, at); if (!isSite(site)) break; yield* toil(v, 0.8, 'hammer', at, 'hammer', 0.4); v.part = -1; if (!isSite(site)) break;
         if (site.loose) { nailPiece(site, ps.find(p => site.loose === p.i + 1) || p); continue; }
         if (site.n[p.i] >= p.pieces.length || p.pieces[site.n[p.i]].r !== v.carry?.r) continue; putPiece(site, p, false); if (--v.carry.n < 1) v.carry = null;
       }
-    } finally { v.site = v.haul = null; v.part = -1; } if (v.carry) yield* deliver(v); yield;
+    } finally { v.site = v.haul = v.to = null; v.part = -1; } if (v.carry) yield* deliver(v); yield;
   },
   *forager(v) {
     if (!spare('food')) return yield* rest(v, 'The food store is full'); const b = nearest(W.bushes, v.x, v.z, b => b.full && !b.gone && !b.claim); if (!b) return yield* rest(v, 'Waiting for berries to ripen'); v.note = 'Picking berries'; b.claim = v;
