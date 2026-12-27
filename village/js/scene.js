@@ -1,8 +1,8 @@
 // Draws the things that move or change every frame: people, goods, piles, ghosts, chips, lights, and the camp.
 import { T, M, Imm, boxGeo, logGeo, mat4, night } from './gfx.js';
-import { G, PILES, BENCH, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
+import { G, PILES, BENCH, BLOCK, TENT, FIRE, pools, buildingMatrix, boxMatrix, openParts, floorAt } from './sim.js';
 import { BP, stagesOf } from './blueprints.js';
-import { heightAt } from './world.js';
+import { heightAt, JETTY, WATER } from './world.js';
 import { rng } from './util.js';
 
 const im = {}, root = new T.Matrix4(), loc = new T.Matrix4(), out = new T.Matrix4(), col = new T.Color(), white = new T.Color(1, 1, 1);
@@ -26,6 +26,9 @@ function camp(scene) {
   for (const a of [-1, 1]) for (const b of [-1, 1]) fixed('plank', x + a * 0.95, y + 0.44, z + b * 0.32, 0, 0, Q, 0.92, 0.11, 0.11);
   fixed('metal', x - 1.2, y + 0.98, z + 0.2, 0, 0, 0, 0.16, 0.24, 0.24); fixed('metal', x + 0.7, y + 0.99, z - 0.25, 0, 0.4, 0, 0.5, 0.03, 0.12); fixed('plank', x + 0.42, y + 1, z - 0.13, 0, 0.4, 0, 0.16, 0.05, 0.14, 0xb07040);
   G.cols.push({ x0: x - 1.1, x1: x + 1.1, z0: z - 0.4, z1: z + 0.4 });
+  // chopping block and the fishing jetty
+  y = y0(BLOCK.x, BLOCK.z); fixed('bark', BLOCK.x, y + 0.28, BLOCK.z, 0, 0, Q, 0.56, 0.6, 0.6); for (let i = 0; i < 7; i++) fixed('bark', BLOCK.x + 0.75 + (i % 3) * 0.2, y + 0.1 + (i / 3 | 0) * 0.18, BLOCK.z - 0.35, 0, Q, 0, 0.5, 0.18, 0.18, 0xe0c0a0);
+  { const J = JETTY, n = 16, w = (J.x1 - J.x0) / n; for (let i = 0; i < n; i++) fixed('plank', J.x0 + (i + 0.5) * w, J.y - 0.05, 48.1, 0, Q, 0, 2.2, 0.08, w - 0.03, 0xd8ccb8); for (let i = 0; i < 4; i++) for (const s of [J.z0 + 0.12, J.z1 - 0.12]) fixed('bark', J.x0 + 0.4 + i * 2.1, J.y - 1, s, 0, 0, Q, 2.9, 0.18, 0.18); fixed('plank', J.x0 + 0.7, J.y + 0.18, J.z1 - 0.5, 0, 0.3, 0, 0.5, 0.36, 0.4, 0xb89a78); fixed('bark', J.x0 + 1.5, J.y + 0.9, J.z1 - 0.2, 0, 0, 1.25, 2.2, 0.04, 0.04); }
   // tent
   ({ x, z } = TENT); y = y0(x, z); const v = [], tri = (...p) => v.push(...p.flat()), w = 1.5, h = 2.1, d = 1.7, A = [-w, 0, d], B = [w, 0, d], C = [0, h, d + 0.25], D = [-w, 0, -d], E = [w, 0, -d], F = [0, h, -d];
   tri(A, C, F, A, F, D); tri(B, E, F, B, F, C); tri(D, F, E); tri(A, [-0.75, 0, d + 0.35], C); tri(B, C, [0.75, 0, d + 0.35]);
@@ -40,7 +43,7 @@ export const P = (k, x, y, z, rx, ry, rz, sx, sy, sz, c) => { mat4(loc, x, y, z,
 export const at = (x, y, z, a) => mat4(root, x, y, z, 0, a, 0, 1, 1, 1);
 const Q = Math.PI / 2;
 export function goods(r, n, x = 0, y = 0, z = 0) { // an armful, relative to the last at()
-  if (r === 'log') for (let i = 0; i < n; i++) P('bark', x + (i === 2 ? 0.13 : i * 0.26), y + (i === 2 ? 0.22 : 0), z, 0, Q, 0, 1.8, 0.25, 0.25);
+  if (r === 'log') for (let i = 0; i < n; i++) { const l = i / 3 | 0, k = i % 3; P('bark', x + (k === 2 ? 0.13 : k * 0.26), y + l * 0.44 + (k === 2 ? 0.22 : 0), z, 0, Q, 0, 1.8, 0.25, 0.25); }
   else if (r === 'plank') for (let i = 0; i < n; i++) P('plank', x + (i % 2) * 0.24, y + (i >> 1) * 0.055, z, 0, Q, 0, 2, 0.045, 0.22);
   else if (r === 'stone') for (let i = 0; i < n; i++) P('stone', x + (i % 2) * 0.24, y + (i >> 2) * 0.2, z + ((i >> 1) % 2) * 0.26, 0, i * 0.4, 0, 0.23, 0.19, 0.24);
   else if (r === 'brick') for (let i = 0; i < n; i++) P('brick', x + (i % 2) * 0.24, y + (i >> 2) * 0.1, z + ((i >> 1) % 2) * 0.13, 0, 0, 0, 0.22, 0.09, 0.11);
@@ -60,7 +63,7 @@ const JOBC = { woodcutter: 0xa83c30, sawyer: 0xc08a3c, builder: 0x3c6ea0, forage
 function person(v) {
   if (v.hidden) return; if (!v.look) { const r = rng(v.seed), p = a => a[r() * a.length | 0]; v.look = { skin: p(SKIN), hair: p(HAIR), cloth: p(CLOTH), legs: p([0x4a3c30, 0x3a4048, 0x5c4a34]), skirt: r() < 0.45, long: r() < 0.5, h: 0.92 + r() * 0.15 }; }
   const L = v.look, w = v.anim === 'walk' ? Math.sin(v.phase) : 0, t = v.t, k = v.anim; let la = -w * 0.6, ra = w * 0.6, lean = 0, bob = Math.abs(w) * 0.04;
-  if (k === 'chop') { ra = la = -1.5 + Math.sin(t * 5.7) * 1; lean = 0.12; } else if (k === 'hammer') { ra = -1.5 + Math.sin(t * 12) * 0.6; la = -0.9; } else if (k === 'saw') { ra = la = -0.95 + Math.sin(t * 8) * 0.3; lean = 0.28; } else if (k === 'bend') { ra = la = -1; lean = 0.65; } else if (k === 'hoe') { ra = la = -0.9 + Math.sin(t * 4) * 0.35; lean = 0.3; } else if (k === 'wave') { ra = Math.sin(t * 1.1) > 0.4 ? -2.6 + Math.sin(t * 9) * 0.25 : -0.3; } else if (!w) { la = Math.sin(t * 1.4) * 0.05; ra = -la; }
+  if (k === 'chop') { ra = la = -1.5 + Math.sin(t * 5.7) * 1; lean = 0.12; } else if (k === 'hammer') { ra = -1.5 + Math.sin(t * 12) * 0.6; la = -0.9; } else if (k === 'saw') { ra = la = -0.95 + Math.sin(t * 8) * 0.3; lean = 0.28; } else if (k === 'bend') { ra = la = -1; lean = 0.65; } else if (k === 'hoe') { ra = la = -0.9 + Math.sin(t * 4) * 0.35; lean = 0.3; } else if (k === 'fish') { ra = la = -1.15 + Math.sin(t * 1.3) * 0.08; } else if (k === 'wave') { ra = Math.sin(t * 1.1) > 0.4 ? -2.6 + Math.sin(t * 9) * 0.25 : -0.3; } else if (!w) { la = Math.sin(t * 1.4) * 0.05; ra = -la; }
   if (v.carry) { ra = -1.25; la = v.carry.r === 'log' || v.carry.r === 'plank' ? la : -1.25; }
   mat4(root, v.x, floorAt(v.x, v.z) + bob, v.z, 0, v.ang, 0, L.h, L.h, L.h); const top = JOBC[v.job] || L.cloth, cz = Math.sin(lean), cy = Math.cos(lean);
   for (const [s, a] of [[-1, w * 0.62], [1, -w * 0.62]]) { P('limb', s * 0.11, 0.86 - Math.cos(a) * 0.4, -Math.sin(a) * 0.4, a, 0, 0, 0.19, 0.42, 0.2, L.legs); P('ball', s * 0.11, 0.9 - Math.cos(a) * 0.84, -Math.sin(a) * 0.8 + 0.05, a, 0, 0, 0.17, 0.13, 0.3, 0x2e221a); }
@@ -70,6 +73,8 @@ function person(v) {
   [x, y, z] = up(0, 0.82, 0.02); P('ball', x, y, z, lean, 0, 0, 0.27, 0.32, 0.29, L.skin); P('ball', x, y - 0.01, z + 0.15, 0, 0, 0, 0.05, 0.06, 0.05, L.skin); for (const s of [-1, 1]) P('ball', x + s * 0.06, y + 0.03, z + 0.125, 0, 0, 0, 0.035, 0.045, 0.03, 0x1c1410);
   P('ball', x, y + 0.055, z - 0.035, lean, 0, 0, 0.3, 0.29, 0.29, L.hair); if (L.long) P('ball', x, y - 0.1, z - 0.1, lean, 0, 0, 0.27, 0.36, 0.16, L.hair);
   if (['farmer', 'forager', 'trader'].includes(v.job)) { P('hat', x, y + 0.13, z, lean, 0, 0, 0.62, 0.04, 0.62, 0xe0c070); P('hat', x, y + 0.21, z, lean, 0, 0, 0.32, 0.15, 0.32, 0xe0c070); } else if (v.job) P('ball', x, y + 0.11, z - 0.01, lean, 0, 0, 0.32, 0.23, 0.33, top);
+  if (k === 'fish') { P('plank', 0.1, 1.55, 1.15, -0.55, 0, 0, 0.035, 0.035, 1.9); P('cloth', 0.1, 1.05, 1.98, 0, 0, 0, 0.012, 2, 0.012); }
+  if (v.wish) { const b = 2.15 + Math.sin(t * 2.5) * 0.05; P('chip', 0, b + 0.2, 0, 0, t, 0, 0.09, 0.26, 0.09, 0xffc21a); P('chip', 0, b - 0.04, 0, 0, t, 0, 0.09, 0.09, 0.09, 0xffc21a); }
   if (v.carry) { if (v.carry.r === 'log' || v.carry.r === 'plank') goods(v.carry.r, v.carry.n, 0.2, 1.52, 0); else goods(v.carry.r, v.carry.n, -0.12, 1.02, 0.42); }
 }
 export function burst(x, y, z, n, c, sp = 2.4, size = 0.07) { for (let i = 0; i < n && chips.length < 250; i++) chips.push({ x, y, z, vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp + 0.6, vz: (Math.random() - 0.5) * sp, t: 0.7 + Math.random() * 0.6, c: Array.isArray(c) ? c[i % c.length] : c, s: size * (0.5 + Math.random()), a: Math.random() * 6 }); }

@@ -1,6 +1,7 @@
 // The player: looking, walking, carrying, chopping, sawing and nailing. Runs the frame loop.
 import { T, M, initMaterials, night, wind, boxGeo, logGeo } from './gfx.js';
-import { W, initWorld, heightAt, updateSky, setShadow, EDGE, WATER } from './world.js';
+import { SKILLS, GIGS, lvl, levelAt, carryScale, paceScale } from './skills.js';
+import { W, JETTY, initWorld, heightAt, updateSky, setShadow, EDGE, WATER } from './world.js';
 import { BP, stagesOf } from './blueprints.js';
 import * as S from './sim.js';
 import { initScene, drawScene, burst, ghostSite, ghostBuilding } from './scene.js';
@@ -8,7 +9,7 @@ import { ui, initUi, hud, open, close, toast, keys } from './ui.js';
 import { startAudio, setVolume, play } from './audio.js';
 import { clamp, lerp, smooth } from './util.js';
 
-const { G, CARRY, PILES, BENCH, TENT, PLURAL, count } = S, KEY = 'first-timber-1', $ = id => document.getElementById(id);
+const { G, limit, PILES, BENCH, TENT, PLURAL, count } = S, KEY = 'first-timber-1', $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* same */ } } };
 ui.touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; document.body.classList.toggle('touch', ui.touch);
 const set0 = (() => { try { return JSON.parse(store.get(KEY + '-set')) || {}; } catch { return {}; } })(); ui.look = set0.look || 1; ui.vol = set0.vol ?? 0.7; ui.q = set0.q || (ui.touch ? 'low' : 'high'); setVolume(ui.vol);
@@ -22,7 +23,7 @@ let saved = null; try { const s = JSON.parse(store.get(KEY)); if (s?.v === 1) { 
 
 // ---------- the player ----------
 const P = { x: G.player.x, z: G.player.z, y: 0, vy: 0, yaw: G.player.yaw || 0, pitch: 0, carry: G.player.carry || null, bob: 0, air: false, vx: 0, vz: 0 }; P.y = S.floorAt(P.x, P.z);
-const K = {}, input = { hit: false, use: false, usePress: false, mx: 0, mz: 0, run: false }; let playing = false, plan = null, swing = null, sawT = 0, pullT = 0, tgt = {}, dark = 0, asleep = 0;
+const K = {}, input = { hit: false, use: false, usePress: false, mx: 0, mz: 0, run: false }; let playing = false, plan = null, swing = null, gig = null, sawT = 0, pullT = 0, tgt = {}, dark = 0, asleep = 0;
 const eye = new T.Vector3(), dir = new T.Vector3(), V = new T.Vector3();
 const tools = {}; { const hand = new T.Group(); cam.add(hand); tools.hand = hand;
   const plankM = new T.MeshStandardMaterial({ color: 0xa87444, roughness: 0.9 }), skin = new T.MeshStandardMaterial({ color: 0xd9a47a, roughness: 1 }), sleeve = new T.MeshStandardMaterial({ color: 0x4d6b3c, roughness: 1 });
@@ -34,8 +35,8 @@ const tools = {}; { const hand = new T.Group(); cam.add(hand); tools.hand = hand
 let loadKey = '';
 function drawLoad() { // what is under your left arm
   const c = P.carry, k = c ? c.r + c.n : ''; if (k === loadKey) return; loadKey = k; tools.load.clear(); if (!c) return; const add = (geo, m, s, p, ry = 0) => { const b = new T.Mesh(geo, m); b.scale.set(...s); b.position.set(...p); b.rotation.y = ry; tools.load.add(b); };
-  for (let i = 0; i < c.n; i++) {
-    if (c.r === 'log') add(logGeo, M.bark, [1.7, 0.2, 0.2], [i === 2 ? 0.1 : i * 0.2, i === 2 ? 0.17 : 0, 0], Math.PI / 2); else if (c.r === 'plank') add(boxGeo, M.plank, [0.17, 0.032, 1.7], [(i % 2) * 0.18, (i >> 1) * 0.04, 0]);
+  for (let i = 0; i < Math.min(c.n, 16); i++) { // a big load is drawn no higher than you can see over
+    if (c.r === 'log') { if (i < 6) add(logGeo, M.bark, [1.7, 0.2, 0.2], [(i % 3) * 0.2 + (i > 2 ? 0.1 : 0) - (c.n > 2 ? 0.1 : 0), i > 2 ? 0.17 : 0, 0], Math.PI / 2); } else if (c.r === 'plank') add(boxGeo, M.plank, [0.17, 0.032, 1.7], [(i % 2) * 0.18, (i >> 1) * 0.04, 0]);
     else if (c.r === 'stone') add(boxGeo, M.stone, [0.17, 0.14, 0.17], [(i % 2) * 0.18, (i >> 2) * 0.15, -((i >> 1) % 2) * 0.18], i * 0.3); else if (c.r === 'brick') add(boxGeo, M.brick, [0.17, 0.07, 0.09], [(i % 2) * 0.18, (i >> 2) * 0.075, -((i >> 1) % 2) * 0.1]); else if (i < 9) { if (!i) add(boxGeo, M.plank, [0.32, 0.12, 0.26], [0.1, 0, 0]); const b = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), new T.MeshStandardMaterial({ color: 0xb8202c, roughness: 0.4 })); b.position.set((i % 3) * 0.09, 0.08, -0.08 + (i / 3 | 0) * 0.08); tools.load.add(b); }
   }
 }
@@ -58,20 +59,22 @@ function findTargets() {
   for (const v of G.people) if (!v.hidden && near(v.x, v.z, 3.5)) U(aim(v.x, S.floorAt(v.x, v.z) + 1.2, v.z, 3.4, 0.7), { k: 'person', v });
   for (const [r, p] of Object.entries(PILES)) if (near(p.x, p.z, 3.6)) U(aim(p.x, heightAt(p.x, p.z) + 0.5, p.z, 3.5, 1.1), { k: 'pile', r });
   U(aim(BENCH.x, heightAt(BENCH.x, BENCH.z) + 0.95, BENCH.z, 3.1, 1.15), { k: 'bench' }); U(aim(TENT.x, heightAt(TENT.x, TENT.z) + 0.8, TENT.z + 0.8, 4, 1.4), { k: 'tent' });
-  for (const b of G.buildings) if (b.done && (BP[b.type].up || b.type === 'store') && near(b.x, b.z, 8)) { const [x, z] = S.toWorld(b, 0, BP[b.type].d / 2); const s = aim(x, b.y + 1.2, z, 3.6, 1.2); U(s < 0 ? -1 : s + 0.3, { k: b.type === 'store' ? 'store' : 'home', b }); }
+  U(aim(S.BLOCK.x, heightAt(S.BLOCK.x, S.BLOCK.z) + 0.6, S.BLOCK.z, 2.9, 0.8), { k: 'gig', g: 'block' }); U(aim(JETTY.x0 + 0.8, JETTY.y + 0.6, 48.2, 3.8, 1.5), { k: 'gig', g: 'fish' });
+  for (const b of G.buildings) if (b.done && (BP[b.type].cap || b.type === 'store' || GIGS[b.type]) && near(b.x, b.z, 9)) { const [x, z] = S.toWorld(b, 0, BP[b.type].d / 2); const s = aim(x, b.y + 1.2, z, 3.6, 1.2); U(s < 0 ? -1 : s + 0.3, GIGS[b.type] ? { k: 'gig', g: b.type, b } : { k: b.type === 'store' ? 'store' : 'home', b }); if (GIGS[b.type] && ['smith', 'tavern'].includes(b.type)) { const [ix, iz] = S.toWorld(b, b.type === 'smith' ? 2.2 : -1, -1.4), q = aim(ix, b.y + 1.2, iz, 3.4, 1.4); U(q, { k: 'gig', g: b.type, b }); } }
   tgt = { hit, use, site };
 }
 const E = t => ui.touch ? `<kbd>Use</kbd> ${t}` : `<kbd>E</kbd> ${t}`, L = t => ui.touch ? `<kbd>Hit</kbd> ${t}` : `<kbd>Click</kbd> ${t}`;
 function wanted() { const s = G.buildings.filter(b => !b.done).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); for (const b of s) { const r = S.usable(b).find(k => G.stock[k] > 0); if (r) return r; } return S.RES.find(r => r !== 'food' && G.stock[r] > 0); }
 const bedtime = () => G.hour >= 19 || G.hour < 6;
 function promptText() {
+  if (gig) return '';
   if (plan) return plan.bad ? `<em>${plan.bad}</em>` : ui.touch ? '<kbd>Hit</kbd> Mark it out here' : '<kbd>Click</kbd> Mark it out here <kbd>R</kbd> Turn <kbd>B</kbd> Cancel';
   const u = tgt.use, h = tgt.hit, c = P.carry, out = [];
   if (u) {
-    if (u.k === 'item') out.push(c && c.r !== u.t.r ? `Put down the ${PLURAL[c.r]} first` : c && c.n >= CARRY[c.r] ? 'Your arms are full' : E(`Pick up the ${u.t.r}`)); else if (u.k === 'bush') out.push(c && (c.r !== 'food' || c.n >= CARRY.food) ? 'Your hands are full' : E('Pick the berries')); else if (u.k === 'person') out.push(E(`Talk to ${u.v.name}`));
+    if (u.k === 'item') out.push(c && c.r !== u.t.r ? `Put down the ${PLURAL[c.r]} first` : c && c.n >= limit(c.r) ? 'Your arms are full' : E(`Pick up the ${u.t.r}`)); else if (u.k === 'bush') out.push(c && (c.r !== 'food' || c.n >= limit('food')) ? 'Your hands are full' : E('Pick the berries')); else if (u.k === 'person') out.push(E(u.v.wish ? (c?.r === u.v.wish.r && c.n >= u.v.wish.n ? `Give ${u.v.name} ${count(c.r, u.v.wish.n)}` : `Talk to ${u.v.name}, who wants ${count(u.v.wish.r, u.v.wish.n)}`) : `Talk to ${u.v.name}`));
     else if (u.k === 'pile' || u.k === 'store') { const r = u.k === 'pile' ? u.r : wanted(); if (c) out.push(E(`Put down ${count(c.r, c.n)}`)); else if (r && G.stock[r]) out.push(E(`Take ${PLURAL[r]}`)); else out.push(u.k === 'pile' ? `The ${u.r} pile is empty` : 'Nothing to fetch'); }
     else if (u.k === 'bench') { if (c?.r === 'log') out.push(E(`Put ${count('log', c.n)} on the bench`)); else if (G.bench || G.stock.log) out.push(E('Hold to saw planks')); else out.push('Bring logs here to saw into planks'); }
-    else if (u.k === 'tent' && bedtime()) out.push(E('Sleep until morning')); else if (u.k === 'home') { const bad = S.upgradeProblem(u.b), up = BP[u.b.type].up; if (bedtime() && G.hour >= 19) out.push(E('Sleep until morning')); else if (up && G.tier >= 1) out.push(bad ? `${BP[up].name}: ${bad.toLowerCase()}` : E(`Rebuild as a ${BP[up].name.toLowerCase()}${BP[up].coins ? ` for ${BP[up].coins} coins` : ''}`)); }
+    else if (u.k === 'tent' && bedtime()) out.push(E('Sleep until morning')); else if (u.k === 'home') out.push(E(G.homeId === u.b.id ? (bedtime() ? 'Go home to bed' : 'Your home') : u.b.let ? 'See to this home' : 'Rent out this home')); else if (u.k === 'gig') { const bad = gigProblem(u.g); out.push(bad ? `${GIGS[u.g].name}: ${bad}` : E(GIGS[u.g].name)); }
   }
   if (h && !h.b?.done) { if (h.k === 'tree') out.push(L('Chop')); else if (h.k === 'rock') out.push(L('Break stone')); else { const w = h.p.pieces[Math.min(h.b.n[h.p.i], h.p.pieces.length - 1)].r, g = S.currentStage(h.b); if (h.b.loose) out.push(L('Nail it down')); else if (c?.r === w) out.push(L(`${g.name}`)); else if (!(u && u.k !== 'home')) out.push(`${g.name}: bring ${PLURAL[w]} (${h.p.pieces.length - h.b.n[h.p.i]} for this part)`); } }
   return out.slice(0, 2).join('<br>');
@@ -80,16 +83,32 @@ function giveCarry(r, n) { P.carry = P.carry ? { r, n: P.carry.n + n } : { r, n 
 function putAway() { const c = P.carry, left = S.addStock(c.r, c.n); if (left === c.n) { toast(`The ${c.r} pile is full. A storehouse makes more room.`); play('no'); return; } P.carry = left ? { r: c.r, n: left } : null; play('put'); }
 function use() {
   if (plan) return; const u = tgt.use, c = P.carry; if (!u) return;
-  if (u.k === 'item') { if (c && (c.r !== u.t.r || c.n >= CARRY[c.r])) return play('no'); G.items.splice(G.items.indexOf(u.t), 1); giveCarry(u.t.r, 1); }
-  else if (u.k === 'bush') { if (c && (c.r !== 'food' || c.n >= CARRY.food)) return play('no'); S.pickBush(u.b); giveCarry('food', Math.min(3, CARRY.food - (c?.n || 0))); } else if (u.k === 'person') { u.v.ang = Math.atan2(P.x - u.v.x, P.z - u.v.z); show('people', u.v.id); }
-  else if (u.k === 'pile' || u.k === 'store') { if (c) return putAway(); const r = u.k === 'pile' ? u.r : wanted(), n = Math.min(CARRY[r] || 0, G.stock[r] || 0); if (!n) return play('no'); G.stock[r] -= n; giveCarry(r, n); }
-  else if (u.k === 'bench' && c?.r === 'log') { G.bench += c.n; P.carry = null; play('put'); input.use = false; } else if ((u.k === 'tent' || u.k === 'home' && G.hour >= 19) && bedtime()) { asleep = 1; play('hello'); } else if (u.k === 'home') { if (S.upgradeProblem(u.b)) return play('no'); S.upgrade(u.b); play('put'); }
+  if (u.k === 'item') { if (c && (c.r !== u.t.r || c.n >= limit(c.r))) return play('no'); G.items.splice(G.items.indexOf(u.t), 1); giveCarry(u.t.r, 1); }
+  else if (u.k === 'bush') { if (c && (c.r !== 'food' || c.n >= limit('food'))) return play('no'); S.pickBush(u.b); giveCarry('food', Math.min(3 + Math.floor(lvl(G.me, 'farming') / 12), limit('food') - (c?.n || 0))); S.gain('farming', 2); } else if (u.k === 'person') { u.v.ang = Math.atan2(P.x - u.v.x, P.z - u.v.z); if (u.v.wish && c?.r === u.v.wish.r && c.n >= u.v.wish.n) handOver(u.v); else show('people', u.v.id); }
+  else if (u.k === 'pile' || u.k === 'store') { if (c) return putAway(); const r = u.k === 'pile' ? u.r : wanted(), n = Math.min(r ? limit(r) : 0, G.stock[r] || 0); if (!n) return play('no'); G.stock[r] -= n; giveCarry(r, n); }
+  else if (u.k === 'bench' && c?.r === 'log') { G.bench += c.n; P.carry = null; play('put'); input.use = false; } else if (u.k === 'tent' && bedtime()) goSleep(false); else if (u.k === 'home') { if (G.homeId === u.b.id && bedtime()) goSleep(true); else show('home', u.b); } else if (u.k === 'gig') startGig(u.g);
+}
+function goSleep(home) { asleep = 1; G.bedAt = home; play('hello'); }
+function handOver(v) { const w = v.wish, pay = S.grant(v, P.carry); if (!pay) return play('no'); P.carry = P.carry.n > w.n ? { r: P.carry.r, n: P.carry.n - w.n } : null; toast(`${v.name} pays you ${pay} coins for the ${PLURAL[w.r]}`); }
+// ---------- paid work: stop the marker in the yellow ----------
+const gigProblem = g => { const d = GIGS[g]; for (const r in d.uses || {}) if (G.stock[r] < d.uses[r]) return `needs ${PLURAL[r]} in the pile`; return d.gives && G.stock[d.gives] >= S.capacity() ? `the ${d.gives} pile is full` : g === 'block' && !G.people.length ? 'nobody here to buy it yet' : ''; };
+function aimGig() { const d = GIGS[gig.g], l = lvl(G.me, d.skill); gig.w = 0.15 + l * 0.0013; gig.z = d.fill ? 0.55 + Math.random() * (0.42 - gig.w) : 0.05 + Math.random() * (0.9 - gig.w); gig.t = 0; gig.v = (d.fill ? 0.62 : 0.85) + Math.min(gig.run, 12) * 0.05; gig.d = d.fill || Math.random() < 0.5 ? 0 : 1; }
+function startGig(g) { const bad = gigProblem(g); if (bad) { toast(`${GIGS[g].name}: ${bad}`); return play('no'); } gig = { g, run: 0, sum: 0, got: 0, held: true, rest: 0, note: '', good: 0 }; aimGig(); play('put'); }
+function stopGig() { if (!gig) return; const d = GIGS[gig.g]; if (gig.got) toast(`${d.name}: ${d.coins ? `${gig.got} coin${gig.got === 1 ? '' : 's'} earned` : `${count(d.gives, gig.got)} for the pile`}`); gig = null; input.hit = input.use = false; }
+const gigPos = () => { if (GIGS[gig.g].fill) return Math.min(1, gig.t); const p = (gig.t + gig.d) % 2; return p < 1 ? p : 2 - p; };
+function workGig(dt) {
+  const d = GIGS[gig.g], down = input.hit || input.use || K.Space; input.usePress = false; if (gig.rest > 0) { gig.rest -= dt; if (gig.rest <= 0) { const bad = gigProblem(gig.g); if (bad) { toast(`${d.name}: ${bad}`); return stopGig(); } aimGig(); } gig.held = down; return; }
+  gig.t += dt * gig.v; const p = gigPos(), late = d.fill && gig.t > 1;
+  if (down && !gig.held || late) { const off = Math.abs(p - gig.z - gig.w / 2) / (gig.w / 2), hit = !late && off <= 1, best = hit && off < 0.36; gig.p = p; gig.rest = 0.42; gig.good = hit ? best ? 2 : 1 : -1; if (d.tool) swing = { t: 0, h: null, len: 0.45, done: false };
+    if (hit) { gig.run++; const l = lvl(G.me, d.skill), n = (d.coins || d.n) * (best ? 1.5 : 1) * (1 + Math.min(gig.run, 12) * 0.08) * (1 + (l - 1) * 0.01); gig.sum += n; for (const r in d.uses || {}) G.stock[r] -= d.uses[r]; const whole = Math.floor(gig.sum); gig.sum -= whole; gig.got += whole; if (d.coins) G.coins += whole; else S.addStock(d.gives, whole); S.gain(d.skill, best ? 2.4 : 1.6); play(d.sound); if (d.coins && whole && d.sound !== 'coin') play('coin', 0.5); burst(eye.x + dir.x * 1.6, eye.y + dir.y * 1.6 - 0.2, eye.z + dir.z * 1.6, best ? 10 : 5, { fish: 0x9fd4e0, tavern: 0xf4e0a0, block: 0xe8c890, smith: 0xff9a30, kiln: 0xff9a30 }[gig.g] || 0xffd54a, 2.2, 0.05); }
+    else { gig.run = 0; play('no'); } }
+  gig.held = down;
 }
 function strike() { // the moment the tool lands
   const h = swing.h, face = Math.atan2(dir.x, dir.z); if (!h) return;
-  if (h.k === 'tree') S.hitTree(h.t, face, has15() ? 1.5 : 1); else if (h.k === 'rock') { const n = S.hitRock(h.r); for (let i = 0; i < n; i++) S.dropItem('stone', h.r.x - Math.sin(face) * 1.5 + (Math.random() - 0.5), h.r.z - Math.cos(face) * 1.5 + (Math.random() - 0.5)); }
+  if (h.k === 'tree') { S.hitTree(h.t, face, (has15() ? 1.5 : 1) * (1 + (lvl(G.me, 'woodcutting') - 1) * 0.02)); S.gain('woodcutting', 1); } else if (h.k === 'rock') { const n = S.hitRock(h.r, 1 + (lvl(G.me, 'mining') - 1) * 0.02); S.gain('mining', 1.5); for (let i = 0; i < n; i++) S.dropItem('stone', h.r.x - Math.sin(face) * 1.5 + (Math.random() - 0.5), h.r.z - Math.cos(face) * 1.5 + (Math.random() - 0.5)); }
   else if (h.k === 'site') { const { b, p } = h; if (b.done || !G.buildings.includes(b)) return; const q = S.piecePos(b, p, b.loose ? b.n[p.i] - 1 : b.n[p.i]);
-    if (b.loose) { if (b.loose === p.i + 1) { S.nailPiece(b, p); S.cue('hammer', q); } } else if (p.pieces[b.n[p.i]] && P.carry?.r === p.pieces[b.n[p.i]].r) { S.putPiece(b, p, !has15()); S.cue(has15() ? 'hammer' : 'put', q); if (--P.carry.n < 1) P.carry = null; } else play('no', 0.7); }
+    if (b.loose) { if (b.loose === p.i + 1) { S.gain('building', 0.5); S.nailPiece(b, p); S.cue('hammer', q); } } else if (p.pieces[b.n[p.i]] && P.carry?.r === p.pieces[b.n[p.i]].r) { const one = has15() || lvl(G.me, 'building') >= 40; S.gain('building', one ? 1.5 : 1); S.putPiece(b, p, !one); S.cue(one ? 'hammer' : 'put', q); if (--P.carry.n < 1) P.carry = null; } else play('no', 0.7); }
 }
 const has15 = () => S.has('smith');
 function drop() { const c = P.carry; if (!c) return; for (let i = 0; i < c.n; i++) S.dropItem(c.r, P.x + dir.x * 1.6 + (i % 3 - 1) * 0.3, P.z + dir.z * 1.6 + (i / 3 | 0) * 0.3, P.yaw); P.carry = null; play('put'); }
@@ -102,7 +121,8 @@ let locked = false, dragLook = false, drag = null; const canvas = $('view');
 function lock() { if (ui.touch || dragLook) return; try { const p = canvas.requestPointerLock(); p?.catch?.(() => { if (!lock.ever) dragLook = true; }); } catch { dragLook = true; } }
 document.addEventListener('pointerlockerror', () => { if (!lock.ever) dragLook = true; });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (locked) lock.ever = true; else { input.hit = input.use = false; if (playing && !ui.panel) open('pause'); } });
-function show(name, data) { if (!playing) return; input.hit = input.use = input.usePress = false; for (const k in K) K[k] = false; cancelPlan(); open(name, data); if (locked) document.exitPointerLock(); }
+function show(name, data) { if (!playing) return; stopGig(); input.hit = input.use = input.usePress = false; for (const k in K) K[k] = false; cancelPlan(); open(name, data); if (locked) document.exitPointerLock(); }
+ui.onHand = v => { close(); handOver(v); }; ui.carry = () => P.carry; ui.onSleep = () => { close(); goSleep(true); };
 ui.onClose = () => { if (playing) lock(); }; ui.onBuild = t => { plan = { type: t, r: Math.round((P.yaw + Math.PI) / (Math.PI / 2) + 6) % 4, n: [], tint: 0 }; $('planBtns').hidden = !ui.touch; };
 ui.onSet = (k, v) => { ui[k] = v; if (k === 'vol') setVolume(v); if (k === 'q') { scale = 1; quality(); } store.set(KEY + '-set', JSON.stringify({ look: ui.look, vol: ui.vol, q: ui.q })); };
 let wiped = false; const snapshot = () => { G.player = { x: +P.x.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), carry: P.carry }; return JSON.stringify(S.save()); }, keep = () => { if (playing && !wiped) store.set(KEY, snapshot()); };
@@ -113,9 +133,9 @@ canvas.addEventListener('mousedown', e => { if (!playing || ui.panel || ui.touch
 addEventListener('mouseup', () => { if (drag && plan && drag.d < 8) placePlan(); drag = null; input.hit = false; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { if (plan && !ui.panel) plan.r = (plan.r + (e.deltaY > 0 ? 1 : 3)) % 4; }, { passive: true });
 addEventListener('keydown', e => {
-  if (e.target.matches?.('textarea,input,select')) return; const c = e.code; if (ui.panel) { if (c === 'Escape' || (c === 'KeyB' && ui.panel === 'build') || (c === 'KeyP' && ui.panel === 'people')) { e.preventDefault(); close(); } return; } if (!playing) return;
-  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault(); if (e.repeat) return; K[c] = true;
-  if (c === 'KeyE') { input.usePress = true; input.use = true; } if (c === 'KeyF') { if (plan) placePlan(); else input.hit = true; } if (c === 'KeyG') drop(); if (c === 'KeyR' && plan) plan.r = (plan.r + 1) % 4; if (c === 'KeyB') plan ? cancelPlan() : show('build'); if (c === 'KeyP' || c === 'Tab') show('people'); if (c === 'Escape') plan ? cancelPlan() : show('pause');
+  if (e.target.matches?.('textarea,input,select')) return; const c = e.code; if (ui.panel) { if (c === 'Escape' || (c === 'KeyB' && ui.panel === 'build') || (c === 'KeyP' && ui.panel === 'people') || (c === 'KeyK' && ui.panel === 'skills')) { e.preventDefault(); close(); } return; } if (!playing) return;
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault(); if (e.repeat) return; K[c] = true; if (gig && ['KeyG', 'Escape', 'KeyB', 'KeyP', 'KeyK'].includes(c)) { stopGig(); if (c === 'KeyG' || c === 'Escape') return; }
+  if (c === 'KeyE') { input.usePress = true; input.use = true; } if (c === 'KeyF') { if (plan) placePlan(); else input.hit = true; } if (c === 'KeyG') drop(); if (c === 'KeyR' && plan) plan.r = (plan.r + 1) % 4; if (c === 'KeyB') plan ? cancelPlan() : show('build'); if (c === 'KeyP' || c === 'Tab') show('people'); if (c === 'KeyK') show('skills'); if (c === 'Escape') plan ? cancelPlan() : show('pause');
 });
 addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyE') input.use = false; if (e.code === 'KeyF') input.hit = false; }); addEventListener('blur', () => { for (const k in K) K[k] = false; input.hit = input.use = false; });
 // touch
@@ -123,14 +143,14 @@ const touches = {}; canvas.addEventListener('touchstart', e => { e.preventDefaul
 canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!playing || ui.panel) return; for (const t of e.changedTouches) { const o = touches[t.identifier]; if (!o) continue; if (o.move) { const dx = t.clientX - o.sx, dy = t.clientY - o.sy, l = Math.hypot(dx, dy) || 1, k = Math.min(1, l / 55); input.mx = dx / l * k; input.mz = dy / l * k; input.run = l > 85; const s = $('stick'); s.hidden = false; s.style.transform = `translate(${o.sx - 55}px,${o.sy - 55}px)`; s.firstElementChild.style.transform = `translate(${dx / l * k * 38}px,${dy / l * k * 38}px)`; } else look(t.clientX - o.x, t.clientY - o.y, 0.0055); o.x = t.clientX; o.y = t.clientY; } }, { passive: false });
 for (const n of ['touchend', 'touchcancel']) canvas.addEventListener(n, e => { for (const t of e.changedTouches) { if (touches[t.identifier]?.move) { input.mx = input.mz = 0; input.run = false; $('stick').hidden = true; } delete touches[t.identifier]; } });
 const btn = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (playing && !ui.panel) down(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => up?.()); };
-btn('bHit', () => plan ? placePlan() : (input.hit = true), () => { input.hit = false; }); btn('bUse', () => { input.usePress = input.use = true; }, () => { input.use = false; }); btn('bJump', () => { K.Space = true; }, () => { K.Space = false; }); btn('bDrop', drop); btn('bPull', () => { K.KeyX = true; }, () => { K.KeyX = false; }); btn('bTurn', () => { if (plan) plan.r = (plan.r + 1) % 4; }); btn('bCancel', cancelPlan);
-$('bBuild').onclick = () => show('build'); $('bPeople').onclick = () => show('people'); $('bPause').onclick = () => show('pause');
+btn('bHit', () => plan ? placePlan() : (input.hit = true), () => { input.hit = false; }); btn('bUse', () => { input.usePress = input.use = true; }, () => { input.use = false; }); btn('bJump', () => { K.Space = true; }, () => { K.Space = false; }); btn('bDrop', drop); btn('bStop', stopGig); btn('bPull', () => { K.KeyX = true; }, () => { K.KeyX = false; }); btn('bTurn', () => { if (plan) plan.r = (plan.r + 1) % 4; }); btn('bCancel', cancelPlan);
+$('bBuild').onclick = () => show('build'); $('bPeople').onclick = () => show('people'); $('bSkills').onclick = () => show('skills'); $('bPause').onclick = () => show('pause');
 // controller
 let padWas = []; function pad() {
   const g = [...(navigator.getGamepads?.() || [])].find(g => g?.mapping === 'standard'); if (!g) return null; const b = g.buttons.map(b => b.pressed), was = padWas, hit = i => b[i] && !was[i], end = i => !b[i] && was[i]; padWas = b; const dz = v => Math.abs(v) < 0.16 ? 0 : v;
   if (!playing) { if (hit(0) || hit(9)) start(); return null; }
   if (ui.panel) { const f = [...$('panel').querySelectorAll('button:not([disabled]),select,input')], i = f.indexOf(document.activeElement), d = hit(13) || hit(15) ? 1 : hit(12) || hit(14) ? -1 : 0; if (d && f.length) f[(i + d + f.length) % f.length].focus(); if (hit(0)) { const a = document.activeElement; if (a?.tagName === 'SELECT') { do a.selectedIndex = (a.selectedIndex + 1) % a.options.length; while (a.selectedOptions[0].disabled); a.dispatchEvent(new Event('change', { bubbles: true })); } else if ($('panel').contains(a)) a.click(); } if (hit(1) || hit(9)) close(); return null; }
-  look(dz(g.axes[2]) * 16, dz(g.axes[3]) * 12, 0.0026); if (hit(7) || hit(2)) plan ? placePlan() : (input.hit = true); if (end(7) || end(2)) input.hit = false; if (hit(0)) K.Space = true; if (end(0)) K.Space = false; if (hit(5)) { if (plan) plan.r = (plan.r + 1) % 4; else input.usePress = input.use = true; } if (end(5)) input.use = false; if (hit(1)) plan ? cancelPlan() : drop(); if (hit(13)) K.KeyX = true; if (end(13)) K.KeyX = false; if (hit(3)) show('build'); if (hit(8)) show('people'); if (hit(9)) show('pause'); return { x: dz(g.axes[0]), z: dz(g.axes[1]), run: b[10] || b[6] };
+  look(dz(g.axes[2]) * 16, dz(g.axes[3]) * 12, 0.0026); if (hit(7) || hit(2)) plan ? placePlan() : (input.hit = true); if (end(7) || end(2)) input.hit = false; if (hit(0)) K.Space = true; if (end(0)) K.Space = false; if (hit(5)) { if (plan) plan.r = (plan.r + 1) % 4; else input.usePress = input.use = true; } if (end(5)) input.use = false; if (hit(1)) gig ? stopGig() : plan ? cancelPlan() : drop(); if (hit(12)) show('skills'); if (hit(13)) K.KeyX = true; if (end(13)) K.KeyX = false; if (hit(3)) show('build'); if (hit(8)) show('people'); if (hit(9)) show('pause'); return { x: dz(g.axes[0]), z: dz(g.axes[1]), run: b[10] || b[6] };
 }
 function start() { if (playing) return; playing = true; $('start').hidden = true; $('hud').hidden = false; startAudio(); lock(); if (!saved) toast('You have a tent, an axe and a workbench. Everything else, you build.'); }
 $('startBtn').onclick = start; $('startKeys').innerHTML = keys(); if (saved) { $('startBtn').textContent = 'Carry on'; $('startInfo').textContent = `Day ${G.day}, ${G.people.length} ${G.people.length === 1 ? 'person' : 'people'}, ${G.buildings.length} building${G.buildings.length === 1 ? '' : 's'}`; }
@@ -138,22 +158,24 @@ $('startBtn').onclick = start; $('startKeys').innerHTML = keys(); if (saved) { $
 // ---------- every frame ----------
 function movePlayer(dt, gp) {
   let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + input.mx + (gp?.x || 0), mz = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0) + input.mz + (gp?.z || 0); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  const heavy = P.carry && (P.carry.r === 'log' || P.carry.r === 'stone') ? 0.86 : 1, sp = (K.ShiftLeft || K.ShiftRight || input.run || gp?.run ? 7 : 4.3) * heavy, s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = 1 - Math.exp(-dt * 12);
+  const heavy = P.carry && (P.carry.r === 'log' || P.carry.r === 'stone') ? Math.min(1, 0.86 + lvl(G.me, 'strength') * 0.002) : 1, sp = (K.ShiftLeft || K.ShiftRight || input.run || gp?.run ? 7 : 4.3) * heavy * paceScale(lvl(G.me, 'athletics')), s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = 1 - Math.exp(-dt * 12);
   P.vx = lerp(P.vx, (mx * c + mz * s) * sp, k); P.vz = lerp(P.vz, (mz * c - mx * s) * sp, k); const o = { x: P.x + P.vx * dt, z: P.z + P.vz * dt }; S.pushOut(o, 0.32);
   for (const t of W.trees) if (t.state === 0 || t.state === 1) { const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz), r = 0.6 * t.s; if (d < r && d > 0.001) { o.x = t.x + dx / d * r; o.z = t.z + dz / d * r; } } for (const t of W.rocks) if (t.left > 0) { const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz), r = t.s * (0.45 + 0.55 * t.left / 14) + 0.25; if (d < r && d > 0.001) { o.x = t.x + dx / d * r; o.z = t.z + dz / d * r; } }
-  const e = Math.hypot(o.x, o.z); if (e > EDGE) { o.x *= EDGE / e; o.z *= EDGE / e; } if (heightAt(o.x, o.z) < WATER - 0.7 && heightAt(o.x, o.z) < heightAt(P.x, P.z)) { o.x = P.x; o.z = P.z; }
-  const moved = Math.hypot(o.x - P.x, o.z - P.z); P.x = o.x; P.z = o.z; const g = S.floorAt(P.x, P.z); if (!P.air && K.Space) { P.vy = 4.8; P.air = true; } if (P.air) { P.vy -= 13 * dt; P.y += P.vy * dt; if (P.y <= g) { P.y = g; P.air = false; play('step', 1.6); } } else P.y = lerp(P.y, g, 1 - Math.exp(-dt * 18));
+  const e = Math.hypot(o.x, o.z); if (e > EDGE) { o.x *= EDGE / e; o.z *= EDGE / e; } if (S.floorAt(o.x, o.z) < WATER - 0.7 && heightAt(o.x, o.z) < heightAt(P.x, P.z)) { o.x = P.x; o.z = P.z; }
+  const moved = Math.hypot(o.x - P.x, o.z - P.z); P.x = o.x; P.z = o.z; if (moved > 0.001) { const run = Math.hypot(P.vx, P.vz) > 5.2; S.gain('athletics', moved * (run ? 0.05 : 0.012)); if (P.carry) S.gain('strength', moved * 0.13 * Math.min(1, P.carry.n / limit(P.carry.r)) * ({ log: 1, stone: 1, brick: 0.9, plank: 0.8 }[P.carry.r] || 0.4)); }
+  const g = S.floorAt(P.x, P.z); if (!P.air && K.Space) { P.vy = 4.8; P.air = true; } if (P.air) { P.vy -= 13 * dt; P.y += P.vy * dt; if (P.y <= g) { P.y = g; P.air = false; play('step', 1.6); } } else P.y = lerp(P.y, g, 1 - Math.exp(-dt * 18));
   if (!P.air && moved > 0.004) { const b = P.bob; P.bob += moved * 1.9; if (Math.floor(b / Math.PI) !== Math.floor(P.bob / Math.PI)) play('step'); }
 }
 function act(dt) {
+  if (gig) workGig(dt);
   if (input.usePress) { input.usePress = false; use(); } const u = tgt.use; let bar = 0;
-  const sawing = (input.use || input.hit && !tgt.hit) && u?.k === 'bench' && P.carry?.r !== 'log' && (G.bench || G.stock.log);
-  if (sawing) { const b = sawT; sawT += dt * (has15() ? 1.5 : 1) / 2.8; bar = Math.min(1, sawT); if (Math.floor(b * 6) !== Math.floor(sawT * 6)) S.cue('saw', { x: BENCH.x, y: heightAt(BENCH.x, BENCH.z) + 1.05, z: BENCH.z }); if (sawT >= 1) { sawT = 0; if (G.stock.plank + 4 > S.capacity()) { toast('The plank pile is full'); input.use = input.hit = false; } else { if (G.bench) G.bench--; else G.stock.log--; S.addStock('plank', 4); G.stats.sawn = (G.stats.sawn || 0) + 1; play('put'); } } } else sawT = Math.max(0, sawT - dt);
+  const sawing = !gig && (input.use || input.hit && !tgt.hit) && u?.k === 'bench' && P.carry?.r !== 'log' && (G.bench || G.stock.log);
+  if (sawing) { const b = sawT; sawT += dt * (has15() ? 1.5 : 1) * (1 + (lvl(G.me, 'sawing') - 1) * 0.015) / 2.8; bar = Math.min(1, sawT); if (Math.floor(b * 6) !== Math.floor(sawT * 6)) S.cue('saw', { x: BENCH.x, y: heightAt(BENCH.x, BENCH.z) + 1.05, z: BENCH.z }); if (sawT >= 1) { sawT = 0; if (G.stock.plank + 4 > S.capacity()) { toast('The plank pile is full'); input.use = input.hit = false; } else { if (G.bench) G.bench--; else G.stock.log--; { const five = Math.random() * 100 < lvl(G.me, 'sawing') - 1; S.addStock('plank', five ? 5 : 4); S.gain('sawing', 2.5); } G.stats.sawn = (G.stats.sawn || 0) + 1; play('put'); } } } else sawT = Math.max(0, sawT - dt);
   const s = tgt.site || (u?.k === 'home' ? u.b : null) || (K.KeyX ? G.buildings.find(b => { const [w, d] = S.dims(b.type, b.r), x = eye.x + dir.x * 2.5, z = eye.z + dir.z * 2.5; return Math.abs(b.x - x) < w + 0.3 && Math.abs(b.z - z) < d + 0.3; }) : null);
   if (K.KeyX && s && !plan) { if (G.people.some(v => v.home === s.id)) { if (!pullT) toast('People live here'); pullT = 0.01; } else { pullT += dt / 1.6; bar = Math.min(1, pullT); if (pullT >= 1) { pullT = 0; K.KeyX = false; S.pullDown(s); toast('Pulled down. The materials are back in the piles.'); play('thud', 0.7); } } } else pullT = 0;
-  if (!swing && input.hit && !plan && !sawing) swing = { t: 0, h: tgt.hit, len: tgt.hit?.k === 'site' ? 0.36 : 0.62, done: false };
-  if (swing) { swing.t += dt * (has15() ? 1.35 : 1) / swing.len; if (!swing.done && swing.t > 0.45) { swing.done = true; strike(); } if (swing.t >= 1) swing = null; }
-  const h = swing?.h || tgt.hit, name = sawing ? 'saw' : h?.k === 'site' ? 'hammer' : h?.k === 'rock' ? 'pick' : 'axe'; for (const n of ['axe', 'hammer', 'pick', 'saw']) tools[n].visible = n === name;
+  if (!swing && input.hit && !plan && !sawing && !gig) swing = { t: 0, h: tgt.hit, len: tgt.hit?.k === 'site' ? 0.36 : 0.62, done: false };
+  if (swing) { swing.t += dt * (has15() ? 1.35 : 1) * (1 + (swing.h?.k === 'site' ? lvl(G.me, 'building') - 1 : 0) * 0.01) / swing.len; if (!swing.done && swing.t > 0.45) { swing.done = true; strike(); } if (swing.t >= 1) swing = null; }
+  const h = swing?.h || tgt.hit, name = gig ? GIGS[gig.g].tool : sawing ? 'saw' : h?.k === 'site' ? 'hammer' : h?.k === 'rock' ? 'pick' : 'axe'; for (const n of ['axe', 'hammer', 'pick', 'saw']) tools[n].visible = n === name;
   const t = swing ? swing.t : 0, a = t < 0.45 ? Math.sin(t / 0.45 * Math.PI * 0.5) : 1 - smooth(0.45, 1, t), back = t && t < 0.25 ? Math.sin(t / 0.25 * Math.PI) * 0.35 : 0, bx = Math.sin(P.bob) * 0.012, by = -Math.abs(Math.cos(P.bob)) * 0.014, nar = cam.aspect < 1 ? 0.6 : 1;
   if (sawing) { tools.hand.position.set(0.2 * nar, -0.3, -0.5 + Math.sin(sawT * Math.PI * 12) * 0.13); tools.hand.rotation.set(-0.35, 0.12, 0); } else { tools.hand.position.set((0.34 - a * 0.16) * nar + bx, -0.33 + by + back * 0.3 - a * 0.02, -0.62 - a * 0.2); tools.hand.rotation.set(-0.15 + back - a * 1.15, 0.15 + a * 0.35, a * (name === 'axe' ? 0.55 : 0.1)); }
   drawLoad(); tools.load.position.set(-0.5 * nar + bx, -0.4 + by, -0.62); tools.load.rotation.set(0.1, 0.12, 0); return bar;
@@ -169,14 +191,14 @@ function frame(ms) {
 function tick(dt) {
   clock += dt; wind.value = clock; const gp = pad(); let bar = 0;
   if (playing && !ui.panel) {
-    if (asleep) { asleep += dt; dark = asleep < 2 ? Math.min(1, asleep - 1) : Math.max(0, 3.4 - asleep); if (asleep >= 2 && !G.slept) { G.slept = 1; S.sleep(); } if (asleep > 3.4) { asleep = 0; dark = 0; G.slept = 0; keep(); } $('fade').style.opacity = dark; } else movePlayer(dt, gp); S.step(dt);
+    if (asleep) { asleep += dt; dark = asleep < 2 ? Math.min(1, asleep - 1) : Math.max(0, 3.4 - asleep); if (asleep >= 2 && !G.slept) { G.slept = 1; S.sleep(); G.rested = !!G.bedAt; if (G.rested) toast('A good night in your own bed. You learn a quarter faster today.'); } if (asleep > 3.4) { asleep = 0; dark = 0; G.slept = 0; keep(); } $('fade').style.opacity = dark; } else { const mv = K.KeyW || K.KeyA || K.KeyS || K.KeyD || K.ArrowUp || K.ArrowDown || K.ArrowLeft || K.ArrowRight || Math.hypot(input.mx, input.mz) > 0.5 || Math.hypot(gp?.x || 0, gp?.z || 0) > 0.5; if (gig && mv) stopGig(); if (!gig) movePlayer(dt, gp); } S.step(dt);
   } else if (!playing) { const a = clock * 0.04 + 0.6; P.sx = 3 + Math.sin(a) * 15; P.sz = Math.cos(a) * 15; }
   if (playing) { cam.position.set(P.x, P.y + 1.65 + Math.sin(P.bob * 2) * 0.02, P.z); cam.rotation.set(P.pitch, P.yaw, 0); } else { cam.position.set(P.sx, Math.max(heightAt(P.sx, P.sz), 0) + 3.2, P.sz); cam.lookAt(1, cam.aspect < 1 ? -7 : 2.6, 0); } cam.updateMatrixWorld(); eye.copy(cam.position); cam.getWorldDirection(dir);
   tools.hand.visible = tools.load.visible = playing;
-  if (playing) { findTargets(); if (plan) planSpot(); if (!ui.panel && !asleep) bar = act(dt); cues(); if (plan) ghostBuilding(plan, !plan.bad); else if (tgt.site) ghostSite(tgt.site, tgt.hit?.k === 'site' ? tgt.hit.p : null); for (const b of G.buildings) if (!b.done && b !== tgt.site && Math.hypot(b.x - eye.x, b.z - eye.z) < 40 && !b.n.some(Boolean)) ghostSite(b, null); hud(P, P.carry, ui.panel ? '' : promptText(), bar, cam, V); $('bPull').hidden = !!P.carry || !!plan || !tgt.site;
+  if (playing) { findTargets(); if (plan) planSpot(); if (!ui.panel && !asleep) bar = act(dt); cues(); if (plan) ghostBuilding(plan, !plan.bad); else if (tgt.site) ghostSite(tgt.site, tgt.hit?.k === 'site' ? tgt.hit.p : null); for (const b of G.buildings) if (!b.done && b !== tgt.site && Math.hypot(b.x - eye.x, b.z - eye.z) < 40 && !b.n.some(Boolean)) ghostSite(b, null); hud(P, P.carry, ui.panel ? '' : promptText(), bar, cam, V, gig && { ...gig, x: gig.rest > 0 ? gig.p : gigPos(), d: GIGS[gig.g] }); $('bPull').hidden = !!P.carry || !!plan || !tgt.site;
     if ((saveT += dt) > 12) { saveT = 0; keep(); } if ((birdT -= dt) < 0) { birdT = 3 + Math.random() * 8; play(night.value > 0.5 ? 'owl' : 'bird'); } }
   night.value = updateSky(G.hour, eye, clock); drawScene(dt, clock, eye);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); }); addEventListener('pagehide', keep);
-window.game = { G, P, S, W, input, K, ui, tick, show, close, start, look, get tgt() { return tgt; }, get plan() { return plan; }, placePlan, render: () => renderer.render(scene, cam), info: renderer.info };
+window.game = { get gig() { return gig; }, startGig, stopGig, gigPos, G, P, S, W, input, K, ui, tick, show, close, start, look, get tgt() { return tgt; }, get plan() { return plan; }, placePlan, render: () => renderer.render(scene, cam), info: renderer.info };
 $('loading').remove(); requestAnimationFrame(frame);

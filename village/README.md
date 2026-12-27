@@ -6,6 +6,9 @@ and the camp grows: homestead, hamlet, village, town, city.
 
 It runs in a web browser and has nothing to do with the Switch port in the rest of this repository.
 
+You and every villager get better at whatever you do. You rent out the homes you build, set the rent, furnish them, and
+earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
+
 ## Running it
 
 It needs a web server, because browsers don't load modules from `file://`:
@@ -23,6 +26,7 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 |---|---|
 | `js/blueprints.js` | Every building, piece by piece; the settlement sizes; the jobs. **Change costs, homes and unlocks here** |
 | `js/sim.js` | The rules: stock, building, days, food, rent, villagers and their work, saving |
+| `js/skills.js` | Skills and what they give, daily work and its pay, rents and furnishing |
 | `js/main.js` | The player: moving, carrying, chopping, sawing, nailing, and all controls |
 | `js/world.js` | The valley: ground, lake, trees, boulders, sky, day and night |
 | `js/scene.js` | Drawing people, goods, piles, building outlines, chips and the camp |
@@ -30,4 +34,4 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 | `js/gfx.js`, `js/audio.js` | Textures and sounds, all made in code |
 
 Numbers worth knowing: a tree takes 6 hits and gives 3 logs, a log gives 4 planks (`act` in `main.js`), carrying limits
-are `CARRY` in `sim.js`, and the length of a day is in `step` in `sim.js`.
+start at `CARRY` in `sim.js` and grow with strength, and the length of a day is in `step` in `sim.js`.

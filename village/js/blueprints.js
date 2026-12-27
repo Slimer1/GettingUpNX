@@ -124,7 +124,7 @@ const ring = (n, r, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI 
 
 const HOUSE = { w: 6, d: 5 };
 export const BP = {
-  cabin: { name: 'Plank cabin', text: 'A log frame, board walls and two beds. Home for 2.', tier: 0, w: 6, d: 5, cap: 2, rent: 1, up: 'cottage',
+  cabin: { name: 'Plank cabin', text: 'A log frame, board walls and two beds. Home for 2.', tier: 0, w: 6, d: 5, cap: 2, rent: 2, up: 'cottage',
     make: () => house({ ...HOUSE, h: 2.4, row: 0.3, res: 'plank', mat: 'plank', rise: 1.7, windows: { left: [0], right: [0] }, beds: 2 }) },
   farm: { name: 'Farm plot', text: 'Work for 2 farmers, who grow steady food.', tier: 1, w: 10, d: 8, slots: ['farmer', 2],
     make: () => [stage('Fence the field', ...[-1, 1].map(s => part([0, 1].map(k => pc('log', ...[0, 1, 2].map(i => post('bark', 1, 0.14, -5 + (i + k * 3) * 2, 0, s * 4)), box('bark', 5, 0.1, 0.1, -2.5 + k * 5, 0.75, s * 4)))))), stage('Dig and plant the rows', ...crops())] },
@@ -138,10 +138,14 @@ export const BP = {
     make: () => [stage('Set the posts', part([-1, 0, 1].flatMap(a => [-1, 1].map(b => pc('log', post('bark', 2.9, 0.26, a * 3.7, 0, b * 2.2)))))),
       stage('Put on the roof', part([pc('log', box('bark', 8, 0.22, 0.22, 0, 2.85, 2.2)), pc('log', box('bark', 8, 0.22, 0.22, 0, 2.85, -2.2))]), ...roof(8, 4.6, 2.85, 1.6, 7, 'plank', 'shingle')),
       stage('Fit the saw bench', part([pc('plank', box('plank', 5, 0.12, 1.1, 0, 0.9, 0)), pc('plank', ...[-2, 0, 2].map(x => box('plank', 0.8, 0.1, 0.9, x, 0.45, 0, { rz: Q }))), pc('stone', box('metal', 1.1, 1.1, 0.03, 0.4, 1.05, 0), box('metal', 1.1, 1.1, 0.03, 0.4, 1.05, 0, { rz: 0.78 })), pc('log', box('bark', 2.4, 0.36, 0.36, -1.4, 1.14, 0))], [[-2.5, 2.5, -0.55, 0.55]]))] },
+  tavern: { name: 'Tavern', text: 'Ale and company. Everyone is happier, and you can earn coins behind the bar.', tier: 2, w: 8, d: 6, slots: ['innkeeper', 2],
+    make: () => house({ w: 8, d: 6, h: 2.7, row: 0.34, res: 'plank', mat: 'plank', rise: 2.3, windows: { front: [-2.6, 2.6], left: [0], right: [0] }, doorW: 1.4, chimney: 'stone',
+      extra: stage('Fit out the bar', part([pc('plank', box('plank', 4.4, 1, 0.12, -1, 0.7, -1.1), box('plank', 4.6, 0.09, 0.7, -1, 1.24, -1.2)), pc('log', ...[-2.6, -1.6, -0.6, 0.4].map(x => box('bark', 0.8, 0.75, 0.75, x, 0.62, -2.4, { ry: Q })))], [[-3.2, 1.2, -1.5, -0.95]]),
+        part([pc('plank', ...[-2.4, 2.4].flatMap(x => [box('plank', 1.3, 0.08, 0.9, x, 0.95, 1.4), box('plank', 0.7, 0.14, 0.14, x, 0.58, 1.4, { rz: Q }), box('plank', 1.2, 0.07, 0.3, x, 0.6, 2.2), box('plank', 1.2, 0.07, 0.3, x, 0.6, 0.6)])), pc('plank', box('plank', 1.1, 0.09, 0.09, -1.4, 2.6, 3.5, { ry: Q }), box('plank', 0.9, 0.6, 0.06, -1.4, 2.2, 3.6, { ry: Q, c: TINT }), box('glow', 0.2, 0.28, 0.2, 1.5, 2.3, 3.2))])) }) },
   quarry: { name: 'Quarry', text: 'A stone face that never runs out. Work for 4 masons.', tier: 2, w: 9, d: 8, slots: ['mason', 4],
     make: () => [stage('Open up the rock', part([0, 1, 2, 3].map(i => pc('plank', box('rock', 2.4, 1.6 + (i % 2) * 0.9, 2, -3.2 + i * 2.15, 0.7, -2.8, { ry: i * 0.2 - 0.3 }), box('rock', 1.8, 0.9, 1.3, -3 + i * 2, 0.3, -1.3, { ry: i })))), part([pc('plank', box('soil', 8.4, 0.08, 6, 0, 0.03, 0.6))])),
       stage('Raise the crane', part([pc('log', post('bark', 4.4, 0.28, 2.6, 0, 1)), pc('log', box('bark', 4.6, 0.2, 0.2, 1.1, 4, 1, { rz: -0.35 })), pc('plank', box('metal', 2.4, 0.04, 0.04, -0.9, 3.5, 1, { rz: Q }), box('stone', 0.8, 0.6, 0.7, -0.9, 2.1, 1))]))] },
-  cottage: { name: 'Stone cottage', text: 'Warm stone walls and a chimney. Home for 4.', tier: 2, w: 6, d: 5, cap: 4, rent: 2, up: 'townhouse',
+  cottage: { name: 'Stone cottage', text: 'Warm stone walls and a chimney. Home for 4.', tier: 2, w: 6, d: 5, cap: 4, rent: 4, up: 'townhouse',
     make: () => house({ ...HOUSE, h: 2.5, row: 0.42, thick: 0.24, res: 'stone', mat: 'stone', gres: 'plank', gmat: 'plaster', wallTint: 0, rise: 2.4, foundation: 1, chimney: 'stone', windows: { front: [-2, 2], back: [-1.5, 1.5], left: [0], right: [1.2] }, beds: 2 }) },
   lamp: { name: 'Street lantern', text: 'Lights the streets after dark.', tier: 2, w: 1, d: 1, small: 1, light: 2.6,
     make: () => [stage('Set the post', part([pc('log', post('bark', 2.5, 0.13, 0, 0, 0)), pc('plank', box('glow', 0.26, 0.36, 0.26, 0, 2.68, 0), box('metal', 0.42, 0.07, 0.42, 0, 2.9, 0), box('metal', 0.34, 0.05, 0.34, 0, 2.48, 0))], [[-0.1, 0.1, -0.1, 0.1]]))] },
@@ -155,7 +159,7 @@ export const BP = {
   kiln: { name: 'Brickworks', text: 'Fires stone and logs into bricks. Work for 4.', tier: 3, w: 7, d: 6, coins: 10, slots: ['brickmaker', 4],
     make: () => [stage('Build the kiln', ...[0, 1, 2, 3].map(j => part(ring(6, 1.75 - j * 0.32, (a, r) => pc('stone', box('brick', r * 1.17, 0.7, 0.5, -1 + Math.sin(a) * r, 0.35 + j * 0.68, -0.4 + Math.cos(a) * r, { ry: a }))), j ? [] : [[-2.9, 0.9, -2.3, 1.5]]))),
       stage('Raise the chimney', part([0, 1, 2, 3].map(i => pc('stone', box('brick', 0.8 - i * 0.06, 0.9, 0.8 - i * 0.06, -1, 3 + i * 0.88, -0.4)))), part([pc('plank', box('brick', 1.6, 0.8, 0.9, 2.5, 0.4, 0)), pc('plank', box('brick', 1.2, 0.6, 0.8, 2.5, 1.1, 0))], [[1.7, 3.3, -0.5, 0.5]]))] },
-  townhouse: { name: 'Brick townhouse', text: 'Three floors of brick. Home for 10, and it makes a street feel like a city.', tier: 4, w: 6, d: 5, cap: 10, rent: 4, coins: 20,
+  townhouse: { name: 'Brick townhouse', text: 'Three floors of brick. Home for 10, and it makes a street feel like a city.', tier: 4, w: 6, d: 5, cap: 10, rent: 7, coins: 20,
     make: () => house({ ...HOUSE, h: 2.6, row: 0.52, thick: 0.26, floors: 3, res: 'brick', mat: 'brick', wallTint: 1, rise: 2, foundation: 1, fb: 6, rres: 'brick', rmat: 'tile', chimney: 'brick', cornice: 1, windows: { front: [-2, 0, 2], back: [-1.6, 1.6], left: [0], right: [1.2] }, beds: 2 }) },
   hall: { name: 'Town hall', text: 'The seat of the council. A town needs one to become a city.', tier: 4, w: 13, d: 9, coins: 120,
     make: () => { const s = house({ w: 13, d: 8, h: 3.2, row: 0.53, thick: 0.3, floors: 2, res: 'stone', mat: 'stone', upper: ['brick', 'plaster'], gres: 'brick', gmat: 'plaster', rise: 2.8, gr: 6, foundation: 1, rres: 'brick', rmat: 'tile', chimney: 'stone', doorW: 1.6, windows: { front: [-5, -2.7, 0, 2.7, 5], back: [-4, 0, 4], left: [-2, 2], right: [2] } });
@@ -165,6 +169,12 @@ export const BP = {
       stage('Fit the clock', ...['front', 'back', 'left', 'right'].map(s => { const c = onSide(s, 4.6, 4.6, 0, 0.26), e = onSide(s, 4.6, 4.6, 0, 0.36); return part([pc('plank', box('glow', 2.4, 2.4, 0.1, c.x, 16.2, c.z, { ry: c.ry, c: 0xfff2cc }), box('metal', 0.9, 0.12, 0.06, e.x, 16.6, e.z, { ry: e.ry, rz: Q }), box('metal', 0.7, 0.12, 0.06, e.x, 16.2, e.z, { ry: e.ry }))]); })),
       stage('Top out the spire', part([0, 1, 2, 3, 4, 5, 6].map(i => pc('brick', box('tile', 5 - i * 0.7, 0.9, 5 - i * 0.7, 0, 18.7 + i * 0.85, 0)))), part([pc('log', box('metal', 2.6, 0.12, 0.12, 0, 25.6, 0, { rz: Q }))]))] },
 };
+// What furnishing a home adds, one list per step.
+export const FURN = [
+  [box('plank', 1.2, 0.08, 0.8, -1.9, 0.92, 1.3), box('plank', 0.66, 0.14, 0.14, -1.9, 0.56, 1.3, { rz: Q }), box('plank', 0.36, 0.42, 0.36, -1.9, 0.42, 0.55), box('plank', 0.36, 0.42, 0.36, -0.95, 0.42, 1.3), box('cloth', 0.16, 0.14, 0.16, -1.7, 1.03, 1.2, { c: 0x7aa0b0 })],
+  [box('cloth', 1.9, 0.03, 1.3, 0.1, 0.235, 0.1, { c: TINT }), box('cloth', 1.5, 0.035, 0.9, 0.1, 0.24, 0.1), ...[0.7, 1.2, 1.7].map(y => box('plank', 1.2, 0.06, 0.3, 2.65, y, 1.4, { ry: Q })), ...[0, 1, 2, 3, 4].map(i => box('cloth', 0.13, 0.22, 0.16, 2.65, i > 2 ? 1.34 : 0.84, 1 + (i % 3) * 0.35, { c: [0xc8402c, 0x4f7a8c, 0xd9a441][i % 3] }))],
+  [-1.25, 1.95].flatMap(x => [box('plank', 0.7, 0.4, 0.42, x, 0.2, 3, { c: 0xc09070 }), ...[0, 1, 2, 3].map(i => box('leaf', 0.17, 0.3, 0.17, x - 0.24 + i * 0.16, 0.5, 3 + (i % 2) * 0.1, { ry: i, c: 0x5c8a34 })), ...[0, 1, 2, 3].map(i => box('cloth', 0.13, 0.12, 0.13, x - 0.24 + i * 0.16, 0.7, 3 + (i % 2) * 0.1, { ry: i, c: [0xe04a3a, 0xf0c040, 0xf4f0ff, 0xd86aa0][i] }))]),
+];
 const cache = {};
 export function stagesOf(type) {
   if (!cache[type]) {
@@ -190,4 +200,5 @@ export const JOBS = {
   builder: { name: 'Builder', text: 'Works on anything you mark out' }, forager: { name: 'Forager', text: 'Picks berries for food' },
   farmer: { name: 'Farmer', text: 'Grows food', at: 'farm' }, mason: { name: 'Mason', text: 'Brings in stone' },
   brickmaker: { name: 'Brickmaker', text: 'Fires bricks', at: 'kiln' }, trader: { name: 'Trader', text: 'Earns coins', at: 'market' },
+  innkeeper: { name: 'Innkeeper', text: 'Earns coins', at: 'tavern' }, fisher: { name: 'Fisher', text: 'Catches fish for food' },
 };

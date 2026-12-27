@@ -12,6 +12,7 @@ function shape(x, z) {
   h = Math.max(h, -0.5) + smooth(100, 138, d) * (14 + 26 * fbm(x * 0.03, z * 0.03)) * road;
   return lerp(h, -4.2, 1 - smooth(14, 30, lakeD(x, z)));
 }
+export const JETTY = { x0: 0, x1: 0, z0: 47, z1: 49.2, y: WATER + 0.75 }; // set once the lake is there
 const ix = v => clamp(Math.round((v + SIZE / 2) / CELL), 0, N - 1);
 export function heightAt(x, z) {
   const u = clamp((x + SIZE / 2) / CELL, 0, N - 1.001), v = clamp((z + SIZE / 2) / CELL, 0, N - 1.001), i = u | 0, j = v | 0, fx = u - i, fz = v - j;
@@ -24,6 +25,7 @@ const m4 = new T.Matrix4(), col = new T.Color();
 
 export function initWorld(scene, low) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) base[j * N + i] = H[j * N + i] = shape(i * CELL - SIZE / 2, j * CELL - SIZE / 2);
+  { let x = -20; while (heightAt(x, 48) > WATER + 0.55) x -= 0.25; JETTY.x1 = x + 1; JETTY.x0 = x - 7; }
   const g = new T.PlaneGeometry(SIZE, SIZE, N - 1, N - 1).rotateX(-Math.PI / 2);
   g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(N * N * 3), 3));
   const tex = groundTex(); tex.repeat.set(SIZE / 3, SIZE / 3);
