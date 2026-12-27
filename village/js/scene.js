@@ -103,7 +103,7 @@ function joint(a, b, l1, l2, px, py, pz) { // the elbow or knee between a and b,
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = t => t * t * (3 - 2 * t);
 const blow = u => u < 0.12 ? 0 : u < 0.62 ? ease((u - 0.12) / 0.5) : u < 0.76 ? 1 : 1 - ((u - 0.76) / 0.24) ** 2; // 0 as the tool lands, 1 at the top of the swing
 function pose(v, t, tool) {
-  const k = v.anim, br = Math.sin(t * 1.7 + v.seed) * 0.012, p = [0.03, 0, 0.015, 0, Math.sin(t * 0.37 + v.seed) * 0.5 * smooth(0.2, 0.7, Math.sin(t * 0.23 + v.seed * 3)), Math.sin(t * 0.5 + v.seed) * 0.02, -0.3, 0.86 + br, 0.08, 0.3, 0.86 + br, 0.08, -0.12, 0, 0, 0.13, 0, 0.05], hands = (a, b) => { p.splice(6, 6, ...a, ...b); }, feet = (a, b) => { p.splice(12, 6, ...a, ...b); };
+  const k = v.anim, br = Math.sin(t * 1.7 + v.seed) * 0.012, p = [0.03, 0, -0.04, 0, Math.sin(t * 0.37 + v.seed) * 0.5 * smooth(0.2, 0.7, Math.sin(t * 0.23 + v.seed * 3)), Math.sin(t * 0.5 + v.seed) * 0.02, -0.3, 0.86 + br, 0.08, 0.3, 0.86 + br, 0.08, -0.12, 0, 0, 0.13, 0, 0.05], hands = (a, b) => { p.splice(6, 6, ...a, ...b); }, feet = (a, b) => { p.splice(12, 6, ...a, ...b); };
   const h = clamp((v.aimY ?? 1.2) / v.look.h, 0.3, 1.75), beat = v.beat ?? t * 0.9 % 1, a = blow(beat);
   const both = (g, d, len, head, gap = 0.34) => { hands([g[0] + d[0] * 0.05, g[1] + d[1] * 0.05, g[2] + d[2] * 0.05], [g[0] + d[0] * gap, g[1] + d[1] * gap, g[2] + d[2] * gap]); Object.assign(tool, { from: g.map((q, i) => q - d[i] * 0.08), d, len, head }); };
   const unit = d => { const l = Math.hypot(...d); return d.map(q => q / l); };
