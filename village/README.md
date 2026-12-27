@@ -11,6 +11,16 @@ gilded halls: 5 levels for timber, 10 for stone, 20 for brick. Only people witho
 The mayor's house replaces your tent and makes you learn faster, and the mayor's mansion, with 100 levels, replaces the house. You
 earn coins yourself with timing-based daily work: firewood, the forge, ale, a market stall, fishing and more.
 
+Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks, market and tavern there are five that change the rest of the village:
+
+| Workplace | Worker | What it does |
+| --- | --- | --- |
+| Chicken coop | Hen keeper | Brings in eggs |
+| Water pump | Water carrier | Watered farms give half as much again; people are happier with enough to drink (1 water each a day); bakers use it too |
+| Weaver's workshop | Weaver | Earns coins and keeps everyone happier |
+| Bakery | Baker | Turns 2 grain into 5 loaves, 6 with water |
+| Schoolhouse | Teacher | Workers learn half as fast again while school is in |
+
 ## Running it
 
 It needs a web server, because browsers don't load modules from `file://`:

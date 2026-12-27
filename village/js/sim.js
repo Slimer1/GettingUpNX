@@ -9,7 +9,7 @@ import { W, heightAt, levelFor, clearGrass, drawTree, drawRock, drawBush, roadZ,
 import { clamp, rng } from './util.js';
 
 export const RES = ['log', 'plank', 'stone', 'brick', 'food'];
-export const PLURAL = { log: 'logs', plank: 'planks', stone: 'stone', brick: 'bricks', food: 'food' };
+export const PLURAL = { log: 'logs', plank: 'planks', stone: 'stone', brick: 'bricks', food: 'food', water: 'water' };
 export const count = (r, n) => `${n} ${n === 1 ? r : PLURAL[r]}`;
 export const CARRY = { log: 3, plank: 10, stone: 6, brick: 12, food: 10 };
 export const BLOCK = { x: 9.7, z: -1.7 };
@@ -27,8 +27,9 @@ export function gain(k, n) { // you, learning by doing
   const xp = G.me.xp, was = lvl(G.me, k), had = k === 'strength' ? limit('log') : 0; xp[k] = (xp[k] || 0) + n * (G.rested ? 1.25 : 1) * learnRate(); G.last = { k, t: G.time }; const l = lvl(G.me, k); if (l === was) return;
   cue('level'); say(`${SKILLS[k].name} ${l}${had && limit('log') > had ? `. You can now carry ${count('log', limit('log'))} or ${count('plank', limit('plank'))}` : k === 'building' && was < 40 && l >= 40 ? '. One blow now sets a piece' : ''}`);
 }
-function learn(v, k, n) { const was = rank(lvl(v, k)); v.xp[k] = (v.xp[k] || 0) + n; const l = lvl(v, k), now = rank(l); if (now !== was && l >= (G.people.length < 12 ? 25 : 50) && JOB_SKILL[v.job] === k) say(`${v.name} is now ${/^[AE]/.test(now) ? 'an' : 'a'} ${now.toLowerCase()} ${JOBS[v.job].name.toLowerCase()}`); }
-export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry' };
+export const lessons = () => 1 + Math.min(1.5, G.people.reduce((n, v) => n + (v.job === 'teacher' && v.anim === 'teach' ? 0.5 * bonus(placeFor(v, 'school')) : 0), 0)); // how much faster everyone learns while school is in
+function learn(v, k, n) { const was = rank(lvl(v, k)); v.xp[k] = (v.xp[k] || 0) + n * lessons(); const l = lvl(v, k), now = rank(l); if (now !== was && l >= (G.people.length < 12 ? 25 : 50) && JOB_SKILL[v.job] === k) say(`${v.name} is now ${/^[AE]/.test(now) ? 'an' : 'a'} ${now.toLowerCase()} ${JOBS[v.job].name.toLowerCase()}`); }
+export const JOB_AT = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern', sawyer: 'sawmill', mason: 'quarry', watercarrier: 'pump', henkeeper: 'coop', weaver: 'loom', baker: 'bakery', teacher: 'school' };
 export const bonus = b => b ? 1 + grade(b) * 0.06 : 1; // a better workplace gets more done
 export const rate = v => bonus(JOB_AT[v.job] && placeFor(v, JOB_AT[v.job])) * speed() * (v.hungry ? 0.5 : 1) * (0.7 + 0.6 * v.mood / 100) * (v.job ? 1 + (lvl(v, JOB_SKILL[v.job]) - 1) * 0.012 : 1);
 const load_ = (v, r, n) => Math.round(n * carryScale(lvl(v, 'strength')));
@@ -38,7 +39,7 @@ export function initSim(scene) {
   for (const k of ['plank', 'shingle', 'stone', 'brick', 'tile', 'plaster', 'rock', 'soil', 'cloth', 'leaf', 'metal', 'water', 'glass', 'glow']) pools[k] = new Pool(scene, geoOf(k), M[k], { plank: 16000, shingle: 5000, stone: 9000, brick: 5000, tile: 3000, cloth: 3000, glass: 3000, leaf: 3000 }[k] || 1500);
   for (const k in GEO) pools[k] ??= new Pool(scene, GEO[k], M[k], ['books', 'flower', 'cyl', 'crop', 'wheat', 'pot'].includes(k) ? 3600 : 1800);
   pools.bark = new Pool(scene, logGeo, M.bark, 4000);
-  for (const r of RES) G.stock[r] = 0;
+  for (const r of RES) G.stock[r] = 0; G.stock.water = 0;
 }
 export const capacity = () => 60 + G.buildings.reduce((n, b) => n + (b.done && BP[b.type].store ? BP[b.type].store + grade(b) * 25 : 0), 0);
 export const has = type => G.buildings.some(b => b.done && b.type === type);
@@ -46,7 +47,7 @@ export const best = type => G.buildings.reduce((n, b) => b.done && b.type === ty
 const fine = type => G.buildings.reduce((n, b) => b.done && b.type === type ? Math.max(n, 1 + grade(b)) : n, 0); // the same, on the scale where timber and stone both end at 10
 export const speed = () => (has('smith') ? 1.47 + best('smith') * 0.03 : 1);
 export const addStock = (r, n, kind) => { const k = Math.max(0, Math.min(n, capacity() - G.stock[r])); if (r === 'food') larder(); G.stock[r] += k; if (r === 'food') G.food[kind || 'berry'] += k; return n - k; };
-export const FOODS = { berry: 'berries', veg: 'vegetables', grain: 'bread and grain', fish: 'fish' };
+export const FOODS = { berry: 'berries', veg: 'vegetables', grain: 'grain', bread: 'bread', egg: 'eggs', fish: 'fish' };
 export function larder() { // what the food is made up of; whatever was taken came from the kind there is most of
   const f = G.food; let n = 0; for (const k in FOODS) n += f[k] = Math.max(0, f[k] || 0);
   if (n < G.stock.food) f.berry += G.stock.food - n; for (; n > G.stock.food; n--) f[mostly()]--; return f;
@@ -270,7 +271,7 @@ const spare = r => G.stock[r] < capacity() - 3;
 function* rest(v, why) { v.note = why; const a = Math.random() * 6.3, d = 3 + Math.random() * 4; yield* walk(v, 2 + Math.cos(a) * d, 1 + Math.sin(a) * d, 1.2); yield* wait(v, 2 + Math.random() * 3); }
 export function workplaces(type) { return G.buildings.filter(b => b.done && b.type === type); }
 const placeFor = (v, type) => { const w = workplaces(type); return w.length ? w[G.people.filter(p => p.job === v.job).indexOf(v) % w.length] : null; };
-export const slots = job => { const t = { farmer: 'farm', brickmaker: 'kiln', trader: 'market', innkeeper: 'tavern' }[job]; return t ? workplaces(t).reduce((n, b) => n + BP[t].slots[1] + Math.floor(grade(b) / 3), 0) : 99; };
+export const slots = job => { const t = JOBS[job].at; return t ? workplaces(t).reduce((n, b) => n + BP[t].slots[1] + Math.floor(grade(b) / 3), 0) : 99; };
 
 // What a builder should do next, given what the others are already bringing: fill this stage's needs, then the next one's.
 function task(v) {
@@ -342,7 +343,7 @@ const WORK = {
   },
   *farmer(v) {
     const f = placeFor(v, 'farm'); if (!f || !spare('food')) return yield* rest(v, f ? 'The food store is full' : 'No farm to work'); v.note = 'Working the field';
-    for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * 8, -2.4 + (Math.random() * 5 | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / rate(v), 'hoe'); learn(v, 'farming', 0.7); } v.carry = { r: 'food', n: load_(v, 'food', 6), kind: Math.random() < 0.5 ? 'veg' : 'grain' }; yield* deliver(v);
+    for (let i = 0; i < 4; i++) { const [x, z] = toWorld(f, (Math.random() - 0.5) * 8, -2.4 + (Math.random() * 5 | 0) * 1.2); yield* walk(v, x, z, 0.5); yield* wait(v, 3.5 / rate(v), 'hoe'); learn(v, 'farming', 0.7); } v.carry = { r: 'food', n: load_(v, 'food', f.wet > G.time ? 9 : 6), kind: Math.random() < (has('bakery') ? 0.35 : 0.5) ? 'veg' : 'grain' }; yield* deliver(v);
   },
   *mason(v) {
     if (!spare('stone')) return yield* rest(v, 'The stone pile is full'); const q = placeFor(v, 'quarry'), r = q ? null : nearest(W.rocks, 0, 0, r => r.left > 0 && !r.claim); if (!q && !r) return yield* rest(v, 'No boulders left. Build a quarry'); v.note = 'Cutting stone';
@@ -355,6 +356,25 @@ const WORK = {
   },
   *trader(v) { const m = placeFor(v, 'market'); if (!m) return yield* rest(v, 'No market'); v.note = 'Selling at the market'; const i = G.people.filter(p => p.job === 'trader').indexOf(v), [x, z] = toWorld(m, -2.9 + (i % 3) * 2.9, -2.3), [cx, cz] = toWorld(m, -2.9 + (i % 3) * 2.9, 0); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.5); yield* wait(v, 7 / rate(v), 'wave', { x: cx, z: cz }); learn(v, 'trading', 1.4); G.coins++; },
   *innkeeper(v) { const m = placeFor(v, 'tavern'); if (!m) return yield* rest(v, 'No tavern'); v.note = 'Behind the bar'; const i = G.people.filter(p => p.job === 'innkeeper').indexOf(v), [x, z] = toWorld(m, i % 2 ? 0.4 : 1.7, i % 2 ? -0.4 : -1.4), [cx, cz] = toWorld(m, -1, -1.2); if (Math.hypot(x - v.x, z - v.z) > 0.8) yield* walk(v, x, z, 0.4); yield* wait(v, 7 / rate(v), 'wave', { x: cx, z: cz }); learn(v, 'trading', 1.4); G.coins++; },
+  *watercarrier(v) {
+    const b = placeFor(v, 'pump'); if (!b) return yield* rest(v, 'No water pump'); const farm = workplaces('farm').filter(f => !(f.wet > G.time + 60) && !G.people.some(o => o !== v && o.job === 'watercarrier' && o.site === f)).sort((a, c) => (a.wet || 0) - (c.wet || 0))[0];
+    if (!spare('water') && !farm) return yield* rest(v, 'Every barrel is full'); const [x, z] = toWorld(b, 1.32, -0.4), [cx, cz] = toWorld(b, 0, -0.4); v.note = 'Pumping water'; yield* walk(v, x, z, 0.15); yield* toil(v, 6, 'pump', { x: cx, z: cz }, 'pour', 1.4); addStock('water', load_(v, 'water', 6));
+    if (!farm || G.stock.water < 3) return; G.stock.water -= 3; v.carry = { r: 'water', n: 3 }; v.site = farm; v.note = 'Taking water to the farm';
+    try { const [fx, fz] = toWorld(farm, (Math.random() - 0.5) * 6, Math.random() < 0.5 ? -1.2 : 1.2); yield* walk(v, fx, fz, 0.8); v.note = 'Watering the crops'; yield* wait(v, 2, 'bend'); cue('splash', { x: fx, y: farm.y + 0.4, z: fz, far: 1 }); farm.wet = G.time + 170; v.carry = null; } finally { v.site = null; }
+  },
+  *henkeeper(v) {
+    const c = placeFor(v, 'coop'); if (!c || !spare('food')) return yield* rest(v, c ? 'The food store is full' : 'No chicken coop'); v.note = 'Feeding the hens'; const at = (x, z) => toWorld(c, x, z);
+    yield* walk(v, ...at(0, 2.2), 0.4); yield* walk(v, ...at(Math.random() * 2.4 - 1, 0.7 + Math.random()), 0.4); yield* wait(v, 4 / rate(v), 'scatter'); learn(v, 'farming', 1); v.note = 'Collecting eggs'; const n = Math.random() * 3 | 0, [ex, ez] = at(1 + n * 0.75, -2.45); yield* walk(v, ...at(1 + n * 0.75, -1.5), 0.3); yield* wait(v, 5 / rate(v), 'bend', { x: ex, z: ez }); learn(v, 'farming', 1.5);
+    v.carry = { r: 'food', n: load_(v, 'food', 6), kind: 'egg' }; yield* walk(v, ...at(0, 2.2), 0.4); yield* deliver(v);
+  },
+  *weaver(v) { const m = placeFor(v, 'loom'); if (!m) return yield* rest(v, 'No weaver’s workshop'); const i = G.people.filter(p => p.job === 'weaver').indexOf(v) / workplaces('loom').length & 1, u = i ? 1.6 : -1.6, [x, z] = toWorld(m, u, -0.55), [cx, cz] = toWorld(m, u, -1.5); v.note = i ? 'Spinning yarn' : 'Weaving cloth'; if (Math.hypot(x - v.x, z - v.z) > 0.6) yield* walk(v, x, z, 0.25); yield* toil(v, 7, 'weave', { x: cx, z: cz }, 'thud', 1.4); learn(v, 'craft', 1.4); G.coins++; },
+  *baker(v) {
+    const b = placeFor(v, 'bakery'); if (!b || !spare('food')) return yield* rest(v, b ? 'The food store is full' : 'No bakery'); larder(); if (G.food.grain < 2) return yield* rest(v, 'Waiting for grain from the farm');
+    const p = nearestDrop(v, 'food'); v.note = 'Fetching grain'; yield* walk(v, p.x, p.z, 1.4); larder(); if (G.food.grain < 2) return; const n = Math.min(4, G.food.grain & ~1); G.stock.food -= n; G.food.grain -= n; v.carry = { r: 'food', n, kind: 'grain' }; yield* wait(v, 0.4, 'bend', p);
+    const i = G.people.filter(p => p.job === 'baker').indexOf(v) / workplaces('bakery').length & 1, [x, z] = toWorld(b, -1.85 + i * 0.75, -0.7), [cx, cz] = toWorld(b, -1.85 + i * 0.75, -1.6), [ox, oz] = toWorld(b, 1.75 + i * 0.5, -0.6), [fx, fz] = toWorld(b, 2, -1.7);
+    yield* walk(v, x, z, 0.25); v.carry = null; v.dough = n; v.note = 'Kneading dough'; try { yield* toil(v, 5, 'knead', { x: cx, z: cz }, 'rustle', 1.1); const wet = G.stock.water > 0; if (wet) G.stock.water--; v.note = 'Baking bread'; yield* walk(v, ox, oz, 0.25); yield* toil(v, 4, 'bake', { x: fx, z: fz }, 'fire', 2); v.dough = 0; v.carry = { r: 'food', n: Math.round(n * (wet ? 3 : 2.5)), kind: 'bread' }; } finally { if (v.dough) { addStock('food', v.dough, 'grain'); v.dough = 0; } } yield* deliver(v);
+  },
+  *teacher(v) { const m = placeFor(v, 'school'); if (!m) return yield* rest(v, 'No schoolhouse'); const [x, z] = toWorld(m, Math.random() * 1.6 - 1, -2.35), [cx, cz] = toWorld(m, 0, 1); v.note = 'Teaching a class'; yield* walk(v, x, z, 0.3); yield* wait(v, 12, 'teach', { x: cx, z: cz }); learn(v, 'teaching', 2); },
   *fisher(v) {
     if (!spare('food')) return yield* rest(v, 'The food store is full'); v.note = 'Fishing'; const i = G.people.filter(p => p.job === 'fisher').indexOf(v), z = i % 2 ? JETTY.z0 + 0.4 : JETTY.z1 - 0.4, x = JETTY.x0 + 0.8 + (i >> 1) % 3 * 1.6;
     yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* walk(v, x, z, 0.4); for (let k = 0; k < 4; k++) { yield* wait(v, 5 / rate(v), 'fish', { x, z: z + (i % 2 ? -3 : 3) }); learn(v, 'fishing', 1); cue('splash', { x, y: WATER, z: z + (i % 2 ? -2 : 2), far: 1 }); } v.carry = { r: 'food', n: load_(v, 'food', 9), kind: 'fish' }; yield* walk(v, JETTY.x1 + 1, 48, 0.8); yield* deliver(v);
@@ -383,7 +403,7 @@ function* life(v, fresh) {
 export function pickBush(b) { b.full = 0; b.t = 90 + Math.random() * 60; drawBush(b); cue('rustle', { x: b.x, y: 0.8, z: b.z }); }
 
 // ---------- time ----------
-export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? (v.job ? 6 : RENTS[h.rent].mood) + grade(h) * 3.5 - (h.type === 'cabin' && h.lv < 2 ? 6 : 0) : -20) + (has('tavern') ? 9 + fine('tavern') : 0) + (has('well') ? 3 + best('well') : 0) + best('tower') - (v.hungry ? 40 : 0); }
+export function moodTarget(v) { const h = homeOf(v); return 58 + (h ? (v.job ? 6 : RENTS[h.rent].mood) + grade(h) * 3.5 - (h.type === 'cabin' && h.lv < 2 ? 6 : 0) : -20) + (has('tavern') ? 9 + fine('tavern') : 0) + (has('well') ? 3 + best('well') : 0) + (G.drank ? 5 : 0) + (G.people.some(o => o.job === 'weaver') ? 4 + fine('loom') * 0.5 : 0) + best('tower') - (v.hungry ? 40 : 0); }
 function feelings(v) { v.mood += (Math.max(0, Math.min(100, moodTarget(v))) - v.mood) * 0.4; return v.mood > 36 || Math.random() > 0.2; }
 function leave(v) { v.gen.return(); G.people.splice(G.people.indexOf(v), 1); }
 const PRICE = { log: 1, plank: 0.6, stone: 1.2, brick: 1.2, food: 1 };
@@ -401,6 +421,7 @@ function dawn() {
   for (const v of G.people) { rent += owes(v); }
   for (let m = 1; m < 4; m++) for (const v of G.people) if (v.bites < m && G.stock.food > 0) fed(v); // whatever was missed is eaten late, first meals first
   for (const v of G.people) { v.hungry = n > 2 && v.bites < 2; v.bites = 0; v.ate = G.day * 3 + 2; } // the first two bring their own food
+  if (has('pump')) { G.drank = n && G.stock.water >= n; G.stock.water = Math.max(0, G.stock.water - n); } else G.drank = false; // a drink for everyone
   G.hungry = G.people.some(v => v.hungry); wishes(); G.day++; G.coins += rent; const starved = G.people.filter(v => v.hungry).length;
   if (n) say(G.hungry ? `Day ${G.day}. ${starved === 1 ? '1 person' : `${starved} people`} went hungry. They work slowly, and nobody new will come. Collect berries or build a farm.` : `Day ${G.day}. Everyone has eaten.${rent ? ` ${rent} coin${rent === 1 ? '' : 's'} of rent from people without a job.` : ''}${was ? ' Everyone is back to full strength.' : ''}`); else say(`Day ${G.day}`);
 }
@@ -423,12 +444,12 @@ export function step(dt) {
 
 // ---------- saving ----------
 export function save() {
-  larder(); return { v: 1, rules: 2, food: G.food, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
+  larder(); return { v: 1, rules: 2, drank: G.drank, food: G.food, stock: G.stock, bench: G.bench, coins: G.coins, hour: +G.hour.toFixed(2), day: G.day, tier: G.tier, hungry: G.hungry, stats: G.stats, player: G.player, me: G.me, homeId: G.homeId, rested: G.rested, autoLet: G.autoLet, items: G.items.map(i => [i.r, +i.x.toFixed(1), +i.z.toFixed(1), +i.rot.toFixed(1)]),
     b: G.buildings.map(({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto }) => ({ id, type, x, y, z, r, tint, n, loose, done, keep, let: open, rent, lv, goal, auto })), p: G.people.map(({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp }) => ({ id, name, home, job, seed, x, z, carry, mood, wish, chat, ate, bites, hungry, xp: Object.fromEntries(Object.entries(xp).map(([k, n]) => [k, +n.toFixed(1)])) })),
     trees: W.trees.filter(t => t.state).map(t => [t.i, t.state === 1 ? 2 : t.state, t.state === 1 ? 300 : +t.t.toFixed(2), t.gone || 0]), rocks: W.rocks.map(r => r.left), bushes: W.bushes.map(b => b.full) };
 }
 export function load(s) {
-  Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player, me: s.me || { xp: {} }, homeId: s.homeId || 0, food: s.food || {}, rested: !!s.rested, autoLet: s.autoLet ?? (s.me ? -1 : 2) }); for (const r of RES) G.stock[r] = s.stock[r] || 0;
+  Object.assign(G, { bench: s.bench, coins: s.coins, hour: s.hour, day: s.day, tier: s.tier, hungry: s.hungry, stats: s.stats, player: s.player, me: s.me || { xp: {} }, homeId: s.homeId || 0, food: s.food || {}, drank: !!s.drank, rested: !!s.rested, autoLet: s.autoLet ?? (s.me ? -1 : 2) }); for (const r of [...RES, 'water']) G.stock[r] = s.stock[r] || 0;
   for (const [i, state, t, gone] of s.trees) { Object.assign(W.trees[i], { state, t, gone }); drawTree(W.trees[i]); } s.rocks.forEach((n, i) => { if (W.rocks[i]) { W.rocks[i].left = n; drawRock(W.rocks[i]); } }); s.bushes.forEach((f, i) => { if (W.bushes[i]) { W.bushes[i].full = f; W.bushes[i].t = 60; drawBush(W.bushes[i]); } });
   const grow = []; if (!(s.rules > 1)) for (const b of s.b) modernise(b, grow);
   for (const b of s.b) if (BP[b.type]) place(b.type, b.x, b.z, b.r, { ...b, let: b.let ?? !!BP[b.type].cap }); /* homes from before renting are let */ for (const p of s.p) { if (p.carry) { addStock(p.carry.r, p.carry.n, p.carry.kind); p.carry = null; } addPerson({ id: p.home }, p.x, p.z, p); } for (const [r, x, z, rot] of s.items) dropItem(r, x, z, rot);

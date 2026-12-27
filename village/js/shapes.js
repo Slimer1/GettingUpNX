@@ -76,6 +76,11 @@ export const HATS = {
   brickmaker: make([[cyl(0.125, 0.168, 0.2, 0, 0.185, 0, 20), 0xb0502c], [cyl(0.006, 0.006, 0.15, 0, 0, 0, 5).rotateZ(Q).translate(0.07, 0.29, 0), 0x2a1c14], [cyl(0.012, 0.03, 0.13, 0.148, 0.23, 0, 8)], [ball(0.02, 0.146, 0.295, 0)]], false), // a fez with a tassel
   trader: make([[lathe([[0.16, 0.09], [0.26, 0.085], [0.275, 0.1], [0.268, 0.108], [0.168, 0.105], [0.155, 0.24], [0.172, 0.37], [0.165, 0.38], [0, 0.38]], 22), 0x5c3470], [band(0.166, 0.138, 0.06)]], false), // a tall hat
   innkeeper: make([[band(0.17, 0.12, 0.08)], [clump([[0, 0.24, 0, 0.13], ...spin(6, a => [Math.cos(a) * 0.11, 0.22, Math.sin(a) * 0.11, 0.095])], 0.01, 9).scale(0.44, 0.24, 0.44).translate(0, 0.25, 0), 0xf4efe4]], false), // a cook's puffed cap
+  watercarrier: make([[lathe([[0.1, 0.13], [0.31, 0.05], [0.312, 0.062], [0.16, 0.16], [0, 0.29]], 20), 0xc8b078], [cyl(0.172, 0.215, 0.035, 0, 0.13, 0, 20)]], false), // a rain hat of woven straw
+  henkeeper: make([[lathe(dome(0.178, 0.17, 0.02), 18).translate(0, 0.06, -0.03), 0xf0e4d0], [new T.TorusGeometry(0.178, 0.03, 6, 20).rotateX(Q - 0.5).translate(0, 0.075, 0.005)], [ball(0.05, 0, 0.0, -0.2)]], false), // a frilled bonnet
+  weaver: make([[ball(0.5, 0, 0, 0, 18, 10).scale(0.46, 0.15, 0.46).rotateZ(0.22).translate(0.045, 0.19, -0.02), 0x8c2f5a], [band(0.166, 0.105, 0.04)], [ball(0.028, 0.03, 0.275, -0.02)]], false), // a big soft beret
+  baker: make([[band(0.17, 0.11, 0.06)], [lathe([[0.168, 0.13], [0.165, 0.27], [0.2, 0.36], [0.17, 0.42], [0, 0.43]], 14), 0xfaf6ec]], false), // a tall white hat
+  teacher: make([[lathe(dome(0.17, 0.12, 0.09), 18), 0x1f2430], [box(0.44, 0.025, 0.44).rotateY(0.785).translate(0, 0.225, 0), 0x1f2430], [cyl(0.008, 0.008, 0.2, 0, 0, 0, 5).rotateX(Q).translate(0.02, 0.245, 0.1)], [cyl(0.01, 0.026, 0.12, 0.02, 0.18, 0.2, 7)]], false), // a mortarboard
   fisher: make([[lathe(dome(0.176, 0.16, 0.095), 20), 0x2c5f78], [cyl(0.185, 0.27, 0.05, 0, 0, 0, 22).scale(0.95, 1, 1.25).rotateX(-0.13).translate(0, 0.082, -0.05), 0x24506a], [band(0.181, 0.13, 0.03)]], false), // a sou'wester, long at the back
 };
 export const geoOf = k => GEO[k] || boxGeo;
