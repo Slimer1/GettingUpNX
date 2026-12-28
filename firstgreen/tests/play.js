@@ -39,8 +39,19 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await p.tap('#b-perks'); await p.tap('[data-page=tree]'); await p.tap('#again'); assert.equal(await st(() => firstgreen.state.planet), 5, 'one tap only asks'); await p.tap('#again');
   assert.equal(await p.textContent('#world'), 'Pell'); assert.equal(await st(() => firstgreen.state.stars), 6);
   await p.tap('#learn'); await p.tap('[data-skill=h1]'); await p.tap('#learn');
-  assert.deepEqual(await st(() => Object.keys(firstgreen.state.skills)), ['root', 'h1']); await p.tap('#sheet-x');
+  assert.deepEqual(await st(() => Object.keys(firstgreen.state.skills)), ['root', 'h1']);
+  assert.equal(await p.locator('.tree button').count(), 160);
+  await p.tap('#zoom'); assert.ok(await st(() => document.querySelector('.wood').scrollWidth <= innerWidth), 'the whole tree fits across');
+  await p.tap('#zoom'); await p.tap('#sheet-x');
   await st(() => { const s = firstgreen.state; s.planet = 1; s.own.plant[0] = 1; firstgreen.state = s; });
+  // every item has a picture and a plant drawing; the groundskeeper takes orders per item
+  assert.deepEqual(await st(() => Object.values(Core.SHOPS).flat().filter(x => !document.getElementById('i-' + x.id)).map(x => x.id)), []);
+  await st(() => { const s = firstgreen.state; s.perks.keeper = 1; s.keeper = true; Object.keys(s.own).forEach(k => s.own[k] = s.own[k].map(() => 3)); s.seeds = 0; firstgreen.state = s; });
+  await p.waitForTimeout(500);
+  assert.equal(await st(() => new Set(firstgreen.scene.sites.map(x => x.kind).filter(Boolean)).size), 21);
+  await p.tap('#t-heat'); await p.tap('[data-all="1"]'); assert.equal(await st(() => firstgreen.state.skip.heat.every(Boolean)), true);
+  await p.tap('.row[data-i="2"] .auto'); assert.deepEqual(await st(() => [firstgreen.state.skip.heat[2], firstgreen.state.skip.heat[1], firstgreen.state.skip.plant[0]]), [0, 1, 0]);
+  await st(() => { const s = firstgreen.state; s.perks = {}; s.keeper = false; Object.keys(s.own).forEach(k => s.own[k] = s.own[k].map(() => 0)); s.own.plant[0] = 1; firstgreen.state = s; });
   // away for two hours
   await st(() => { firstgreen.state.own.plant[0] = 5; saveNow(); const s = JSON.parse(localStorage['firstgreen.save']); s.last -= 7200e3; Core.save = () => JSON.stringify(s); });
   await p.reload(); await p.waitForSelector('#ok'); assert.match(await p.textContent('#sheet-body'), /2h 0m/); await p.tap('#ok');

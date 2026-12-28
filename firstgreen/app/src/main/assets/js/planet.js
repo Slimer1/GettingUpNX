@@ -278,6 +278,39 @@ void main(){
       blob(g, 0, -.78, .5, .26, '#2C6B33'); blob(g, -.24, -.88, .3, .22, '#4B9440'); blob(g, .2, -.95, .3, .22, '#3C8239'); blob(g, -.06, -1.06, .26, .17, '#7DBB4E');
     } }
   };
+  // Later plants: a trunk of width w and height t, then blobs of leaf as [x, y, rx, ry, colour].
+  function tree(size, trunk, w, t, leaves) {
+    return { size: size, draw: function (g) {
+      g.fillStyle = trunk; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * .45, -t * .5, -w * .5, -t); g.lineTo(w * .5, -t); g.quadraticCurveTo(w * .45, -t * .5, w, 0); g.fill();
+      leaves.forEach(function (l) { blob(g, l[0], l[1], l[2], l[3], l[4]); });
+    } };
+  }
+  function petals(g, x, y, n, far, rx, ry, col) { for (var i = 0; i < n; i++) { g.save(); g.translate(x, y); g.rotate(i * TAU / n); blob(g, 0, -far, rx, ry, col); g.restore(); } }
+  Object.assign(FLORA, {
+    bamboo: { size: .15, draw: function (g) { [[-.25, -.8], [0, -1.1], [.24, -.9]].forEach(function (p, i) {
+      stroke(g, .1, i % 2 ? '#A8C94E' : '#86AC3C', function () { g.moveTo(p[0], 0); g.lineTo(p[0] * 1.2, p[1]); });
+      for (var k = 1; k < 4; k++) blob(g, p[0] * 1.2 + (k % 2 ? .14 : -.14), p[1] * k / 3.2, .14, .045, '#5E9A38'); }); } },
+    toad: tree(.1, '#EFE6D2', .14, .5, [[0, -.6, .5, .26, '#C8432F'], [-.2, -.66, .09, .06, '#FFF1E0'], [.12, -.72, .08, .05, '#FFF1E0'], [.28, -.56, .06, .04, '#FFF1E0'], [-.62, -.16, .2, .12, '#C8432F']]),
+    sunf: { size: .14, draw: function (g) { [[-.3, -.75], [.25, -1]].forEach(function (p) {
+      stroke(g, .07, '#4E8C35', function () { g.moveTo(0, 0); g.quadraticCurveTo(p[0], -.3, p[0], p[1]); }); petals(g, p[0], p[1], 10, .2, .07, .13, '#F7C52F'); blob(g, p[0], p[1], .15, .15, '#6A3E1C'); }); } },
+    willow: { size: .2, draw: function (g) { stroke(g, .16, '#6A5140', function () { g.moveTo(0, 0); g.lineTo(0, -.7); }); blob(g, 0, -.85, .42, .24, '#6E9C48');
+      for (var i = -4; i < 5; i++) stroke(g, .08, i % 2 ? '#8DB95B' : '#5D8C3E', function () { g.moveTo(i * .08, -.95); g.quadraticCurveTo(i * .15, -.7, i * .135, -.18 - Math.abs(i % 3) * .06); }); } },
+    baobab: tree(.21, '#9A7355', .24, .72, [[-.1, -.45, .13, .3, '#B58B69'], [0, -.8, .52, .13, '#5A8E3A'], [-.36, -.9, .24, .13, '#76A848'], [.34, -.92, .26, .13, '#6A9F42'], [0, -.98, .24, .11, '#8BBB57']]),
+    cherry: tree(.2, '#5C3D37', .1, .6, [[0, -.75, .46, .28, '#E88FAE'], [-.26, -.86, .25, .2, '#F7B9CC'], [.22, -.92, .26, .2, '#F4A9C0'], [0, -1.05, .2, .13, '#FFD9E3'], [.5, -.12, .06, .04, '#F7B9CC'], [-.45, -.08, .06, .04, '#F7B9CC']]),
+    lily: { size: .15, draw: function (g) { blob(g, 0, -.08, .75, .24, '#2F7D4A'); blob(g, -.1, -.13, .55, .15, '#4FA262'); g.save(); g.translate(.05, -.2);
+      [-1, 1, -.5, .5, 0].forEach(function (k) { g.save(); g.rotate(k * .8); blob(g, 0, -.32, .14, .32, k ? (Math.abs(k) === 1 ? '#D98BC2' : '#F0B4DC') : '#FFE3F5'); g.restore(); }); g.restore(); } },
+    redwood: tree(.3, '#8C4630', .1, 1, [[0, -.5, .28, .12, '#1F5A35'], [0, -.66, .25, .12, '#2B6E40'], [0, -.82, .21, .12, '#1F5A35'], [0, -.97, .16, .12, '#35804C'], [0, -1.12, .09, .12, '#4A9A5C']]),
+    glow: tree(.14, '#CFEFE6', .1, .62, [[0, -.6, .8, .55, 'rgba(90,240,210,.16)'], [0, -.68, .42, .24, '#2FB7A2'], [0, -.74, .3, .14, '#7DF0D8'], [.42, -.26, .17, .1, '#2FB7A2']]),
+    lantern: { size: .23, draw: function (g) { stroke(g, .1, '#54423A', function () { g.moveTo(-.1, 0); g.quadraticCurveTo(-.15, -.9, .45, -.85); g.moveTo(-.1, -.5); g.quadraticCurveTo(-.3, -.8, -.5, -.75); }); blob(g, 0, -.98, .45, .13, '#476F3A');
+      [[-.48, -.55], [.12, -.62], [.45, -.6]].forEach(function (p) { blob(g, p[0], p[1], .22, .22, 'rgba(255,190,80,.28)'); blob(g, p[0], p[1], .11, .14, '#FFC24D'); blob(g, p[0], p[1], .05, .07, '#FFF3C9'); }); } },
+    palm: { size: .24, draw: function (g) { stroke(g, .11, '#8D7355', function () { g.moveTo(0, 0); g.quadraticCurveTo(.02, -.5, .12, -.85); });
+      [-1.5, -.9, -.2, .5, 1.2].forEach(function (a) { g.save(); g.translate(.12, -.86); g.rotate(a); blob(g, 0, -.26, .08, .3, a < 0 ? '#3E9A6B' : '#5FBF87'); g.restore(); }); blob(g, .02, -.5, .3, .08, 'rgba(255,255,255,.75)'); blob(g, .16, -.55, .16, .08, 'rgba(255,255,255,.75)'); } },
+    crystal: { size: .17, draw: function (g) { [[-.5, -.6, '#8FD3E8'], [.5, -.62, '#B8A2F0'], [-.22, -.95, '#C8F1FA'], [.24, -.9, '#9DB6F5'], [0, -1.15, '#EAFBFF']].forEach(function (p) {
+      g.fillStyle = p[2]; g.beginPath(); g.moveTo(0, 0); g.lineTo(p[0] - .13, p[1] * .7); g.lineTo(p[0], p[1]); g.lineTo(p[0] + .13, p[1] * .7); g.fill(); }); } },
+    orchid: { size: .17, draw: function (g) { stroke(g, .07, '#4F8A56', function () { g.moveTo(0, 0); g.quadraticCurveTo(-.3, -.6, .12, -.95); }); blob(g, -.2, -.08, .3, .08, '#3C7A48');
+      [[.12, -.95, 1], [-.14, -.55, .7]].forEach(function (p) { petals(g, p[0], p[1], 5, .17 * p[2], .1 * p[2], .17 * p[2], '#8C6BE8'); petals(g, p[0], p[1], 5, .1 * p[2], .05 * p[2], .1 * p[2], '#D9C8FF'); blob(g, p[0], p[1], .06, .06, '#FFE27A'); }); } },
+    world: tree(.42, '#7A5A42', .2, .75, [[0, -.8, .6, .26, '#1F6B46'], [-.36, -.85, .3, .22, '#2F8A56'], [.34, -.88, .32, .22, '#2A7D4E'], [-.1, -1.02, .36, .22, '#49A866'], [.16, -1.12, .24, .15, '#7FCB7E'], [-.3, -.95, .04, .04, '#FFE99A'], [.3, -.8, .04, .04, '#FFE99A'], [.02, -.86, .04, .04, '#FFE99A'], [.12, -1.08, .04, .04, '#FFE99A']])
+  });
 
   function Scene(els) {
     this.globe = new Globe(els.globe); this.over = els.over; this.g = els.over.getContext('2d');
@@ -292,7 +325,7 @@ void main(){
     this.look = planet.look; this.cold = planet.cold;
     this.globe.use(planet.look, this.map);
     // Planting sites: scattered land, well spread out, each kept for one kind of plant.
-    var r = Core.rng(planet.look.seed + 7), kinds = Object.keys(FLORA);
+    var r = Core.rng(planet.look.seed + 7);
     this.sites = [];
     for (var tries = 0; tries < 6000 && this.sites.length < 126; tries++) {
       var y = r() * 1.7 - .85, a = r() * TAU, q = Math.sqrt(1 - y * y), d = [Math.sin(a) * q, y, Math.cos(a) * q];
@@ -302,7 +335,8 @@ void main(){
     }
     // The first of each kind goes nearest the equator, where the ground thaws first.
     this.sites.sort(function (a, b) { return a.warm - b.warm; });
-    this.sites.forEach(function (s, i) { s.v = i; s.kind = kinds[i % kinds.length]; s.rank = Math.floor(i / kinds.length); });
+    this.sites.forEach(function (s, i) { s.v = i; s.kind = ''; });
+    this.garden = '';
     if (now) this.show = { heat: now.heat, oxy: now.oxy, life: now.life };
   };
   Scene.prototype.resize = function () {
@@ -355,12 +389,26 @@ void main(){
       var y = f.y - (me.calm ? 0 : f.age * 46); g.strokeText(f.text, f.x, y); g.fillText(f.text, f.x, y); g.globalAlpha = 1; return true;
     });
   };
+  // Shares the planting sites between the plants owned. A plant keeps its spot until something needs the room.
+  Scene.prototype.sow = function (own) {
+    var key = own.join(); if (key === this.garden) return; this.garden = key;
+    var sites = this.sites, want = {}, have = {}, total = 0, fit;
+    Core.PLANTS.forEach(function (p, i) { var n = Math.min(18, Math.ceil(Math.pow(own[i], .62) * 1.3)); if (n) { want[p.id] = n; total += n; } });
+    fit = Math.min(1, sites.length / Math.max(1, total));
+    Object.keys(want).forEach(function (k) { want[k] = Math.max(1, Math.floor(want[k] * fit)); have[k] = 0; });
+    sites.forEach(function (t) { if (!t.kind) return; if (want[t.kind] > have[t.kind]) have[t.kind]++; else t.kind = ''; });
+    var free = sites.filter(function (t) { return !t.kind; }), left = true;
+    while (free.length && left) {       // one of each in turn, so no kind takes all the warm ground
+      left = false;
+      Object.keys(want).forEach(function (k) { if (have[k] < want[k] && free.length) { var t = free.shift(); t.kind = k; t.grow = 0; have[k]++; left = true; } });
+    }
+  };
   Scene.prototype.drawFlora = function (g, dt, s) {
-    var me = this, R = this.R, list = [], lim = {};
-    Core.PLANTS.forEach(function (p, i) { lim[p.id] = Math.min(18, Math.ceil(Math.pow(s.own.plant[i], .62) * 1.3)); });
+    var me = this, R = this.R, list = [];
+    this.sow(s.own.plant);
     this.sites.forEach(function (t) {
-      var want = t.rank < lim[t.kind] ? 1 : 0;
-      t.grow += (want - t.grow) * Math.min(1, dt * 3.5);
+      if (!t.kind) return;
+      t.grow += (1 - t.grow) * Math.min(1, dt * 3.5);
       if (t.grow < .02) return;
       var v = toView(t.d, me.yaw, me.pitch); if (v[2] > -.12) list.push([v, t]);
     });
