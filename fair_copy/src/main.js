@@ -41,7 +41,7 @@ const api = {
     if (x.locked) { if (!g.unlock(c, r, d)) { A.play('no'); say('Locked, and you’re out of keys.'); return; } A.play('unlock'); told('Unlocked'); }
     A.play('paper'); open(() => U.draft(g, c, r, d, { blot() { A.play('paper'); U.hud(g); }, place(nc, nr) { const n = ROOMS[g.cell(nc, nr).id].name; A.play('door'); setTimeout(() => A.play('pen'), 250); world.addRoom(nc, nr, { d }); world.refresh(); told(n); if (g.sunk.length) setTimeout(() => { A.play('great_door'); say(g.postsDown === 4 ? 'Outside, stone grinds down into the ground, and then it’s very quiet. That sounded like the last of something.' : 'Somewhere outside, to the north, stone grinds slowly down into the ground.'); }, 3200); save(); } })); },
   lodgeDoor() { g.d.open.lodge = 1; A.play('door'); save(); },
-  behind: () => world.side(),
+  behind: () => world.side(), east: () => world.east,
   bolt(id) { if (!world.side()) { A.play('no'); say('Bolted, on the other side.'); return; } g.s.gates[id] = 1; A.play('unlock'); say('The bolt slides back. It’ll stay that way.'); save(); },
   statue(i) { const done = g.turnStatue(i); A.play('stone'); if (done) { setTimeout(() => { A.play('tally'); A.play('stone'); say('All four are facing the house again. A stone drawer has slid out of the bottom of this one.'); }, 1500); } save(); },
   drawer() { if (!g.openDrawer()) return; A.play('card'); told('In the drawer'); doc('plinthnote'); },
@@ -133,8 +133,8 @@ function frame(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016), raw =
   else if (g) { player.step(dt); if (playing && !busy && !U.isOpen()) { const at = world.where(player.x, player.z), now = g.d.at;
       if (at && at.zone !== 'lamp' && (at.zone !== now.zone || at.c !== now.c || at.r !== now.r)) { if (at.zone === 'deep' || at.zone === 'road') { g.d.at = at; world.refresh(); air(); if (at.zone === 'road' && !g.s.sawRoad) { g.s.sawRoad = 1; title('Carrow', 'Not on any map since 1898.', 5000); } } else arrive(at); } }
     target = !playing || busy || U.isOpen() ? null : world.pick(); const p = $('prompt'); if (target && p._t !== target.text) { p._t = target.text; p.replaceChildren(target.text, el('small', { textContent: player.touch ? 'tap' : 'E' })); } p.classList.toggle('on', !!target); $('dot').classList.toggle('on', !!target); }
-  world.frame(T, dt);
   if (raw > 34 && raw < 400) slow++; else slow = Math.max(0, slow - .4); if (slow > 50 && world.ratio > .7) { world.ratio = Math.max(.7, world.ratio * .8); world.size(); slow = 0; } // keep it smooth on slow machines
+  world.frame(T, dt); // after any change of size, which wipes the picture
   requestAnimationFrame(frame); }
 
 async function boot(data) { try { await Promise.race([Promise.all(['16px "Libre Caslon Text"', 'italic 16px "Libre Caslon Text"', '16px "Libre Caslon Display"'].map(f => document.fonts.load(f))), wait(2500)]); } catch {}

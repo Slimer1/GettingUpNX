@@ -19,7 +19,7 @@ const P = {
   tile: [0xcfd8d2, 0x5d8a86, 'tile', 0xa3aea6, 0xffe4bc, 0xb4472f], brick: [0xb5806a, 0x74463a, 'tile', 0x8d857a, 0xffcf94, 0x3d5a66], barn: [0xb99b73, 0x73553a, 'board', 0x86694a, 0xffd49a, 0x8d3f2e], stone: [0xaeb1a6, 0x73786f, 'tile', 0x8c8f86, 0xffd9a0, 0x7b3a30],
   red: [0xb05a45, 0x5c2f2a, 'board', 0x7d5a3d, 0xffd9a0, 0xc9a24a], garden: [0xa39b87, 0x6d7a5e, 'grass', 0x7f9a62, 0xffe8c4, 0xb4472f], court: [0xb8b3a2, 0x7d8274, 'flag', 0xa5a698, 0xffe8c4, 0xb4472f], dark: [0x6f6a66, 0x3c3a3c, 'tile', 0x5c5a58, 0xffb070, 0x7b3a30],
 };
-// Doors are written for a room you walk into from the south. After a plus: w window, g glazed wall, x door to the grounds;
+// Doors are written for a room you walk into from the south. After a plus: w window, g glazed wall, x door to the grounds, a an open archway to them;
 // a room with any of those can only be drawn where that wall is on the outside of the house.
 // Effects: "+thing*n" is lying about in the room; "d:" when drawn; "e:" the first time you walk in; "v:" every time;
 // "per:type:thing+n" the first time in, for each room of that type today; "p:" a standing rule, listed in RULES.
@@ -153,15 +153,15 @@ bayroom|Bay Room|SE+wn|0|1|sage/3|e:steps+3,+coin|sofa armchair rug / landscape|
 sunroom|Sun Room|SW+gn|0|1|straw/0|e:steps+6|ironbench palm palm rug|You only meant to sit for a minute.
 gardenroom|Garden Room|SE+xn|0|1|sage/5|+coin|gardenpots boots ironbench|There’s a door to the grounds.
 bootroom|Boot Room|SW+xn|0|1|slate/5|+spade|boots coats bench|A row of boots, and the way out.
-veranda|Veranda|SEW+xn|1|1|tile/5|+food|ironbench rocking rocking gardenpots|Two rocking chairs, one still going.
-terrace|Terrace|S+gn+xn|0|2|court|+coin*2,open|teatables gardenpots gardenpots|Steps down to the grass.
-porch|Side Porch|NS+xe|0|1|white/5||coats bench umbrella|In one side and out the other.
-stable|Stable|S+xn|0|2|barn/5|+key,+food|stalls hay saddles|The horse has views on you.
+veranda|Veranda|SEW+an|1|1|tile/5|+food|ironbench rocking rocking gardenpots|Two rocking chairs, one still going.
+terrace|Terrace|S+an|0|2|court|+coin*2,open|teatables gardenpots gardenpots|Steps down to the grass.
+porch|Side Porch|NS+ae|0|1|white/5||coats bench umbrella|In one side and out the other.
+stable|Stable|S+an|0|2|barn/5|+key,+food|stalls hay saddles|The horse has views on you.
 studio|Painting Studio|S+gn|1|2|white/0|+ink*2|easel easel paintpots statue|North light. It’s always north here.
 morning|Morning Room|SE+wn|0|1|straw/3|e:steps+4,+ink|desk sofa rug palm / landscape|Letters answered before ten.
 corner|Corner Room|S+wn+we|0|1|blue/1|+coin*2|armchair globe rug lowshelf|Two windows, two weathers.
 turret|Turret Room|S+gn+ge|1|3|ink/2|+card,e:steps+4|armchair bigscope rug|You could hold out in here for weeks.
-musicterrace|Bandstand|S+xn|1|3|court|e:steps+5,+coin*2,open|bandstand ironbench ironbench|The band’s on a break. It has been for some time.
+musicterrace|Bandstand|S+an|1|3|court|e:steps+5,+coin*2,open|bandstand ironbench ironbench|The band’s on a break. It has been for some time.
 gatehouse|Gatehouse|S+xn|0|2|stone/4|+key*2|keyrack desk lantern|Keys to gates nobody’s built.
 solarium|Solarium|S+gn+ge|1|2|white/0|e:steps+9|ironbench palm palm palm|Everything in it has turned to face the glass. So have you.
 potager|Glasshouse|SW+gn+xw|1|2|tile/0|+food*2,+ink|plantbench plantbench ferns|Tomatoes in February.
@@ -207,7 +207,7 @@ lodgetomb|Cairn House|S|0|1|dark/4|p:nolocks,+coin*2|coffin candles bench|Eight 
 `;
 const PARSE = (src, lodge) => { let type, out = []; for (const line of src.trim().split('\n')) { if (line[0] === '#') { type = line.slice(1); continue; }
   const [id, name, doors, ink, rar, pal, fx, stuff, blurb, home] = line.split('|'), [d, ...ext] = doors.split('+'), [pn, pat] = pal.split('/'), D = 'NESW', p = P[pn], f = fx ? fx.split(',') : [];
-  const r = { id, name, type, doors: [...d].map(x => D.indexOf(x)), out: ext.map(x => ({ k: { w: 'window', g: 'glass', x: 'exit' }[x[0]], d: 'nesw'.indexOf(x[1]) })), ink: +ink, rar: +rar, wall: p[0], dado: p[1], floor: [p[2], p[3]], lamp: p[4], acc: p[5], pat: +(pat || 0),
+  const r = { id, name, type, doors: [...d].map(x => D.indexOf(x)), out: ext.map(x => ({ k: { w: 'window', g: 'glass', x: 'exit', a: 'arch' }[x[0]], d: 'nesw'.indexOf(x[1]) })), ink: +ink, rar: +rar, wall: p[0], dado: p[1], floor: [p[2], p[3]], lamp: p[4], acc: p[5], pat: +(pat || 0),
     items: [], fx: [], flags: [], stuff: stuff.split('/')[0].trim().split(/\s+/), art: (stuff.split('/')[1] || '').trim().split(/\s+/).filter(Boolean), blurb, lodge };
   for (const x of f) { let m; if (x === 'open') r.open = 1; else if (x === 'term') r.term = 1; else if (x.startsWith('shop:')) r.shop = x.slice(5); else if (x.startsWith('p:')) r.flags.push(x.slice(2));
     else if ((m = /^\+(\w+)(?:\*(\d+))?$/.exec(x))) { const n = +(m[2] || 1); if (m[1] === 'coin') r.items.push({ t: 'coin', n }); else for (let i = 0; i < n; i++) r.items.push({ t: m[1], n: 1 }); }
@@ -225,7 +225,7 @@ const amt = (t, n) => t === 'ink' ? `${n} ink` : `${n} ${THING[t][n === 1 ? 0 : 
 export function effectText(r) { // written from the same data the rules use, so a card can't lie
   const o = [], c = {}; for (const i of r.items) c[i.t] = (c[i.t] || 0) + i.n; const has = Object.entries(c).map(([t, n]) => amt(t, n)); if (has.length) o.push(`Holds ${has.join(', ')}.`);
   for (const f of r.fx) { const g = `${f.n > 0 ? 'gain' : 'lose'} ${amt(f.t, Math.abs(f.n))}`; o.push(f.per ? `First visit: ${g} for each ${TYPES[f.per].toLowerCase()} room today.` : f.on === 'd' ? `When drawn, ${g}.` : f.on === 'e' ? `First visit: ${g}.` : `Every visit: ${g}.`); }
-  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => x.k === 'exit')) o.push('Opens on the grounds.'); if (r.id === 'stair') o.push('Leads to the lamp house.'); return o.join(' '); }
+  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); if (r.id === 'stair') o.push('Leads to the lamp house.'); return o.join(' '); }
 
 // Permanent improvements, bought at a terminal with punch cards. [id, name, what it does, cost per level]
 export const UPGRADES = [
@@ -370,7 +370,7 @@ Smoke from one of them.` },
   plinthnote: { title: 'In the drawer of the plinth', where: 'The grounds', body:
 `There, that’s better. I never liked them sulking.
 
-Since you’re out of doors: go round the back, past the standing stones, and follow the wall to the right until you find a gap in it, all grown over. There are four rows of stone posts across. Blue, green, red and white, like our front doors.
+Since you’re out of doors: try the east garden. Go past the dovecote to the far north end and follow the wall until you find a gap in it, all grown over. There are four rows of stone posts across. Blue, green, red and white, like our front doors.
 
 They were put up to keep strangers out. They’ll go down for neighbours. Count the posts in a row, get that many doors of its colour standing in the house on the same day, and the row will drop. Once it’s down it stays down.
 
@@ -473,7 +473,7 @@ export const LOOSE = [
   { when: s => s.docs.laundry, done: s => s.tallies.vell, text: 'Numbers four and five had a door between them.' },
   { when: s => s.docs.statuenote || s.statueSeen, done: s => s.statues, text: 'Four statues in the grounds with their backs to the light.' },
   { when: s => s.statues && !s.docs.plinthnote, done: () => false, text: 'A drawer has come out of the plinth of a statue. What’s in it?' },
-  { when: s => s.docs.plinthnote || s.sawPosts || Object.keys(s.posts || {}).length, done: s => Object.keys(s.posts).length === 4, text: 'Rows of coloured stone posts in a gap in the north wall. As many doors of that colour in the house, on one day, sends a row down.' },
+  { when: s => s.docs.plinthnote || s.sawPosts || Object.keys(s.posts || {}).length, done: s => Object.keys(s.posts).length === 4, text: 'Rows of coloured stone posts in a gap in the north wall of the east garden. As many doors of that colour in the house, on one day, sends a row down.' },
   { when: s => Object.keys(s.posts || {}).length === 4, done: s => s.crossed, text: 'All the stone posts are down. What were they keeping people out of?' },
   { when: s => s.docs.gatenote, done: s => s.lodge, text: 'The lodge gate wants four numbers: chimneys, stones, yews, benches.' },
   { when: s => s.docs.register, done: s => s.great, text: 'Eight lines in the register. Seven tallies, and one name nobody left.' },
