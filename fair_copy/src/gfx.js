@@ -129,6 +129,10 @@ export class Build {
   cyl(x, y, z, r, h, col, o = {}) { const t = o.top ?? 1, seg = o.seg || 14; if (o.solid) this.foot(x, z, r * 2, r * 2, 0, true, true);
     return this.add(shape(`cyl${t}/${seg}/${o.open ? 1 : 0}`, () => new THREE.CylinderGeometry(t, 1, 1, seg, 1, !!o.open), seg > 8 ? 40 : 28), x, y + (o.mid ? 0 : h / 2), z, r, h, r, col, o); }
   ball(x, y, z, r, col, o = {}) { return this.add(shape('ball', () => new THREE.IcosahedronGeometry(1, 2), 50), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), col, o); }
+  blob(x, y, z, r, col, o = {}) { return this.add(shape('blob', () => new THREE.IcosahedronGeometry(1, 1), 60), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), col, o); } // a rougher ball, for leaves and rocks
+  lift(f) { // set everything built so far on ground that rolls
+    for (const a of [this.P, this.A, this.B, this.SP]) for (let i = 0; i < a.length; i += 3) a[i + 1] += f(a[i], a[i + 2]);
+    for (const p of [...this.pics, ...this.subs || []]) p.y += f(p.x, p.z); for (const a of this.acts) a.p.y += f(a.p.x, a.p.z); return this; }
   half(x, y, z, r, col, o = {}) { return this.add(shape('half', () => new THREE.SphereGeometry(1, 14, 6, 0, 6.2832, 0, 1.5708), 50), x, y, z, r, r * (o.sy || 1), r, col, o); }
   prism(x, y, z, w, h, d, col, o = {}) { // a roof: ridge along z
     return this.add(shape('prism', () => { const s = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); return g; }), x, y, z, w, h, d, col, o); }
@@ -147,17 +151,16 @@ export class Build {
   spot(x, y, z) { this.p3(x, y, z); this.spots.push([V.x, V.y, V.z]); return this; }
   sub(name, x, y, z, fn) { const s = new Build(); fn(s); this.p3(x, y, z); (this.subs ||= []).push({ name, x: V.x, y: V.y, z: V.z, ry: this.ry, build: s }); return this; }
 
-  mesh(u, o = {}) {
-    const g = new THREE.Group(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-    const b = new THREE.BufferGeometry(); b.setAttribute('position', f(this.P, 3)); b.setAttribute('normal', f(this.N, 3)); b.setAttribute('color', f(this.K, 3)); b.setAttribute('aE', f(this.X, 1)); b.setAttribute('uv', f(new Float32Array(this.P.length / 3 * 2), 2));
-    g.add(new THREE.Mesh(b, matCache(u)));
+  mesh(u, o = {}) { // o.chunk: metres across a tile, so that whatever is behind you isn't drawn
+    const g = new THREE.Group(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n), q = o.chunk, key = (x, z) => { if (!q) return ''; const far = Math.abs(x) > 95 || Math.abs(z + 27) > 105, w = far ? q * 5 : q; return (far ? 'f' : '') + Math.floor(x / w) + ',' + Math.floor(z / w); }, tiles = new Map(), tile = k => { let t = tiles.get(k); if (!t) tiles.set(k, t = { T: [], L: [] }); return t; };
+    if (q) { const P = this.P; for (let i = 0; i < P.length; i += 9) tile(key((P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3)).T.push(i / 9); for (let i = 0; i < this.W.length; i++) tile(key((this.A[i * 3] + this.B[i * 3]) / 2, (this.A[i * 3 + 2] + this.B[i * 3 + 2]) / 2)).L.push(i); } else tile('');
+    const part = (a, l, n) => { if (!q) return new Float32Array(a); const r = new Float32Array(l.length * n); for (let i = 0; i < l.length; i++) for (let j = 0; j < n; j++) r[i * n + j] = a[l[i] * n + j]; return r; }, mat = matCache(u), lm = this.W.length ? lineMat(u, o.lineW, o.lineCol) : null; if (lm) lm.side = THREE.DoubleSide;
+    for (const { T, L } of tiles.values()) {
+      if (q ? T.length : this.P.length) { const b = new THREE.BufferGeometry(), at = (n, a, k) => b.setAttribute(n, new THREE.BufferAttribute(part(a, T, k * 3), k)); at('position', this.P, 3); at('normal', this.N, 3); at('color', this.K, 3); at('aE', this.X, 1); b.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b.attributes.position.count * 2), 2)); g.add(new THREE.Mesh(b, mat)); }
+      if (q ? L.length : this.W.length) { const l = new THREE.InstancedBufferGeometry(); l.setAttribute('position', f([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); l.setIndex([0, 1, 2, 0, 2, 3]);
+        const a = part(this.A, L, 3), c = part(this.B, L, 3), inst = (a, n) => new THREE.InstancedBufferAttribute(a, n); l.setAttribute('a', inst(a, 3)); l.setAttribute('b', inst(c, 3)); l.setAttribute('t', inst(part(this.W, L, 1), 1)); l.instanceCount = a.length / 3;
+        const box = new THREE.Box3().setFromArray(a).union(new THREE.Box3().setFromArray(c)); l.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); l.boundingSphere.radius += .6; l.boundingBox = box; const m = new THREE.Mesh(l, lm); m.renderOrder = 2; g.add(m); } }
     if (this.SP.length && o.shadow !== false) { const s = new THREE.BufferGeometry(); s.setAttribute('position', f(this.SP, 3)); s.setAttribute('s', f(this.SA, 1)); const m = new THREE.Mesh(s, shadowMat(u)); m.renderOrder = 1; g.add(m); }
-    if (this.W.length) {
-      const l = new THREE.InstancedBufferGeometry(); l.setAttribute('position', f([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); l.setIndex([0, 1, 2, 0, 2, 3]);
-      const inst = (a, n) => new THREE.InstancedBufferAttribute(new Float32Array(a), n);
-      l.setAttribute('a', inst(this.A, 3)); l.setAttribute('b', inst(this.B, 3)); l.setAttribute('t', inst(this.W, 1)); l.instanceCount = this.W.length;
-      const m = new THREE.Mesh(l, lineMat(u, o.lineW, o.lineCol)); m.material.side = THREE.DoubleSide; m.frustumCulled = false; m.renderOrder = 2; g.add(m);
-    }
     for (const p of this.pics) { const m = picture(p, u); m.position.set(p.x, p.y, p.z); m.rotation.set(p.rx, p.ry, 0, 'YXZ'); if (p.name) m.name = p.name; if (p.hidden) m.visible = false; g.add(m); }
     return g;
   }

@@ -1,8 +1,8 @@
 // Ties it together: what happens when you touch something, and how a day begins and ends.
 import { Game, DC, DR } from './rules.js';
-import { ROOMS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, THING, UPGRADES, effectText } from './data.js';
+import { ROOMS, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, THING, UPGRADES, effectText } from './data.js';
 import { World, place, DEEP_X } from './world.js';
-import { TX, PLOT, STATUES } from './rooms.js';
+import { TX } from './rooms.js'; import { PLOT } from './outside.js';
 import { Player } from './player.js';
 import * as U from './ui.js'; import * as A from './audio.js';
 const { $, el, btn, say } = U;
@@ -39,11 +39,14 @@ const api = {
     if (x.type === 'wall') { A.play('no'); say(`Plaster. The ${ROOMS[g.cell(c + DC[d], r + DR[d]).id].name} has no door on this side.`); return; }
     if (x.type === 'link' || x.type === 'exit') { g.openLink(c, r, d); A.play('door'); world.refresh(); save(); return; }
     if (x.locked) { if (!g.unlock(c, r, d)) { A.play('no'); say('Locked, and you’re out of keys.'); return; } A.play('unlock'); told('Unlocked'); }
-    A.play('paper'); open(() => U.draft(g, c, r, d, { blot() { A.play('paper'); U.hud(g); }, place(nc, nr) { const n = ROOMS[g.cell(nc, nr).id].name; A.play('door'); setTimeout(() => A.play('pen'), 250); world.addRoom(nc, nr, { d }); world.refresh(); told(n); save(); } })); },
+    A.play('paper'); open(() => U.draft(g, c, r, d, { blot() { A.play('paper'); U.hud(g); }, place(nc, nr) { const n = ROOMS[g.cell(nc, nr).id].name; A.play('door'); setTimeout(() => A.play('pen'), 250); world.addRoom(nc, nr, { d }); world.refresh(); told(n); if (g.sunk.length) setTimeout(() => { A.play('great_door'); say(g.postsDown === 4 ? 'Outside, stone grinds down into the ground, and then it’s very quiet. That sounded like the last of something.' : 'Somewhere outside, to the north, stone grinds slowly down into the ground.'); }, 3200); save(); } })); },
   lodgeDoor() { g.d.open.lodge = 1; A.play('door'); save(); },
   behind: () => world.side(),
   bolt(id) { if (!world.side()) { A.play('no'); say('Bolted, on the other side.'); return; } g.s.gates[id] = 1; A.play('unlock'); say('The bolt slides back. It’ll stay that way.'); save(); },
-  statue(i) { const done = g.turnStatue(i); A.play('stone'); if (done) { setTimeout(() => { A.play('tally'); say('All four are facing the house again. Something rattles out of the last plinth.'); told(); }, 1500); } save(); },
+  statue(i) { const done = g.turnStatue(i); A.play('stone'); if (done) { setTimeout(() => { A.play('tally'); A.play('stone'); say('All four are facing the house again. A stone drawer has slid out of the bottom of this one.'); }, 1500); } save(); },
+  drawer() { if (!g.openDrawer()) return; A.play('card'); told('In the drawer'); doc('plinthnote'); },
+  post4(k) { const n = Object.values(g.d.grid).filter(x => ROOMS[x.id].street === k).length; g.s.sawPosts = 1; A.play('no'); say(`Solid, set close, and capped in ${{ market: 'blue', chapel: 'green', kiln: 'red', walk: 'white' }[k]}. ${n ? 'It shifted a little, just now. You felt it.' : 'There’s a groove worn down each side, as if they’ve gone up and down before.'}`); save(); },
+  cross() { const now = g.d.street; open(() => U.cross(g, k => { const first = !g.s.crossed; if (!g.chooseStreet(k)) return; A.play('middle'); U.close(); say(`${STREETS[k].name}. The arm swings round to point at the house.`); if (first) told('Tied to the cross'); save(); }, now)); },
   dig(i) { if (!g.d.spade) { say('Soft, and turned over not long ago. You’d want a spade.'); return; } const t = g.dig(i); if (t) { A.play('dig'); setTimeout(() => { A.play('take'); told('Dug up'); }, 800); save(); } },
   apple(i) { if (g.pickApple(i)) { A.play('eat'); told('Windfall'); save(); } },
   dovecote() { A.play('doves'); open(() => U.dovecote(g, { feel(c, r) { A.play('doves'); return g.dove(c, r); }, found() { gain('lindqvist'); } })); },

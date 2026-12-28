@@ -1,6 +1,7 @@
 // The house and its grounds in 3D: one view per drawn room, passages between them, an outside wall to every edge square, and what you can bump into.
 import { THREE, Build, roomUniforms, shared, skyDome, dispose } from './gfx.js';
-import { buildRoom, openOf, buildRegister, buildVillage, buildBay, buildRoof, buildTower, buildCrown, buildLamp, buildGrounds, buildPlot, doorLeaf, FACE, HALF, PLOT, TX, LAMP_Y, STATUES, WALLZ, GX, GN, GS, ROAD } from './rooms.js';
+import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildLamp, buildPlot, doorLeaf, FACE, HALF, TX, LAMP_Y, ROAD } from './rooms.js';
+import { buildBay, buildRoof, buildGrounds, lookOf, lie, keepIn, PLOT, STATUES, WALLZ, POSTS, DRAWERS } from './outside.js';
 import { ROOMS, STREETS, START, TOWER, SOL, COLS, ROWS } from './data.js';
 import { doorsOf, inside, edge, isEdge, DC, DR } from './rules.js';
 
@@ -42,8 +43,8 @@ export class World {
   drop(v) { if (v) { this.scene.remove(v.o); dispose(v.o); } }
   clear() { for (const v of this.all) this.drop(v); this.empty(); this.titling = false; }
 
-  view(b, u, pos, k = 0) {
-    const o = b.mesh(u); o.position.set(...pos); o.rotation.y = -k * PI / 2;
+  view(b, u, pos, k = 0, chunk) {
+    const o = b.mesh(u, { chunk }); o.position.set(...pos); o.rotation.y = -k * PI / 2;
     const v = { o, u, b, k, pos, sub: {}, items: [], leaves: [], acts: [] };
     for (const s of b.subs || []) { const m = s.build.mesh(u, { shadow: false }); m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry || 0; o.add(m); v.sub[s.name] = m; }
     v.solids = b.solids.map(([x0, z0, x1, z1]) => { const a = turn(x0, z0, k), c = turn(x1, z1, k); return [Math.min(a[0], c[0]) + pos[0], Math.min(a[1], c[1]) + pos[2], Math.max(a[0], c[0]) + pos[0], Math.max(a[1], c[1]) + pos[2]]; });
@@ -92,10 +93,10 @@ export class World {
   }
 
   // ---- outside
-  bay(c, r, w) { const k = `${c},${r},${w}`, v = this.views[c + ',' + r], o = v?.outs.find(x => x[1] === w); this.drop(this.bays[k]); const kind = v?.id === 'hall' && w === 2 ? 'front' : !o ? 'blind' : /exit/.test(o[0]) ? 'exit' : o[0]; this.bays[k] = this.view(buildBay(kind), daylight(roomUniforms()), place(c, r), w); }
+  bay(c, r, w) { const k = `${c},${r},${w}`, v = this.views[c + ',' + r], o = v?.outs.find(x => x[1] === w); this.drop(this.bays[k]); const kind = v?.id === 'hall' && w === 2 ? 'front' : !o ? 'blind' : /exit/.test(o[0]) ? 'exit' : o[0]; this.bays[k] = this.view(buildBay(kind, lookOf(c, r, w), v && ROOMS[v.id]), daylight(roomUniforms()), place(c, r), w); }
   exterior() { const g = this.g; for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) for (let w = 0; w < 4; w++) if (!inside(c + DC[w], r + DR[w])) this.bay(c, r, w);
-    this.roof = this.view(buildRoof(), daylight(roomUniforms()), [0, 0, 0]); this.tower = this.view(buildTower(), daylight(roomUniforms()), [TX[0], 0, TX[1]]); this.crown = this.view(buildCrown(g.s.lit), daylight(roomUniforms()), [TX[0], 0, TX[1]]);
-    this.grounds = this.view(buildGrounds({ g, api: this.api }), daylight(roomUniforms()), [0, 0, 0]); for (const id of ['W', 'E']) this.gateTo(id, g.s.gates[id] ? 1 : 0); this.lodgeT = g.s.lodge ? 1 : 0; }
+    this.roof = this.view(buildRoof(), daylight(roomUniforms()), [0, 0, 0], 0, 40); this.tower = this.view(buildTower(), daylight(roomUniforms()), [TX[0], 0, TX[1]]); this.crown = this.view(buildCrown(g.s.lit), daylight(roomUniforms()), [TX[0], 0, TX[1]]);
+    this.grounds = this.view(buildGrounds({ g, api: this.api }), daylight(roomUniforms()), [0, 0, 0], 0, 44); for (const id of ['W', 'E']) this.gateTo(id, g.s.gates[id] ? 1 : 0); this.lodgeT = g.s.lodge ? 1 : 0; this.postT = POSTS.map(k => g.s.posts[k] ? 1 : 0); this.drawT = g.s.statues ? 1 : 0; }
   gateTo(id, t) { this['g' + id] = t; const m = this.grounds.sub['gate' + id]; if (m) m.rotation.y = t * 1.5; }
   addLodge(from) { this.drop(this.lodge); const g = this.g, l = g.d.lodge, pos = [PLOT[0], 0, PLOT[1]];
     if (!l) { this.lodge = this.view(buildPlot({ g, api: this.api }), daylight(roomUniforms()), pos); return; }
@@ -115,7 +116,7 @@ export class World {
   refresh() {
     const g = this.g, at = g.d.at, on = new Set(), vis = new Set(), q = [], add = (c, r, n) => { const k = c + ',' + r; if (!vis.has(k)) { vis.add(k); q.push([c, r, n]); } }, out = () => { on.add(this.grounds); on.add(this.lodge); }; if (this.titling) return;
     const flood = () => { while (q.length) { const [c, r, n] = q.shift(), v = this.views[c + ',' + r]; if (!v) continue; on.add(v); if (n < 4) for (const l of v.leaves) { const p = this.pass[l.e]; if (!p || !g.d.open[l.e]) continue; on.add(p); add(c + DC[l.d], r + DR[l.d], n + 1); } } };
-    if (at.zone === 'house') { add(at.c, at.r, 0); flood(); if ([...on].some(v => v.outs?.length)) out(); if ([...on].some(v => ROOMS[v.id]?.open)) { on.add(this.tower); on.add(this.crown); } }
+    if (at.zone === 'house') { add(at.c, at.r, 0); flood(); if ([...on].some(v => v.outs?.some(([k, w]) => k !== 'exit' || g.d.open[edge(v.c, v.r, w)]))) out(); if ([...on].some(v => ROOMS[v.id]?.open)) { on.add(this.tower); on.add(this.crown); } }
     else if (at.zone === 'out' || at.zone === 'lodge') { out(); for (const v of [this.roof, this.tower, this.crown, ...Object.values(this.bays)]) on.add(v); for (const v of Object.values(this.views)) if (v.outs.length) add(v.c, v.r, 3); flood(); }
     else if (at.zone === 'lamp') { out(); for (const v of [this.lamp, this.roof, this.tower, ...Object.values(this.bays)]) on.add(v); }
     else { on.add(this.deep); if (this.road) on.add(this.road); }
@@ -127,8 +128,8 @@ export class World {
     if (z === 'deep' && !this.g.s.great) out.push([DEEP_X - 2.2, -4.9, DEEP_X + 2.2, -4.5]);
     if (z === 'out') { for (const [id, x] of [['W', -50], ['E', 50]]) if (!this.g.s.gates[id]) out.push([x - 1.2, WALLZ - .15, x + 1.2, WALLZ + .15]); if (!this.g.s.lodge) out.push([PLOT[0] - 1.1, PLOT[1] + 8.8, PLOT[0] + 1.1, PLOT[1] + 9.2]); }
     return out; }
-  clamp(p) { const z = this.g?.d.at.zone; if (z === 'lamp') { let x = p.x - TX[0], y = p.z - TX[1], d = Math.hypot(x, y) || .01, k = Math.max(1.3, Math.min(3.2, d)) / d; p.x = TX[0] + x * k; p.z = TX[1] + y * k; } else if (z === 'road') p.z = Math.max(p.z, -4.75 - ROAD + 1); else if (z === 'out') { p.x = Math.max(.7 - GX, Math.min(GX - .7, p.x)); p.z = Math.max(GN + .7, Math.min(GS - .7, p.z)); } }
-  floorAt() { return this.g?.d.at.zone === 'lamp' ? LAMP_Y : 0; }
+  clamp(p) { const z = this.g?.d.at.zone; if (z === 'lamp') { let x = p.x - TX[0], y = p.z - TX[1], d = Math.hypot(x, y) || .01, k = Math.max(1.3, Math.min(3.2, d)) / d; p.x = TX[0] + x * k; p.z = TX[1] + y * k; } else if (z === 'road') p.z = Math.max(p.z, -4.75 - ROAD + 1); else if (z === 'out') keepIn(p, this.g.s.posts); }
+  floorAt(x, z) { const at = this.g?.d.at.zone; return at === 'lamp' ? LAMP_Y : at === 'out' ? lie(x, z) : 0; }
   where(x, z) { // which place these feet are in, or null on a threshold
     if (x > DEEP_X / 2) return { zone: z < -4.9 ? 'road' : 'deep' }; if (this.g.d.at.zone === 'lamp') return { zone: 'lamp' };
     const c = Math.round(x / PITCH) + START.c, r = Math.round(-z / PITCH), [X, , Z] = place(c, r); if (inside(c, r)) return Math.abs(x - X) < 4.35 && Math.abs(z - Z) < 4.35 && this.g.cell(c, r) ? { zone: 'house', c, r } : z > 6 || z < -61 || Math.abs(x) > 39 ? { zone: 'out' } : null;
@@ -146,6 +147,7 @@ export class World {
     this.now = t; shared.uTime.value = t; const g = this.g; this.sky.position.copy(this.cam.position);
     if (this.titling) { this.t0 ??= t + .3; const k = Math.max(0, (t - this.t0) / 7.5), v = this.calm || k >= 1 ? 99 : k * .7 + k * k * k * 15; for (const x of this.near) x.u.uReveal.value = v; }
     else for (const v of this.near) if (v.u.uReveal.value < 50 && v.t0 !== undefined) { const k = (t - v.t0) / (v.dur || 2.8); v.u.uReveal.value = this.calm || k >= 1 ? 99 : Math.max(0, k) * (v.span || 1); }
+    if (g && !this.titling && g.d.at.zone === 'out') { const p = this.cam.position, face = [p.z < -59, p.x > 37, p.z > 4, p.x < -37]; for (const k in this.bays) this.bays[k].o.visible = face[k.slice(-1)]; } // only the sides of the house you could see
     if (g && !this.titling) {
       for (const v of this.near) for (const l of v.leaves) { const to = g.d.open[l.e] ? 1 : 0; l.t += Math.sign(to - l.t) * Math.min(Math.abs(to - l.t), dt * 1.7); l.m.rotation.y = l.base + ease(l.t) * 1.62; }
       const v = this.here; if (v) { const s = v.sub;
@@ -155,6 +157,9 @@ export class World {
       const p = t % 15, on = p < 6 && p % 1.5 < .7; if (g.s.lit) { const m = this.crown.u.uDir; m.value += ((on ? 1.5 : .8) - m.value) * Math.min(1, dt * 12); if (g.d.at.zone === 'lamp') this.lamp.u.uOn.value += ((on ? .9 : .1) - this.lamp.u.uOn.value) * Math.min(1, dt * 12); }
       if (this.near.includes(this.grounds)) { const s = this.grounds.sub; STATUES.forEach(([, , ry], i) => { const m = s['statue' + i], to = ry + g.s.faces[i] * PI / 2; m.rotation.y = m._t === undefined ? to : m.rotation.y; m._t = to; let d = (to - m.rotation.y) % (2 * PI); if (d < -.01) d += 2 * PI; m.rotation.y += Math.min(d, dt * 1.3); });
         for (const id of ['W', 'E']) if (g.s.gates[id] && this['g' + id] < 1) this.gateTo(id, Math.min(1, this['g' + id] + dt)); this.lodgeT = Math.min(1, this.lodgeT + (g.s.lodge ? dt * .6 : 0)); s.lodgegate.rotation.y = this.lodgeT * 1.7;
+        POSTS.forEach((k, i) => { const m = s['post' + i]; m._y ??= m.position.y; if (g.s.posts[k]) this.postT[i] = Math.min(1, this.postT[i] + dt * .22); const q = this.postT[i]; m.position.y = m._y - ease(q) * (2.4 + i * .42) + (q > 0 && q < 1 ? Math.sin(t * 60) * .008 : 0); m.visible = q < 1; }); // stone goes down slowly
+        if (g.s.statues) this.drawT = Math.min(1, this.drawT + dt * .45); STATUES.forEach((_, i) => { const on = g.s.statues && g.s.plinth === i, d = s['drawer' + i], p = s['prize' + i], q = on ? ease(this.drawT) * .62 : 0; for (const [m, k] of [[d, 0], [p, 1]]) { m._p ??= m.position.clone(); m.position.copy(m._p); m.position.x += Math.sin(DRAWERS[i]) * (q - k * .45); m.position.z += Math.cos(DRAWERS[i]) * (q - k * .45); } p.visible = on && !g.s.drawer && this.drawT > .2; });
+        POSTS.forEach((k, i) => { const m = s['arm' + i]; m.scale.setScalar(g.d.street === k ? 1.12 : 1); });
         for (const k in s) if (/^(apple|mound)/.test(k)) s[k].visible = !(k[0] === 'a' ? g.d.picked : g.d.dug)[+k.slice(5)]; }
       if (this.road) { this.greatT = Math.min(1, this.greatT + dt * .22); const a = ease(this.greatT) * 1.75; if (this.deep.sub.greatL) { this.deep.sub.greatL.rotation.y = a; this.deep.sub.greatR.rotation.y = -a; } }
     }

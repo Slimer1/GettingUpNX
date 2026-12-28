@@ -1,5 +1,5 @@
 // The whole game with no graphics: plan, deck, steps, effects, puzzles, improvements, saving. Runs in node for the tests.
-import { COLS, ROWS, START, TOWER, ROOMS, DECK, LODGES, NAMED, TALLIES, SOL, SHOPS, UPGRADES, TRIGGERS, RESULTS } from './data.js';
+import { COLS, ROWS, START, TOWER, ROOMS, DECK, LODGES, NAMED, TALLIES, SOL, SHOPS, UPGRADES, TRIGGERS, RESULTS, NEED } from './data.js';
 export const DC = [0, 1, 0, -1], DR = [1, 0, -1, 0];
 const key = (c, r) => c + ',' + r;
 export const edge = (c, r, d) => d === 2 ? key(c, r - 1) + ',0' : d === 3 ? key(c - 1, r) + ',1' : key(c, r) + ',' + d;
@@ -12,8 +12,9 @@ const WEIGHT = [0, 10, 5, 2, .8];
 export class Game {
   constructor(saved) {
     this.s = saved || { v: 2, seed: Math.floor(Math.random() * 1e9), day: 0, lit: false, great: false, home: false, named: false, stair: false, lodge: false, statues: false,
-      tallies: {}, docs: {}, drawn: {}, fast: 0, cards: 0, up: {}, once: {}, gates: {}, faces: [0, 0, 0, 0], results: 0, purse: 0, fixed: [], mail: null, best: 0, endings: {}, name: '', d: null };
-    this.log = []; if (!this.s.d) this.newDay();
+      tallies: {}, docs: {}, drawn: {}, fast: 0, cards: 0, up: {}, once: {}, gates: {}, faces: [0, 0, 0, 0], results: 0, purse: 0, posts: {}, drawer: 0, crossed: 0, fixed: [], mail: null, best: 0, endings: {}, name: '', d: null };
+    this.log = []; const s = this.s; s.posts ||= {}; if (s.statues && s.plinth === undefined) { s.plinth = 0; s.paid = 1; } // older saves were given the cards on the spot
+    if (!s.d) this.newDay();
   }
   get d() { return this.s.d; }
   up(id) { return this.s.up[id] || 0; }
@@ -65,12 +66,12 @@ export class Game {
     const score = k => doorsOf(id, k).reduce((n, x) => { if (x === (d + 2) % 4) return n; const nc = c + DC[x], nr = r + DR[x]; if (!inside(nc, nr)) return n - .1; const t = this.cell(nc, nr);
       return n + (!t ? 1 + (x === 0 ? .4 : x === 2 ? -.3 : 0) : doorsOf(t.id, t.k).includes((x + 2) % 4) ? .8 : 0); }, 0);
     return this.turns(id, c, r, d).sort((a, b) => score(b) - score(a))[0]; }
-  cost(id) { const R = ROOMS[id], f = this.d.flags; if (R.type === 'green' && f.greenfree || R.type === 'study' && f.studyfree) return 0; return R.ink ? R.ink + (f.heavy ? 1 : 0) : 0; }
+  cost(id) { const R = ROOMS[id], f = this.d.flags; if (R.street && R.street === this.d.street || R.type === 'green' && f.greenfree || R.type === 'study' && f.studyfree) return 0; return R.ink ? R.ink + (f.heavy ? 1 : 0) : 0; }
   offer(c, r, d) { return this.d.offers[edge(c, r, d)] ||= this.deal(c + DC[d], r + DR[d], d); }
   deal(c, r, d, not = []) {
     const want = this.d.flags.narrow ? 2 : this.up('sheet') ? 4 : 3, got = [], onEdge = isEdge(c, r), tower = c === TOWER.c && r === TOWER.r;
     const pool = DECK.filter(x => !not.includes(x.id) && this.left(x.id) && this.turns(x.id, c, r, d).length);
-    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + r * .25 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (this.s.stair && !this.s.lit && !this.d.oil && x.items.some(i => i.t === 'oil') ? 2 : 1);
+    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + r * .25 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (x.street && x.street === this.d.street ? 4 : 1) * (this.s.stair && !this.s.lit && !this.d.oil && x.items.some(i => i.t === 'oil') ? 2 : 1);
     const pick = f => { const p = pool.filter(x => !got.includes(x.id) && f(x)); if (!p.length) return; let t = this.rnd() * p.reduce((n, x) => n + w(x), 0); for (const x of p) if ((t -= w(x)) <= 0) return got.push(x.id); got.push(p.at(-1).id); };
     if (tower && !not.includes('stair')) got.push('stair');
     const kind = r < 2 || this.rnd() < .45 - .05 * r;               // low down there's always a free way onward; higher up, sometimes
@@ -85,7 +86,12 @@ export class Game {
     const nc = c + DC[d], nr = r + DR[d], e = edge(c, r, d); if (this.cost(id) > this.d.ink || this.cell(nc, nr) || !this.turns(id, nc, nr, d).includes(k)) return false;
     this.d.ink -= this.cost(id); const cell = this.d.grid[key(nc, nr)] = { id, k, items: [] }; this.d.open[e] = 1; delete this.d.offers[e]; this.drawn(cell); return true; }
   drawn(cell) { const R = ROOMS[cell.id], f = this.d.flags; if (f.copy) { this.d.back[cell.id] = (this.d.back[cell.id] || 0) + 1; delete f.copy; }
-    this.stock(cell); for (const p of R.flags) if (p !== 'again') f[p] = 1; this.effects(cell, 'd'); this.fire(R.type); }
+    this.stock(cell); for (const p of R.flags) if (p !== 'again') f[p] = 1; this.effects(cell, 'd'); this.fire(R.type); this.sunk = this.sink(); }
+  sink() { // a row of posts in the north wall goes down for good when as many rooms of its colour as it has posts stand in the house together
+    const n = {}; for (const x of Object.values(this.d.grid)) { const s = ROOMS[x.id].street; if (s) n[s] = (n[s] || 0) + 1; } const now = Object.keys(n).filter(s => n[s] >= NEED[s] && !this.s.posts[s]); for (const s of now) this.s.posts[s] = 1; return now; }
+  get postsDown() { return Object.keys(this.s.posts).length; }
+  openDrawer() { if (!this.s.statues || this.s.drawer) return false; this.s.drawer = 1; if (!this.s.paid) this.gain('card', 3); return true; }
+  chooseStreet(s) { if (this.d.street) return false; this.d.street = s; this.d.offers = {}; if (!this.s.crossed) { this.s.crossed = 1; this.gain('fast', 1); this.gain('card', 4); } return true; }
   stock(cell) { const R = ROOMS[cell.id]; cell.items = R.items.filter(i => i.t !== 'card' || !this.s.once[cell.id]).map(i => ({ ...i }));
     if (R.rar && cell.items.length < 3) { const x = this.rnd(); if (x < .13) cell.items.push({ t: 'ink', n: 1 }); else if (x < .22) cell.items.push({ t: 'key', n: 1 }); else if (x < .4) cell.items.push({ t: 'coin', n: 1 + Math.floor(this.rnd() * 3) }); else if (x < .47) cell.items.push({ t: 'food', n: 1 }); } }
   take(cell, i) { const it = cell.items[i]; if (!it || it.got) return null; it.got = 1; if (it.t === 'card') this.s.once[cell.id] = 1; this.gain(it.t, it.n, 'pick'); if (it.t === 'coin') this.fire('coin'); return it.t; }
@@ -122,7 +128,7 @@ export class Game {
   setClock(h, m) { return h === SOL.clock.h && m === SOL.clock.m && this.tally('pugh'); }
   cabinet(w) { return w.toUpperCase() === SOL.cabinet && this.tally('kadar'); }
   dove(c, r) { if (this.d.doves < 1) return 'shy'; if (c === SOL.dove.c && r === SOL.dove.r) return this.tally('lindqvist') ? 'found' : 'empty'; this.d.doves--; return 'no'; }
-  turnStatue(i) { this.s.statueSeen = 1; const f = this.s.faces; f[i] = (f[i] + 1) % 4; if (!this.s.statues && f.every(x => x === 2)) { this.s.statues = true; this.s.cards += 3; return true; } return false; } // 0: back to the house, 2: facing it
+  turnStatue(i) { this.s.statueSeen = 1; const f = this.s.faces; f[i] = (f[i] + 1) % 4; if (!this.s.statues && f.every(x => x === 2)) { this.s.statues = true; this.s.plinth = i; return true; } return false; } // 0: back to the house, 2: facing it
   pickApple(i) { if (this.d.picked[i]) return false; this.d.picked[i] = 1; this.gain('food', 1); return true; }
   dig(i) { if (!this.d.spade || this.d.dug[i]) return null; this.d.dug[i] = 1; const first = !this.s.once['dig' + i]; this.s.once['dig' + i] = 1; const [t, n] = first && i % 2 ? ['card', 1] : [['coin', 4], ['key', 1], ['ink', 2], ['coin', 3], ['blot', 2]][i % 5]; this.gain(t, n); return t; }
   mail(to) { if (this.d.used.mail) return false; this.d.used.mail = 1; this.s.mail = { to, day: this.s.day }; return true; }

@@ -21,7 +21,8 @@ It's a browser game with no build step. three.js is included in `vendor/`.
 | --- | --- |
 | `src/data.js` | Rooms, papers, shops, improvements and **every puzzle answer** (spoilers) |
 | `src/rules.js` | The game without graphics |
-| `src/rooms.js`, `src/furniture.js` | What the house, the grounds and the furniture look like |
+| `src/rooms.js`, `src/furniture.js` | What the rooms and the furniture look like |
+| `src/outside.js` | The outside of the house, the grounds, and how the ground rolls |
 | `src/world.js` | Which parts are visible, doors, collisions |
 | `src/gfx.js` | Ink-and-wash shaders and the draw-in effect |
 | `src/player.js`, `src/ui.js`, `src/audio.js`, `src/main.js` | Controls, screens, sound, and what ties them together |

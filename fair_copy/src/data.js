@@ -7,6 +7,7 @@ export const STREETS = {
   market: { name: 'Market Street', door: 0x3f6f96 }, chapel: { name: 'Chapel Row', door: 0x3d7a55 },
   kiln: { name: 'Kiln Lane', door: 0xb4472f }, walk: { name: 'High Walk', door: 0xe4e4dc },
 };
+export const NEED = { market: 4, chapel: 2, kiln: 3, walk: 3 }; // posts in each row across the north gap, and rooms that send it down
 export const TYPES = { hall: 'Passage', bed: 'Bedroom', food: 'Kitchens', work: 'Workroom', study: 'Study', shop: 'Shop', green: 'Garden', light: 'Outer room', fine: 'Reception', grim: 'Cellar' };
 
 // upper wall, lower wall, [floor kind, floor colour], lamp, accent
@@ -366,6 +367,24 @@ Smoke from one of them.` },
 `“There are four more in the grounds, one on each side of the house. They were set up to face the light. They turned their backs the morning it went out.
 
 “They’ll turn again if you put your shoulder to them.”` },
+  plinthnote: { title: 'In the drawer of the plinth', where: 'The grounds', body:
+`There, that’s better. I never liked them sulking.
+
+Since you’re out of doors: go round the back, past the standing stones, and follow the wall to the right until you find a gap in it, all grown over. There are four rows of stone posts across. Blue, green, red and white, like our front doors.
+
+They were put up to keep strangers out. They’ll go down for neighbours. Count the posts in a row, get that many doors of its colour standing in the house on the same day, and the row will drop. Once it’s down it stays down.
+
+You’ll hear it go.
+
+E. P.` },
+  cross: { title: 'Cut into the step of the cross', where: 'Behind the north wall', body:
+`CARROW MARKET CROSS
+MOVED HERE BY NIGHT, 8 JUNE 1898
+BY ALL OF US, WITH ROPES
+
+He had drawn every street but not this hollow, so it wasn’t on his map, so it couldn’t be rubbed out. We got the cross in and we got the posts up. Then it was morning and there was nowhere to go home to.
+
+Turn it to the street you want and the house will listen.` },
   gatenote: { title: 'Plate on the lodge gate', where: 'The grounds', body:
 `FOUR NUMBERS, IN THIS ORDER.
 
@@ -453,6 +472,9 @@ export const LOOSE = [
   { when: s => s.docs.glow, done: s => s.tallies.okafor, text: 'A cross on the plan: top row, second from the left.' },
   { when: s => s.docs.laundry, done: s => s.tallies.vell, text: 'Numbers four and five had a door between them.' },
   { when: s => s.docs.statuenote || s.statueSeen, done: s => s.statues, text: 'Four statues in the grounds with their backs to the light.' },
+  { when: s => s.statues && !s.docs.plinthnote, done: () => false, text: 'A drawer has come out of the plinth of a statue. What’s in it?' },
+  { when: s => s.docs.plinthnote || s.sawPosts || Object.keys(s.posts || {}).length, done: s => Object.keys(s.posts).length === 4, text: 'Rows of coloured stone posts in a gap in the north wall. As many doors of that colour in the house, on one day, sends a row down.' },
+  { when: s => Object.keys(s.posts || {}).length === 4, done: s => s.crossed, text: 'All the stone posts are down. What were they keeping people out of?' },
   { when: s => s.docs.gatenote, done: s => s.lodge, text: 'The lodge gate wants four numbers: chimneys, stones, yews, benches.' },
   { when: s => s.docs.register, done: s => s.great, text: 'Eight lines in the register. Seven tallies, and one name nobody left.' },
   { when: s => s.great, done: s => s.home, text: 'Some windows in Carrow are lit and some are dark.' },
