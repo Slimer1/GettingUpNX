@@ -1,6 +1,6 @@
 // Ties it together: what happens when you touch something, and how a day begins and ends.
 import { Game, DC, DR } from './rules.js';
-import { ROOMS, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, THING, UPGRADES, effectText } from './data.js';
+import { ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, THING, UPGRADES, effectText } from './data.js';
 import { World, place, DEEP_X } from './world.js';
 import { TX } from './rooms.js'; import { PLOT } from './outside.js';
 import { Player } from './player.js';
@@ -32,7 +32,7 @@ const gain = id => { const s = SURVEYORS.find(x => x.id === id); g.log.length = 
 
 const api = {
   say: t => say(t), doc,
-  take(cell, i) { const t = g.take(cell, i); A.play({ coin: 'coin', food: 'eat', meal: 'eat', card: 'print' }[t] || 'take'); told(); save(); const S = g.s, first = (k, m) => { if (t === k && !S['t_' + k]) { S['t_' + k] = 1; say(m); } }; first('oil', 'One flask is one try at the lamp.'); first('blot', 'A blotter swaps the rooms behind a door for different ones.'); first('card', 'Punch cards buy permanent improvements at a terminal.'); first('spade', 'There’s soft ground outside.'); first('coin', 'Some of the rooms are shops.'); },
+  take(cell, i) { const t = g.take(cell, i); A.play({ coin: 'coin', food: 'eat', meal: 'eat', card: 'print' }[t] || 'take'); told(); save(); const S = g.s, first = (k, m) => { if (t === k && !S['t_' + k]) { S['t_' + k] = 1; say(m); } }; first('oil', 'One flask is one try at the lamp.'); first('blot', 'A blotter swaps the rooms behind a door for different ones.'); first('card', 'Punch cards buy permanent improvements at a terminal.'); first('hammer', 'Heavy enough for a bad bit of wall.'); first('spade', 'There’s soft ground outside.'); first('coin', 'Some of the rooms are shops.'); },
   found(id) { if (g.tally(id)) gain(id); },
   doorLabel(c, r, d) { const x = g.door(c, r, d); if (x.type === 'exit') return x.open ? null : g.cell(c, r).id === 'hall' ? 'Open the front door' : 'Open the garden door'; if (x.type === 'blank') return x.locked ? (g.d.keys ? 'Unlock the door (1 key)' : 'Locked. You have no keys') : 'Open the door'; if (x.type === 'wall') return 'Try the door'; return x.open ? null : 'Open the door'; },
   door(c, r, d) { const x = g.door(c, r, d);
@@ -47,6 +47,8 @@ const api = {
   drawer() { if (!g.openDrawer()) return; A.play('card'); told('In the drawer'); doc('plinthnote'); },
   post4(k) { const n = Object.values(g.d.grid).filter(x => ROOMS[x.id].street === k).length; g.s.sawPosts = 1; A.play('no'); say(`Solid, set close, and capped in ${{ market: 'blue', chapel: 'green', kiln: 'red', walk: 'white' }[k]}. ${n ? 'It shifted a little, just now. You felt it.' : 'There’s a groove worn down each side, as if they’ve gone up and down before.'}`); save(); },
   cross() { const now = g.d.street; open(() => U.cross(g, k => { const first = !g.s.crossed; if (!g.chooseStreet(k)) return; A.play('middle'); U.close(); say(`${STREETS[k].name}. The arm swings round to point at the house.`); if (first) told('Tied to the cross'); save(); }, now)); },
+  smash() { const { c, r } = g.d.at, R = ROOMS[g.here.id]; g.s.sawWeak = 1; if (!g.smash(c, r)) { A.play('knock'); say('It sounds hollow. Whoever bricked this up was in a hurry. You’d want something heavy, the sort a smith or a workshop keeps.'); save(); return; }
+    A.play('smash'); world.smash(c, r); const X = ROOMS[R.annex]; setTimeout(() => A.play('pen'), 500); setTimeout(() => { title(X.name, `The ${R.name} has this now, every time you draw it.`, 4600); const n = Object.keys(g.s.grown).length; if (n === ANNEXED.length) { told('All seven arches'); A.play('tally'); } else if (n === 1) say('That’s more room than there is behind the wall. The house doesn’t seem to mind.'); }, 1300); save(); },
   dig(i) { if (!g.d.spade) { say('Soft, and turned over not long ago. You’d want a spade.'); return; } const t = g.dig(i); if (t) { A.play('dig'); setTimeout(() => { A.play('take'); told('Dug up'); }, 800); save(); } },
   apple(i) { if (g.pickApple(i)) { A.play('eat'); told('Windfall'); save(); } },
   dovecote() { A.play('doves'); open(() => U.dovecote(g, { feel(c, r) { A.play('doves'); return g.dove(c, r); }, found() { gain('lindqvist'); } })); },

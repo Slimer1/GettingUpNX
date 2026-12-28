@@ -29,7 +29,7 @@ export const RULES = {
   coins2: 'Coins you pick up count double today.', wide: 'You’re always dealt a room with three or more doors.', rare: 'Rarer rooms turn up more often today.', heavy: 'Rooms that cost ink cost 1 more today.', lockup: 'Locked doors are twice as common today.', narrow: 'You’re dealt two rooms, not three, today.',
 };
 export const SHOPS = {
-  general: [['ink', 1, 3], ['key', 1, 4], ['blot', 1, 2]], food: [['food', 1, 1], ['meal', 1, 4]], tools: [['spade', 1, 4], ['oil', 1, 5], ['key', 1, 3]], ink: [['ink', 1, 2], ['ink', 3, 5]], odd: [['card', 1, 9], ['blot', 2, 3], ['key', 2, 6]], gift: [['fast', 1, 14], ['meal', 1, 3]],
+  general: [['ink', 1, 3], ['key', 1, 4], ['blot', 1, 2]], food: [['food', 1, 1], ['meal', 1, 4]], tools: [['spade', 1, 4], ['oil', 1, 5], ['key', 1, 3], ['hammer', 1, 5]], ink: [['ink', 1, 2], ['ink', 3, 5]], odd: [['card', 1, 9], ['blot', 2, 3], ['key', 2, 6]], gift: [['fast', 1, 14], ['meal', 1, 3]],
 };
 const LIST = `
 #hall
@@ -82,18 +82,18 @@ sweets|Sweet Shop|S|0|3|rose/1|+food,shop:food|sweetjars counter1 / poster|A qua
 banquet|Banqueting Hall|NSEW|3|4|red/6|+meal*2,+coin*2|longtable armour armour sideboard fireplace|Somebody’s carved the seating plan into the table.
 herbroom|Herb Room|SE|0|1|moss/5|+food,+blot|herbs plantbench tins|Hung up by the ankles, all of them.
 #work
-workshop|Workshop|SW|0|1|barn/5|+key*2|workbench sawhorse crates|Two keys on the pegboard.|market 3
+workshop|Workshop|SW|0|1|barn/5|+key*2,+hammer|workbench sawhorse crates|Two keys on the pegboard, and something heavy under the bench.|market 3
 laundry|Laundry|NS|0|1|tile/5|+blot|washlines ironing basket|Someone else’s washing.|market 6
 sewing|Sewing Room|SE|0|1|rose/3|+coin*2|sewing dummy bolts / sampler0|Half a wedding dress. The other half’s on the chair.
 loom|Weaving Room|SW|0|2|straw/5|+blot,+coin|loom spinning bolts|Forty threads to the inch.
-smithy|Smithy|S|0|2|brick/4|+key*2,d:steps-2|forge anvil pegboard|Everything in here started out as something else.
+smithy|Smithy|S|0|2|brick/4|+hammer,+key,d:steps-2|forge anvil pegboard|Everything in here started out as something else.
 coachhouse|Coach House|SE|0|2|barn/5|+oil|cart saddles lantern hay|A cart, and a flask of lamp oil under the seat.|market 1
 woolloft|Wool Loft|SEN|1|2|barn/5|+key,+coin|fleeces hay scales|Fleeces stacked to the beams.|kiln 1
 kilnroom|Kiln Room|SW|0|2|brick/4|+ink,+coin*2|kiln pots crates|Still ticking as it cools.|kiln 4
 potting|Potting Shed|SE|0|1|barn/5|+spade|plantbench pots tools|A spade, and nobody watching the borders.
 carpenter|Carpenter’s Shop|SEW|1|2|oak/5|+key,p:wide|workbench sawhorse planks|He measured twice. You can tell.
 printing|Print Room|SE|1|3|slate/5|+ink*2,+blot|press typecase poster0 / poster poster|Set solid, in ten point, backwards.
-boiler|Boiler Room|S|1|3|brick/4|p:nohall,d:steps-3|boiler coal pipes|It heats every passage in the house.
+boiler|Boiler Room|S|1|3|brick/4|+hammer,p:nohall,d:steps-3|boiler coal pipes|It heats every passage in the house.
 cobbler|Cobbler’s|S|0|2|oak/5|e:steps+7|shoes workbench stool / poster|New heels while you wait.
 oil|Oil Store|S|0|1|clay/4|+oil|oildrums tins lamps|Lamp oil, by the flask.|kiln 2
 darkroom|Darkroom|S|0|2|dark/0|+blot|glowwall photobench|A red lamp, with a switch.|kiln 5
@@ -197,7 +197,7 @@ bailiff|Bailiff’s Office|SW|0|2|slate/5|+ink*2,d:coin-4|desk filing safe|He’
 const LODGE = `
 #light
 lodgekeeper|Keeper’s Lodge|S|0|1|oak/5|e:steps+15|bed stove armchair table|Her other kettle.
-lodgeforge|Outlying Forge|S|0|1|brick/4|+key*4|forge anvil toolrack|Four keys, still warm.
+lodgeforge|Outlying Forge|S|0|1|brick/4|+key*3,+hammer|forge anvil toolrack|Three keys, still warm, and a hammer that’s warmer.
 lodgetrade|Pedlar’s Caravan|S|0|1|plum/3|+coin*4,shop:odd|counter1 bolts lamps trunk|He’s been everywhere. He says it’s much the same.
 lodgeshrine|Shrine|S|0|1|stone/0|p:rare,+ink|altar candles statue|Leave something, or don’t.
 lodgeshed|Tool Shed|S|0|1|barn/5|+spade,+oil,+key|tools workbench hay|Whatever you need, it’s behind something else.
@@ -205,6 +205,22 @@ lodgeink|Ink Works|S|0|1|ink/5|+ink*4|inkshelf press barrels|Oak gall and iron, 
 lodgelab|Field Station|S|0|1|white/5|term,+card|terminal labbench desk|An outpost of an office of a department.
 lodgetomb|Cairn House|S|0|1|dark/4|p:nolocks,+coin*2|coffin candles bench|Eight small cairns, one for each. One has been kicked over and put back.
 `;
+// What's behind the bricked-up arches. Knock one through and that room has the extra space every time it's drawn, for good.
+const ANNEX = `
+#food
+xkitchen|The Scullery|S|0|1|tile/5|+food*2,+ink|platerack counter tins kitchentable washstand|Cool, and stocked by somebody.
+xwinecellar|The Long Cellar|S|0|1|brick/4|+coin*5|winerack winerack winerack barrels barrels|The good bottles were at the far end.
+#bed
+xbunkroom|The Far Dormitory|S|0|1|barn/5|+meal|bunk bunk bunk trunk rug|Six more beds, and supper kept warm.
+#study
+xlibrary|The Closed Stacks|S|0|1|green/0|+ink*2,+blot|shelfwide shelfwide shelf shelf ladder stackbook|Everything the catalogue says was lost.
+#fine
+xmuseum|The Closed Wing|S|0|1|stone/6|+coin*3,+key|vitrine vitrine statue armour bust columns / tapestry map|The exhibits they didn’t want explained.
+xtheatre|Backstage|S|0|1|dark/6|+key*2,+coin*2|dummy dummy hats mirror trunk screen crates|All the scenery for a play about this house.
+#light
+xwintergarden|The Hothouse|S|0|1|tile/0|+food*3,+ink|palm palm palm palm ferns ferns plantbench|Warm as breath, and still growing.
+`;
+const WEAK = { kitchen: 0, winecellar: 0, bunkroom: 0, library: 0, museum: 0, theatre: 0, wintergarden: 3 }; // the wall each arch is in
 const PARSE = (src, lodge) => { let type, out = []; for (const line of src.trim().split('\n')) { if (line[0] === '#') { type = line.slice(1); continue; }
   const [id, name, doors, ink, rar, pal, fx, stuff, blurb, home] = line.split('|'), [d, ...ext] = doors.split('+'), [pn, pat] = pal.split('/'), D = 'NESW', p = P[pn], f = fx ? fx.split(',') : [];
   const r = { id, name, type, doors: [...d].map(x => D.indexOf(x)), out: ext.map(x => ({ k: { w: 'window', g: 'glass', x: 'exit', a: 'arch' }[x[0]], d: 'nesw'.indexOf(x[1]) })), ink: +ink, rar: +rar, wall: p[0], dado: p[1], floor: [p[2], p[3]], lamp: p[4], acc: p[5], pat: +(pat || 0),
@@ -218,12 +234,14 @@ const special = (id, name, doors, pal, blurb, extra) => { const p = P[pal]; retu
 export const RETIRED = new Set('arcade lowpassage colonnade redcarpet smallroom sickroom napping larder smokehouse herbroom cobbler carpenter writing archive records draper kiosk swing herbgarden corner solarium gym trophy harlequin lumber bailiff'.split(' '));
 const EVERY = PARSE(LIST);
 export const DECK = EVERY.filter(r => !RETIRED.has(r.id)), LODGES = PARSE(LODGE, true);
-export const ROOMS = Object.fromEntries([...EVERY, ...LODGES,
+export const ROOMS = Object.fromEntries([...EVERY, ...LODGES, ...PARSE(ANNEX),
   special('hall', 'Entrance Hall', [0, 1, 3], 'straw', 'Where you come in.', { out: [{ k: 'exit', d: 2 }], tall: 5.8, pat: 6, wall: 0xd9cba6, dado: 0x5b3b2a, floor: ['marble', 0xd8d5c8] }),
   special('stair', 'Winding Stair', [2], 'stone', 'It goes up. And up.', { pat: 4, tall: 7 }),
 ].map(r => [r.id, r]));
+for (const id in WEAK) Object.assign(ROOMS[id], { grow: WEAK[id], annex: 'x' + id });
+export const ANNEXED = Object.keys(WEAK);
 export const NAMED = DECK.filter(r => r.street).map(r => r.id);
-export const THING = { ink: ['ink', 'inks'], key: ['key', 'keys'], coin: ['coin', 'coins'], blot: ['blotter', 'blotters'], food: ['bite to eat', 'bites to eat'], meal: ['good meal', 'good meals'], oil: ['flask of lamp oil', 'flasks of lamp oil'], card: ['punch card', 'punch cards'], spade: ['spade', 'spades'], fast: ['phial of fast ink', 'phials of fast ink'], steps: ['step', 'steps'] };
+export const THING = { ink: ['ink', 'inks'], key: ['key', 'keys'], coin: ['coin', 'coins'], blot: ['blotter', 'blotters'], food: ['bite to eat', 'bites to eat'], meal: ['good meal', 'good meals'], oil: ['flask of lamp oil', 'flasks of lamp oil'], card: ['punch card', 'punch cards'], spade: ['spade', 'spades'], hammer: ['sledgehammer', 'sledgehammers'], fast: ['phial of fast ink', 'phials of fast ink'], steps: ['step', 'steps'] };
 const amt = (t, n) => t === 'ink' ? `${n} ink` : `${n} ${THING[t][n === 1 ? 0 : 1]}`;
 export function effectText(r) { // written from the same data the rules use, so a card can't lie
   const o = [], c = {}; for (const i of r.items) c[i.t] = (c[i.t] || 0) + i.n; const has = Object.entries(c).map(([t, n]) => amt(t, n)); if (has.length) o.push(`Holds ${has.join(', ')}.`);
@@ -388,6 +406,14 @@ BY ALL OF US, WITH ROPES
 He had drawn every street but not this hollow, so it wasn’t on his map, so it couldn’t be rubbed out. We got the cross in and we got the posts up. Then it was morning and there was nowhere to go home to.
 
 Turn it to the street you want and the house will listen.` },
+  sevenwalls: { title: 'A builder’s day-book', where: 'The Closed Stacks', body:
+`Seven walls this week, by order of Mr Marl.
+
+He draws a room and it is the size he drew it. Then he comes back in the morning and it has gone on without him. A kitchen has got itself a scullery. The bunk room wants more bunks. He says a room has no business wanting anything.
+
+So it is seven arches and seven loads of brick: the cooks’, the drinkers’, the sleepers’, the readers’, the players’, the gardeners’, and the one with the glass cases.
+
+I have used one part lime to nine of sand. A child could put them through with a hammer. I expect one will.` },
   gatenote: { title: 'Plate on the lodge gate', where: 'The grounds', body:
 `FOUR NUMBERS, IN THIS ORDER.
 
@@ -463,6 +489,7 @@ export const MAIL = [
 ];
 // Open questions. `when` and `done` read the save, so the notebook never knows more than the player does.
 export const LOOSE = [
+  { when: s => s.sawWeak || Object.keys(s.grown || {}).length, done: s => Object.keys(s.grown || {}).length === ANNEXED.length, text: 'Seven rooms have an arch that’s been bricked up. A sledgehammer would do it, and what’s opened stays open.' },
   { when: s => s.docs.letter, done: s => s.lit, text: 'Light the lamp. It needs oil, and its character: flashes, colour, period.' },
   { when: s => s.docs.letter, done: s => s.stair, text: 'There’s a lamp house on the roof and no record of a stair to it. Where exactly does it stand?' },
   { when: s => s.docs.chartnote, done: s => s.lit, text: 'The map has lost two of the lamp’s three particulars.' },

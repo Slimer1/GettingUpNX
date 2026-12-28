@@ -1,6 +1,6 @@
 // The house and its grounds in 3D: one view per drawn room, passages between them, an outside wall to every edge square, and what you can bump into.
 import { THREE, Build, roomUniforms, shared, skyDome, dispose } from './gfx.js';
-import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildLamp, buildPlot, doorLeaf, FACE, HALF, TX, LAMP_Y, ROAD } from './rooms.js';
+import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildLamp, buildPlot, buildGap, doorLeaf, FACE, HALF, TX, LAMP_Y, ROAD } from './rooms.js';
 import { buildBay, buildRoof, buildTurrets, buildGrounds, lookOf, lie, keepIn, PLOT, STATUES, WALLZ, POSTS, DRAWERS } from './outside.js';
 import { ROOMS, STREETS, START, TOWER, SOL, COLS, ROWS } from './data.js';
 import { doorsOf, inside, edge, isEdge, DC, DR } from './rules.js';
@@ -22,9 +22,10 @@ function itemBuild(t) {
   if (t === 'oil') { s.cyl(0, 0, 0, .13, .28, 0xc89a3e, { ...g, top: .8 }); s.cyl(0, .28, 0, .035, .12, 0xc89a3e, { ...g, seg: 7 }); s.ring(0, .3, 0, .11, .012, 0x3d474b); }
   if (t === 'card') { s.box(0, 0, 0, .34, .008, .17, 0xeadfb4, g); for (let i = 0; i < 10; i++) s.box(-.13 + i * .029, .009, ((i * 7) % 5 - 2) * .025, .012, .002, .022, 0x26343a, { line: 0 }); s.box(-.15, .001, -.07, .05, .012, .05, 0xeadfb4, { ry: .78 }); }
   if (t === 'spade') { s.cyl(-.15, .03, 0, .022, .8, 0x9b7a50, { ...g, rz: PI / 2, mid: true, seg: 7 }); s.box(.38, .01, 0, .32, .03, .22, 0x7d8b90, g); s.box(-.56, .02, 0, .04, .03, .16, 0x9b7a50, g); }
+  if (t === 'hammer') { s.cyl(-.1, .05, 0, .024, .8, 0x9b7a50, { ...g, rz: PI / 2, mid: true, seg: 7 }); s.box(.32, 0, 0, .16, .15, .34, 0x6d7a80, g); for (const z of [-.18, .18]) s.box(.32, -.005, z, .18, .16, .03, 0x93a0a3, g); }
   return s;
 }
-const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the lamp oil', card: 'Take the punch card', spade: 'Take the spade' };
+const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the lamp oil', card: 'Take the punch card', spade: 'Take the spade', hammer: 'Take the sledgehammer' };
 
 export class World {
   constructor(canvas) {
@@ -41,7 +42,7 @@ export class World {
     this.addDeep(); this.warm(); this.refresh(); }
   warm() { // send everything to the graphics card now, so nothing is still arriving when you first look at it
     const was = [], rt = new THREE.WebGLRenderTarget(4, 4); this.scene.traverse(m => { was.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); this.r.setRenderTarget(rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); rt.dispose(); for (const [m, v, f] of was) { m.visible = v; m.frustumCulled = f; } }
-  get all() { return [...Object.values(this.views), ...Object.values(this.pass), ...Object.values(this.bays), ...ONE.map(k => this[k])].filter(Boolean); }
+  get all() { return [...Object.values(this.views), ...Object.values(this.views).flatMap(v => v.ann || []), ...Object.values(this.pass), ...Object.values(this.bays), ...ONE.map(k => this[k])].filter(Boolean); }
   drop(v) { if (v) { this.scene.remove(v.o); dispose(v.o); } }
   clear() { for (const v of this.all) this.drop(v); this.empty(); this.titling = false; }
 
@@ -53,9 +54,9 @@ export class World {
     o.updateMatrixWorld(true); v.acts = b.acts.map(a => ({ ...a, w: a.p.clone().applyMatrix4(o.matrixWorld) }));
     this.scene.add(o); return v;
   }
-  dress(v, cell, room) { // lay out what's there to be picked up
+  dress(v, cell, room, x) { // lay out what's there to be picked up
     const b = v.b, u = v.u;
-    cell.items.forEach((it, i) => { if (it.got) return; const s = b.spots[i % Math.max(1, b.spots.length)] || [1.5, .02, 1.5], m = itemBuild(it.t).mesh(u, { shadow: false }); m.position.set(...s); m.rotation.y = i * 1.3; m.scale.setScalar(1.15); v.o.add(m); m.updateMatrixWorld(true);
+    const first = x ? cell.items.findIndex(i => i.x) : 0; cell.items.forEach((it, i) => { if (it.got || !!it.x !== !!x) return; const s = b.spots[(i - first) % Math.max(1, b.spots.length)] || [1.5, .02, 1.5], m = itemBuild(it.t).mesh(u, { shadow: false }); m.position.set(...s); m.rotation.y = i * 1.3; m.scale.setScalar(1.15); v.o.add(m); m.updateMatrixWorld(true);
       const w = new THREE.Vector3(0, .1, 0).applyMatrix4(m.matrixWorld), a = { w, r: .32, item: 1, label: () => TAKE[it.t], run: () => { v.o.remove(m); v.acts.splice(v.acts.indexOf(a), 1); this.api.take(cell, i); } }; v.acts.push(a); }); }
   leaf(v, d, w, e, col, label, run, exit) {
     const lm = doorLeaf(new Build(), col).mesh(v.u, { shadow: false }), rt = [[1, 0], [0, 1], [-1, 0], [0, -1]][d], pos = v.pos;
@@ -65,8 +66,8 @@ export class World {
     v.acts.push({ w: p, r: exit ? 1 : .75, door: w, exit, label, run }); }
   addRoom(c, r, from) {
     const g = this.g, cell = g.cell(c, r), room = ROOMS[cell.id], u = roomUniforms(room.lamp), pos = place(c, r);
-    const open = openOf(room, cell.k, w => inside(c + DC[w], r + DR[w])), b = buildRoom({ g, api: this.api, cell }, open);
-    const v = this.view(b, u, pos, cell.k); v.c = c; v.r = r; v.id = cell.id; v.outs = open.map((k, d) => [k, (d + cell.k) % 4]).filter(([k]) => !/wall|door/.test(k));
+    const arch = g.arch(c, r), open = openOf(room, cell.k, w => inside(c + DC[w], r + DR[w]), arch === null ? 'wall' : g.s.grown[cell.id] ? 'breach' : 'weak'), b = buildRoom({ g, api: this.api, cell }, open);
+    const v = this.view(b, u, pos, cell.k); v.c = c; v.r = r; v.id = cell.id; v.outs = open.map((k, d) => [k, (d + cell.k) % 4]).filter(([k]) => !/wall|door|weak|breach/.test(k));
     const H = room.tall || 4; u.uH.value = H; u.uPat.value = room.open ? 0 : room.pat; u.uAcc.value.set(room.acc); u.uLamp.value.set(pos[0], H - 1.25, pos[2]);
     if (room.open) { u.uOn.value = .25; u.uDir.value = .62; u.uLamp.value.y = 6; } else if (v.outs.some(([k]) => /glass/.test(k))) { u.uDir.value = .22; u.uSun.value = 1.25; } else if (v.outs.some(([k]) => k === 'arch')) { u.uDir.value = .3; u.uSun.value = 1.4; } else if (v.outs.length) u.uDir.value = .08;
     if (cell.dark) u.uOn.value = .04;
@@ -78,11 +79,19 @@ export class World {
       const m = new Build().box(0, 0, 0, .9, .035, .28, 0xa88a62, { ry: .12, line: 1.3 }).mesh(u, { shadow: false }); m.position.set(free[0], .02, free[1]); v.o.add(m); m.updateMatrixWorld(true);
       const a = { w: new THREE.Vector3().applyMatrix4(m.matrixWorld), r: .5, label: () => 'Lift the loose board', run: () => { m.position.x += .5; m.rotation.y = .6; v.acts.splice(v.acts.indexOf(a), 1); this.api.found('okafor'); } }; v.acts.push(a); }
     if (from) { u.uReveal.value = 0; v.t0 = this.now; const [dx, dz] = DV[(from.d + 2) % 4]; u.uOrigin.value.set(pos[0] + dx * 5.4, 1.1, pos[2] + dz * 5.4); }
-    this.views[c + ',' + r] = v;
+    this.views[c + ',' + r] = v; if (arch !== null && g.s.grown[cell.id]) this.annex(v, cell, arch);
     for (let w = 0; w < 4; w++) this.link(c, r, w, from);
     if (this.roof) for (let w = 0; w < 4; w++) if (!inside(c + DC[w], r + DR[w])) this.bay(c, r, w);
     return v;
   }
+  // The space behind a broken arch. It lies where the next room along would be, which is no trouble: from inside one you can't see the other.
+  annex(v, cell, w) { const R = ROOMS[ROOMS[cell.id].annex], u = roomUniforms(R.lamp), pos = place(v.c + DC[w], v.r + DR[w]), a = this.view(buildRoom({ g: this.g, api: this.api, cell: { id: R.id, k: 0, items: [] } }, ['wall', 'wall', 'breach', 'wall']), u, pos, w), u2 = roomUniforms(); u.uPat.value = R.pat; u.uAcc.value.set(R.acc); u.uLamp.value.set(pos[0], 2.75, pos[2]); u2.uAO.value = 0; u2.uOn.value = .7; u2.uLamp.value.set((pos[0] + v.pos[0]) / 2, 2.4, (pos[2] + v.pos[2]) / 2);
+    this.dress(a, cell, R, 1); v.ann = [a, this.view(buildGap(), u2, pos, w)]; v.arch = w; }
+  smash(c, r) { const k = c + ',' + r, old = this.views[k], g = this.g, id = old.id;
+    for (const q in this.views) { const v = this.views[q]; if (v.id !== id) continue; const at = v.leaves.map(l => l.t); this.drop(v); (v.ann || []).forEach(a => this.drop(a)); const n = this.addRoom(v.c, v.r); n.leaves.forEach((l, i) => { l.t = at[i]; }); }
+    const v = this.views[k], w = v.arch, [dx, dz] = DV[w], X = v.pos[0] + dx * 4.4, Z = v.pos[2] + dz * 4.4; for (const a of v.ann) { a.u.uReveal.value = 0; a.t0 = this.now + .35; a.u.uOrigin.value.set(X, 1, Z); }
+    this.debris = Array.from({ length: 30 }, (_, i) => { const m = new Build().box(0, -.1, 0, .4, .2, .2, 0xb5765a, { jitter: .18, line: .8 }).mesh(v.u, { shadow: false }), s = Math.random() * 2.4 - 1.2; m.position.set(X + dz * s, .2 + Math.random() * 2.3, Z + dx * s); this.scene.add(m); return { m, v: [-dx * (Math.random() * 2.6 - .6) + (Math.random() - .5), 1 + Math.random() * 2, -dz * (Math.random() * 2.6 - .6) + (Math.random() - .5)], r: Math.random() * 8 - 4 }; }); this.debrisT = 0; this.refresh(); }
+  rubble(dt) { if (!this.debris) return; this.debrisT += dt; for (const b of this.debris) { b.v[1] -= 11 * dt; const p = b.m.position; p.x += b.v[0] * dt; p.y += b.v[1] * dt; p.z += b.v[2] * dt; b.m.rotation.x += b.r * dt; b.m.rotation.y += b.r * dt * .7; if (p.y < .1) { p.y = .1; b.v = [b.v[0] * .5, Math.abs(b.v[1]) > 1 ? -b.v[1] * .25 : 0, b.v[2] * .5]; b.r *= .4; if (this.debrisT > 1) b.m.scale.setScalar(Math.max(.01, 1.9 - this.debrisT)); } } if (this.debrisT > 1.95) { for (const b of this.debris) { this.scene.remove(b.m); dispose(b.m); } this.debris = null; } }
   link(c, r, w, from) { // the short passage between two rooms whose doors meet
     const nc = c + DC[w], nr = r + DR[w], e = edge(c, r, w), g = this.g; if (this.pass[e] || !inside(nc, nr)) return;
     const a = g.cell(c, r), b = g.cell(nc, nr); if (!b || !doorsOf(a.id, a.k).includes(w) || !doorsOf(b.id, b.k).includes((w + 2) % 4)) return;
@@ -118,7 +127,8 @@ export class World {
   // which rooms could be seen from here, through doors that stand open and out of windows
   refresh() {
     const g = this.g, at = g.d.at, on = new Set(), vis = new Set(), q = [], add = (c, r, n) => { const k = c + ',' + r; if (!vis.has(k)) { vis.add(k); q.push([c, r, n]); } }, out = () => { on.add(this.grounds); on.add(this.lodge); }; if (this.titling) return;
-    const flood = () => { while (q.length) { const [c, r, n] = q.shift(), v = this.views[c + ',' + r]; if (!v) continue; on.add(v); if (n < 4) for (const l of v.leaves) { const p = this.pass[l.e]; if (!p || !g.d.open[l.e]) continue; on.add(p); add(c + DC[l.d], r + DR[l.d], n + 1); } } };
+    const h0 = at.zone === 'house' && this.views[at.c + ',' + at.r], beyond = v => (v.c + DC[v.arch]) + ',' + (v.r + DR[v.arch]), cov = h0?.ann ? beyond(h0) : null; if (cov) vis.add(cov);
+    const flood = () => { while (q.length) { const [c, r, n] = q.shift(), v = this.views[c + ',' + r]; if (!v) continue; on.add(v); if (n < 4) for (const l of v.leaves) { const p = this.pass[l.e]; if (!p || !g.d.open[l.e] || (c + DC[l.d]) + ',' + (r + DR[l.d]) === cov) continue; on.add(p); add(c + DC[l.d], r + DR[l.d], n + 1); } } };
     if (at.zone === 'house') { add(at.c, at.r, 0); flood(); // everything out of doors is standing ready before you reach the door, not after
       const h = this.here, rooms = [...on].filter(v => v.outs), sky = rooms.some(v => ROOMS[v.id].open), ready = v => v.outs.some(([k, w]) => v === h && v.id !== 'hall' || !/exit/.test(k) || g.d.open[edge(v.c, v.r, w)]), from = rooms.filter(ready);
       if (from.length) { out(); for (const v of [this.turrets, this.tower, this.crown]) on.add(v); if (!sky) on.add(this.roof); const sides = new Set(from.flatMap(v => v.outs.map(o => o[1]))); if (!ROOMS[h.id].open) for (const k in this.bays) if (sides.has(+k.slice(-1))) { on.add(this.bays[k]); }
@@ -127,6 +137,7 @@ export class World {
     else if (at.zone === 'out' || at.zone === 'lodge') { out(); for (const v of [this.roof, this.turrets, this.tower, this.crown, ...Object.values(this.bays)]) on.add(v); for (const v of Object.values(this.views)) if (v.outs.length) add(v.c, v.r, 3); flood(); }
     else if (at.zone === 'lamp') { out(); for (const v of [this.lamp, this.roof, this.turrets, this.tower, ...Object.values(this.bays)]) on.add(v); }
     else { on.add(this.deep); if (this.road) on.add(this.road); }
+    if (cov) on.delete(this.views[cov]); for (const v of [...on]) if (v.ann && (v === h0 || !on.has(this.views[beyond(v)]))) for (const a of v.ann) on.add(a);
     this.near = []; for (const v of this.all) { v.o.visible = on.has(v); if (on.has(v)) this.near.push(v); }
   }
   solids() { const out = [], z = this.g.d.at.zone, p = this.cam.position; if (z === 'lamp') return out;
@@ -139,12 +150,13 @@ export class World {
   floorAt(x, z) { const at = this.g?.d.at.zone; return at === 'lamp' ? LAMP_Y : at === 'out' ? lie(x, z) : 0; }
   where(x, z) { // which place these feet are in, or null on a threshold
     if (x > DEEP_X / 2) return { zone: z < -4.9 ? 'road' : 'deep' }; if (this.g.d.at.zone === 'lamp') return { zone: 'lamp' };
+    const now = this.g.d.at, h = now.zone === 'house' && this.views[now.c + ',' + now.r]; if (h?.ann) { const [dx, dz] = DV[h.arch], ax = x - h.pos[0], az = z - h.pos[2], on = ax * dx + az * dz; if (on > 4.35 && on < 15.7 && Math.abs(ax * dz - az * dx) < 4.6) return { zone: 'house', c: now.c, r: now.r }; } // still the same room, only more of it
     const c = Math.round(x / PITCH) + START.c, r = Math.round(-z / PITCH), [X, , Z] = place(c, r); if (inside(c, r)) return Math.abs(x - X) < 4.35 && Math.abs(z - Z) < 4.35 && this.g.cell(c, r) ? { zone: 'house', c, r } : z > 6 || z < -61 || Math.abs(x) > 39 ? { zone: 'out' } : null;
     const lx = Math.abs(x - PLOT[0]), lz = z - PLOT[1]; if (this.g.d.lodge && lx < 4.9 && Math.abs(lz) < 5) return lx < 4.35 && Math.abs(lz) < 4.35 ? { zone: 'lodge' } : null; return z > 6 || z < -61 || Math.abs(x) > 39 ? { zone: 'out' } : null; }
 
   pick() { // what the crosshair is on
     const o = this.cam.position, f = this._f ||= new THREE.Vector3(), t = this._t ||= new THREE.Vector3(), z = this.g.d.at.zone; this.cam.getWorldDirection(f); let best = null, bs = 9;
-    const vs = z === 'out' ? [this.grounds, this.lodge, ...Object.values(this.views)] : z === 'deep' || z === 'road' ? [this.deep, this.road].filter(Boolean) : [this.here];
+    const vs = z === 'out' ? [this.grounds, this.lodge, ...Object.values(this.views)] : z === 'deep' || z === 'road' ? [this.deep, this.road].filter(Boolean) : [this.here, ...(this.here.ann || [])];
     for (const v of vs) for (const a of v.acts) { if (z === 'out' && (v.c !== undefined || v === this.lodge && this.g.d.lodge) && !a.exit) continue; t.copy(a.w).sub(o); const along = t.dot(f), dist = t.length(); if (along < 0 || dist > (a.far || (a.exit ? 4 : 3.1))) continue; const perp = Math.sqrt(Math.max(0, dist * dist - along * along)); if (perp > a.r) continue;
       const s = perp / a.r + along * .12 - (a.item ? .5 : 0) + a.r * .25; if (s < bs) { const l = typeof a.label === 'function' ? a.label() : a.label; if (l) { bs = s; best = { ...a, text: l, src: a }; } } }
     return best;
@@ -170,7 +182,7 @@ export class World {
         for (const k in s) if (/^(apple|mound)/.test(k)) s[k].visible = !(k[0] === 'a' ? g.d.picked : g.d.dug)[+k.slice(5)]; }
       if (this.road) { this.greatT = Math.min(1, this.greatT + dt * .22); const a = ease(this.greatT) * 1.75; if (this.deep.sub.greatL) { this.deep.sub.greatL.rotation.y = a; this.deep.sub.greatR.rotation.y = -a; } }
     }
-    this.r.render(this.scene, this.cam);
+    this.rubble(dt); this.r.render(this.scene, this.cam);
   }
   dark(on) { const v = this.here; v.u.uOn.value = on ? .04 : 1; v.o.traverse(m => { if (m.name === 'glow') m.visible = on; }); }
 }
