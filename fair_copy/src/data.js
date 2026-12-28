@@ -214,8 +214,11 @@ const PARSE = (src, lodge) => { let type, out = []; for (const line of src.trim(
     else if ((m = /^([dev]):(\w+)([+-]\d+)$/.exec(x))) { if (+m[3]) r.fx.push({ on: m[1], t: m[2], n: +m[3] }); } else if ((m = /^per:(\w+):(\w+)([+-]\d+)$/.exec(x))) r.fx.push({ on: 'e', per: m[1], t: m[2], n: +m[3] }); else throw Error('effect ' + x + ' in ' + id); }
   if (home) { const [s, n] = home.split(' '); r.street = s; r.no = +n; } out.push(r); } return out; };
 const special = (id, name, doors, pal, blurb, extra) => { const p = P[pal]; return { id, name, type: 'fine', doors, out: [], ink: 0, rar: 0, wall: p[0], dado: p[1], floor: [p[2], p[3]], lamp: p[4], acc: p[5], pat: 0, items: [], fx: [], flags: [], stuff: [], art: [], blurb, ...extra }; };
-export const DECK = PARSE(LIST), LODGES = PARSE(LODGE, true);
-export const ROOMS = Object.fromEntries([...DECK, ...LODGES,
+// Cut from the deck, but still built if an older save has one on its plan.
+export const RETIRED = new Set('arcade lowpassage colonnade redcarpet smallroom sickroom napping larder smokehouse herbroom cobbler carpenter writing archive records draper kiosk swing herbgarden corner solarium gym trophy harlequin lumber bailiff'.split(' '));
+const EVERY = PARSE(LIST);
+export const DECK = EVERY.filter(r => !RETIRED.has(r.id)), LODGES = PARSE(LODGE, true);
+export const ROOMS = Object.fromEntries([...EVERY, ...LODGES,
   special('hall', 'Entrance Hall', [0, 1, 3], 'straw', 'Where you come in.', { out: [{ k: 'exit', d: 2 }], tall: 5.8, pat: 6, wall: 0xd9cba6, dado: 0x5b3b2a, floor: ['marble', 0xd8d5c8] }),
   special('stair', 'Winding Stair', [2], 'stone', 'It goes up. And up.', { pat: 4, tall: 7 }),
 ].map(r => [r.id, r]));

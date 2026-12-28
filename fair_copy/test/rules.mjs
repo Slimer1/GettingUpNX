@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Game, doorsOf, inside, DC, DR, isEdge } from '../src/rules.js';
 import { ROOMS, DECK, LODGES, NAMED, TALLIES, SOL, TOWER, GROUNDS, SHOPS, THING, effectText } from '../src/data.js';
 const fresh = (seed, day = 0) => { const g = new Game(); g.s.seed = seed; g.s.day = day; g.newDay(); return g; };
-assert.equal(DECK.length, 150); assert.equal(new Set(DECK.map(r => r.name)).size, 150); assert.equal(new Set(DECK.map(r => r.id)).size, 150); assert.equal(NAMED.length, 23); assert.equal(LODGES.length, 8);
+assert.equal(DECK.length, 124); assert.equal(new Set(DECK.map(r => r.name)).size, 124); assert.equal(new Set(DECK.map(r => r.id)).size, 124); assert.equal(NAMED.length, 23); assert.equal(LODGES.length, 8);
 assert.deepEqual(SOL.gate, [GROUNDS.chimneys, GROUNDS.stones, GROUNDS.yews, GROUNDS.benches]);
 for (const r of DECK) { assert(r.blurb && r.doors.includes(2), r.id); effectText(r); for (const i of r.items) assert(THING[i.t], r.id); if (r.shop) assert(SHOPS[r.shop], r.id); }
 { const g = fresh(1), o = g.offer(3, 0, 0); assert.equal(o.length, 3); assert.deepEqual(g.offer(3, 0, 0), o); assert(o.some(x => !ROOMS[x.id].ink && ROOMS[x.id].doors.length > 1));
