@@ -23,6 +23,8 @@
     bloom: '<ellipse cx="12" cy="6" rx="3" ry="4.500"/><ellipse cx="12" cy="6" rx="3" ry="4.500" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6" rx="3" ry="4.500" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6" rx="3" ry="4.500" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6" rx="3" ry="4.500" transform="rotate(288 12 12)"/><circle cx="12" cy="12" r="2.500" fill="#7A3414"/>',
     worlds: '<circle cx="12" cy="12" r="5.500"/><path class="s" d="M17 8c4-1 6 0 5 2-1 3-7 6-13 7-5 1-8 0-7-2 .5-1.500 2-2.500 4-3.500"/>',
     gear: '<path class="s" d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle class="s" cx="16" cy="7" r="2.500"/><circle class="s" cx="8" cy="17" r="2.500"/>',
+    star: '<path d="M12 1.500c1 6 3.500 8.500 9.500 9.500-6 1-8.500 3.500-9.500 11.500-1-8-3.500-10.500-9.500-11.500 6-1 8.500-3.500 9.500-9.500z"/>',
+    hand: '<path d="M8 12V5a1.500 1.500 0 0 1 3 0v5l6 1.500a3 3 0 0 1 2 3.500l-1 4a4 4 0 0 1-4 3h-2a5 5 0 0 1-4-2l-4-5.500a1.500 1.500 0 0 1 2.500-1.500z"/>',
     x: '<path class="s" d="M5 5l14 14M19 5 5 19"/>'
   };
   document.getElementById('icons').innerHTML = '<svg>' + Object.keys(I).map(function (k) { return '<symbol id="i-' + k + '" viewBox="0 0 24 24">' + I[k] + '</symbol>'; }).join('') + '</svg>';

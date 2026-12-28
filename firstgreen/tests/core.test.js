@@ -64,3 +64,33 @@ test('all eight worlds and the first uncharted ones can be finished', () => {
   const r = play(10, 2); assert.equal(r.length, 10);
   assert.ok(r.every(x => isFinite(x[1]))); assert.ok(r[0][1] < 480, 'first world under 8 minutes');
 });
+test('beginning again pays by worlds finished, wipes the run and keeps the tree', () => {
+  assert.equal(C.starsFor(on(2)), 0); assert.equal(C.rebirth(on(2)), false);
+  assert.deepEqual([on(2, { done: true }), on(3), on(4), on(8)].map(C.starsFor), [1, 1, 3, 21]);
+  const s = on(5, { seeds: 9e9, blooms: 40, stars: 2, starsEver: 2, skills: { root: 1 }, perks: { old: 3 } }); s.own.plant[2] = 9;
+  assert.ok(C.rebirth(s)); assert.deepEqual([s.planet, s.seeds, s.blooms, s.stars, s.starsEver, s.runs], [0, 0, 0, 8, 8, 1]);
+  assert.deepEqual([s.perks, s.skills, s.own.plant[2]], [{}, { root: 1 }, 0]); assert.equal(C.rebirth(s), false);
+  assert.deepEqual(C.load(C.save(s), 0), s);
+});
+test('the tree is climbed from the root and every branch can be reached', () => {
+  const s = on(0, { stars: 999 }); assert.equal(C.buySkill(s, 'h1'), false); assert.equal(C.buySkill(s, 'nope'), false);
+  for (let go = true; go;) { go = false; for (const k of C.SKILLS) if (C.buySkill(s, k.id)) go = true; }
+  assert.equal(Object.keys(s.skills).length, C.SKILLS.length); assert.equal(C.buySkill(s, 'root'), false);
+  assert.equal(s.stars, 999 - C.SKILLS.reduce((t, k) => t + k.cost, 0));
+});
+test('each skill does what it says', () => {
+  const t = C.planetAt(2).target;
+  const make = (...ids) => { const s = on(2, { heat: t / 2, oxy: t / 2, starsEver: 10 }); for (const k in s.own) s.own[k][0] = 20; ids.forEach(i => s.skills[i] = 1); return s; };
+  const x = (id, f) => +(f(make(id)) / f(make())).toFixed(3), r = k => s => C.rates(s)[k];
+  assert.equal(x('root', r('heat')), 1.5); assert.equal(x('h1', r('heat')), 2); assert.equal(x('o1', r('oxy')), 2); assert.equal(x('l1', r('seeds')), 2);
+  assert.equal(x('h4', r('heat')), 2); assert.equal(x('o4', r('oxy')), 2); assert.equal(x('l4', r('seeds')), 2); assert.equal(x('h3', s => C.leak(s, 'heat')), .5);
+  assert.equal(x('t1', s => C.tapPower(s).seeds), 3); assert.equal(x('t2', s => C.comet(s).seeds), 2); assert.equal(x('chord', C.balanceBonus), 1.5); assert.equal(x('deep', r('heat')), 1.5);
+  assert.equal(x('canopy', C.worldBonus), +(1.75 ** 2 / 1.6 ** 2).toFixed(3));
+  assert.ok(C.needs(make('l2'), 3).o < C.needs(make(), 3).o);
+  const s = make('h2', 'o2', 't3', 't4'); s.done = true; C.travel(s);
+  assert.ok(Math.abs(C.heatPct(s) - .2) < 1e-9 && Math.abs(C.oxyPct(s) - .2) < 1e-9); assert.equal(s.perks.keeper, 1); assert.equal(s.blooms, 12);
+});
+test('saves from 0.1.0 still load', () => {
+  const s = C.load('{"v":1,"planet":3,"seeds":50,"blooms":4,"perks":{"old":2},"own":{"heat":[5]},"last":1}', 9);
+  assert.deepEqual([s.planet, s.blooms, s.perks.old, s.stars, s.skills], [3, 4, 2, 0, {}]);
+});

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Firstgreen</title>
-<meta name="claude:search" content="Firstgreen is an incremental terraforming game. Tap a frozen planet to add heat and oxygen, buy machines, and plant lichen, moss, ferns and trees until the world turns green. A shaded, turning globe thaws and grows above a pale lichen-coloured shop panel. An idle clicker about planets and plants.">
+<meta name="claude:search" content="Firstgreen is an incremental terraforming game. Tap a frozen planet to add heat and oxygen, buy machines, finish worlds, begin again to grow a star skill tree, and plant lichen, moss, ferns and trees until the world turns green. A shaded, turning globe thaws and grows above a pale lichen-coloured shop panel. An idle clicker about planets and plants.">
 <meta name="theme-color" content="#10202B">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,9 +15,9 @@
     <canvas id="globe" aria-hidden="true"></canvas>
     <canvas id="over" tabindex="0" role="button" aria-label="Tap the planet"></canvas>
     <header>
-      <div id="who"><h1 id="world"></h1><p id="trait"></p></div>
+      <div id="who"><h1 id="world"></h1><p id="trait"></p><p id="climate"></p></div>
       <nav>
-        <button id="b-perks" aria-label="Blooms"><svg><use href="#i-bloom"/></svg><b id="blooms">0</b></button>
+        <button id="b-perks" aria-label="Upgrades"><svg><use href="#i-bloom"/></svg><b id="blooms">0</b></button>
         <button id="b-worlds" aria-label="Worlds"><svg><use href="#i-worlds"/></svg></button>
         <button id="b-set" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
       </nav>

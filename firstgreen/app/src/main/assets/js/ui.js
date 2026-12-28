@@ -57,7 +57,7 @@
     if (s.done) html = finished();
     else list.forEach(function (it, i) {
       if (C.unlocked(s, kind, i)) {
-        html += '<div class="row" data-i="' + i + '"><div class="ic">' + icon(it.id) + '</div><div><h3>' + it.name + ' <b></b></h3><p></p><div class="mile" title="Doubles every ' + C.MILESTONE + '"></div></div><button class="buy"></button></div>';
+        html += '<div class="row" data-i="' + i + '"><div class="ic">' + icon(it.id) + '</div><div><h3>' + it.name + ' <b></b></h3><p></p><div class="mile" title="Doubles every ' + C.milestoneAt(s, kind) + '"></div></div><button class="buy"></button></div>';
       } else if (!shownLock) {
         shownLock = true;
         var n = kind === 'plant' ? C.needs(s, i) : null;
@@ -70,18 +70,20 @@
   }
   function finished() {
     var p = C.planetAt(s.planet), n = C.planetAt(s.planet + 1);
-    return '<div class="done"><h2>' + p.name + ' is thriving</h2><div class="gain">' + icon('bloom') + '+' + p.blooms + ' blooms, in ' + C.fmtTime(s.times[s.times.length - 1] || 0) + '</div>' +
+    return '<div class="done"><h2>' + p.name + ' is thriving</h2><div class="gain">' + icon('bloom') + '+' + C.bloomsFor(s) + ' blooms, in ' + C.fmtTime(s.times[s.times.length - 1] || 0) + '</div>' +
       '<button class="go" id="go">Travel to ' + n.name + '</button>' +
-      '<p><b>' + n.trait + '.</b> ' + n.about + '</p><p>Seeds and machines stay behind. Each thriving world makes everything on the next one 60% stronger, and blooms buy upgrades you keep.</p></div>';
+      '<p><b>' + n.trait + '.</b> ' + n.about + '</p><p>Seeds and machines stay behind. Each thriving world makes everything on the next one 60% stronger, and blooms buy upgrades.</p>' +
+      (C.starsFor(s) ? '<p><b>Or begin again.</b> Starting over from Pell now is worth ' + stars(C.starsFor(s)) + ' for the star tree.</p><button class="plain" id="see">Look at the star tree</button>' : '') + '</div>';
   }
   $('shop').onclick = function (e) {
     if (e.target.closest('#go')) { travel(); return; }
+    if (e.target.closest('#see')) { open('tree'); return; }
     var b = e.target.closest('.buy'); if (!b) return;
     var row = b.closest('.row'), i = +row.dataset.i, own = s.own[s.tool][i];
     var n = amount === 'Max' ? C.maxBuy(s, s.tool, i) : amount;
     if (!C.buy(s, s.tool, i, n)) return;
-    var up = C.milestones(s.own[s.tool][i]) > C.milestones(own);
-    if (up) { Sound.milestone(); buzz(25); toast(C.SHOPS[s.tool][i].name + ' output doubled at ' + Math.floor(s.own[s.tool][i] / C.MILESTONE) * C.MILESTONE); }
+    var every = C.milestoneAt(s, s.tool), up = C.milestones(s.own[s.tool][i], every) > C.milestones(own, every);
+    if (up) { Sound.milestone(); buzz(25); toast(C.SHOPS[s.tool][i].name + ' output doubled at ' + Math.floor(s.own[s.tool][i] / every) * every); }
     else { Sound.buy(); buzz(8); }
     row.classList.remove('pop'); void row.offsetWidth; row.classList.add('pop');
     refresh();
@@ -99,7 +101,8 @@
     text($('seeds'), C.fmt(s.seeds));
     text($('rate'), per(r.seeds) + (bal ? ', balance ×' + C.balanceBonus(s) : ''));
     text($('blooms'), C.fmt(s.blooms));
-    $('b-perks').classList.toggle('can', C.PERKS.some(function (p) { return C.perk(s, p.id) < p.max && C.perkCost(s, p.id) <= s.blooms; }));
+    $('b-perks').classList.toggle('can', C.PERKS.some(function (p) { return C.perk(s, p.id) < p.max && C.perkCost(s, p.id) <= s.blooms; }) || C.SKILLS.some(function (k) { return C.canSkill(s, k.id); }));
+    text($('climate'), C.climate(s));
     $('sky').style.setProperty('--dawn', s.life.toFixed(2));
     [].forEach.call($('amount').children, function (b) { b.setAttribute('aria-pressed', b.dataset.n === String(amount)); });
     $('keeper').hidden = !C.perk(s, 'keeper'); $('keeper').setAttribute('aria-pressed', s.keeper);
@@ -109,8 +112,8 @@
     [].forEach.call($('shop').querySelectorAll('.row[data-i]'), function (row) {
       var i = +row.dataset.i, it = C.SHOPS[kind][i], own = s.own[kind][i], n = amount === 'Max' ? Math.max(1, C.maxBuy(s, kind, i)) : amount, c = C.cost(s, kind, i, n), b = row.querySelector('.buy');
       text(row.querySelector('h3 b'), own ? String(own) : '');
-      text(row.querySelector('p'), own ? per(it.rate * own * C.milestones(own) * mult) + (kind === 'plant' ? ' seeds' : kind === 'heat' ? ' heat' : ' oxygen') : it.note);
-      row.querySelector('.mile').style.setProperty('--v', own % C.MILESTONE / C.MILESTONE);
+      text(row.querySelector('p'), own ? per(it.rate * own * C.milestones(own, C.milestoneAt(s, kind)) * mult) + (kind === 'plant' ? ' seeds' : kind === 'heat' ? ' heat' : ' oxygen') : it.note);
+      row.querySelector('.mile').style.setProperty('--v', own % C.milestoneAt(s, kind) / C.milestoneAt(s, kind));
       var label = C.fmt(c) + '|' + n; if (b.dataset.l !== label) { b.dataset.l = label; b.innerHTML = C.fmt(c) + '<small>' + (n > 1 ? 'buy ' + n : 'seeds') + '</small>'; b.setAttribute('aria-label', 'Buy ' + n + ' ' + it.name + ' for ' + C.fmt(c) + ' seeds'); }
       b.disabled = c > s.seeds;
     });
@@ -140,7 +143,12 @@
     names(); rebuild(); save();
     if (C.PERKS.some(function (p) { return C.perkCost(s, p.id) <= s.blooms && C.perk(s, p.id) < p.max; })) open('perks');
   }
-  function layout() { scene.top = $('who').getBoundingClientRect().bottom + 4; scene.resize(); }
+  function layout() { scene.top = $('trait').getBoundingClientRect().bottom + 15; scene.resize(); }
+  function stars(n) { return C.fmt(n) + (n === 1 ? ' starseed' : ' starseeds'); }
+  function rebirth() {
+    var n = C.starsFor(s); if (!C.rebirth(s)) return;
+    wasDone = false; picked = 'root'; begin(); save(); Sound.thrive(); buzz([40, 60, 120]); open('tree'); toast('+' + stars(n));
+  }
   function names() { var p = C.planetAt(s.planet); text($('world'), p.name); text($('trait'), p.trait); }
 
   /* ---- touching the planet: taps, holding, and dragging to turn it ---- */
@@ -192,9 +200,35 @@
   }
 
   /* ---- sheets ---- */
+  var picked = 'root';
+  function pages(on) {
+    return '<div class="pages" role="group">' + [['perks', 'bloom', C.fmt(s.blooms) + (s.blooms === 1 ? ' bloom' : ' blooms')], ['tree', 'star', stars(s.stars)]].map(function (p) {
+      return '<button data-page="' + p[0] + '" aria-pressed="' + (p[0] === on) + '">' + icon(p[1]) + p[2] + '</button>';
+    }).join('') + '</div>';
+  }
+  function tree() {
+    var ROW = 90, H = ROW * 6, n = C.starsFor(s), left = C.REBIRTH_AT - s.planet - (s.done ? 1 : 0);
+    function y(k) { return H - 48 - k.row * ROW; }
+    function find(id) { return C.SKILLS.find(function (k) { return k.id === id; }); }
+    var limbs = '', nodes = '', k = find(picked), own = C.skill(s, k.id), ready = C.canSkill(s, k.id);
+    C.SKILLS.forEach(function (k) {
+      k.from.forEach(function (f) {
+        var a = find(f), x0 = a.x * 100, y0 = y(a), x1 = k.x * 100, y1 = y(k), m = (y0 + y1) / 2;
+        limbs += '<path style="stroke-width:' + (13 - k.row * 1.7) + 'px" class="' + (C.skill(s, k.id) ? 'lit ' + k.hue : C.skill(s, f) ? 'open' : '') + '" d="M' + x0 + ' ' + y0 + 'C' + x0 + ' ' + m + ' ' + x1 + ' ' + m + ' ' + x1 + ' ' + y1 + '"/>';
+      });
+      nodes += '<button data-skill="' + k.id + '" class="' + k.hue + (C.skill(s, k.id) ? ' own' : C.canSkill(s, k.id) ? ' can' : '') + '" aria-pressed="' + (k.id === picked) + '" style="left:' + k.x * 100 + '%;top:' + y(k) + 'px"><span>' + icon(SKILL_ICON[k.id]) + '</span>' + k.name + '</button>';
+    });
+    return pages('tree') + '<div class="again"><p><b>Begin again.</b> ' + (n ? 'Go back to Pell and give up your seeds, blooms and bloom upgrades. The star tree stays.' : 'Finish ' + left + ' more ' + (left === 1 ? 'world' : 'worlds') + ' and you can restart from Pell for starseeds. The further you get, the more you earn.') + '</p>' +
+      (n ? '<button class="go" id="again">Begin again for ' + stars(n) + '</button>' : '') + '</div>' +
+      '<div class="tree" style="height:' + H + 'px"><svg viewBox="0 0 100 ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path style="stroke-width:16px" class="' + (C.skill(s, 'root') ? 'lit star' : '') + '" d="M50 ' + H + 'V' + y(find('root')) + '"/>' + limbs + '</svg>' + nodes + '</div>' +
+      '<div class="pick"><div><h3>' + k.name + '</h3><p>' + k.note + (!own && !C.skillOpen(s, k.id) ? '. Needs ' + k.from.map(function (f) { return find(f).name; }).join(' and ') : '') + '</p></div><button class="buy" id="learn"' + (ready ? '' : ' disabled') + '>' + (own ? 'Grown' : k.cost + '<small>' + (k.cost === 1 ? 'starseed' : 'starseeds') + '</small>') + '</button></div>';
+  }
+  var SKILL_ICON = { root: 'star', l1: 'grass', l2: 'lichen', l3: 'fern', l4: 'pine', h1: 'vent', h2: 'sun', h3: 'glass', h4: 'drill', o1: 'forge', o2: 'algae', o3: 'ice', o4: 'sky', t1: 'hand', t2: 'comet', t3: 'flower', t4: 'bloom', canopy: 'oak', chord: 'worlds', deep: 'moss' };
+  function redraw() { var b = $('sheet-body'), y = b.scrollTop; b.innerHTML = SHEETS[sheet][1](); b.scrollTop = y; }
   var sheet = '', back = null, SHEETS = {
-    perks: ['Blooms', function () {
-      return '<p>You have <b>' + C.fmt(s.blooms) + '</b>. Each world you finish gives more. Upgrades last for good.</p>' + C.PERKS.map(function (p) {
+    tree: ['Upgrades', tree],
+    perks: ['Upgrades', function () {
+      return pages('perks') + '<p>You have <b>' + C.fmt(s.blooms) + '</b>. Each world you finish gives more. These last until you begin again.</p>' + C.PERKS.map(function (p) {
         var l = C.perk(s, p.id), c = C.perkCost(s, p.id), full = l >= p.max;
         return '<div class="row"><div class="ic">' + icon({ hands: 'sun', kilns: 'kiln', lungs: 'forge', old: 'grass', roots: 'fern', packet: 'lichen', pitch: 'worlds', sleep: 'moss', keeper: 'flower' }[p.id]) + '</div><div><h3>' + p.name + (l && p.max > 1 ? ' <b>' + l + '</b>' : '') + '</h3><p>' + p.note + '</p></div>' +
           '<button class="buy" data-perk="' + p.id + '"' + (full || c > s.blooms ? ' disabled' : '') + '>' + (full ? (p.max > 1 ? 'Full' : 'Hired') : C.fmt(c) + '<small>' + (c === 1 ? 'bloom' : 'blooms') + '</small>') + '</button></div>';
@@ -213,14 +247,15 @@
     set: ['Settings', function () {
       function sw(k, n) { return '<button class="set" role="switch" data-opt="' + k + '" aria-checked="' + opt[k] + '">' + n + '<span class="sw"></span></button>'; }
       return sw('sound', 'Sound') + sw('buzz', 'Vibration') +
-        '<ul class="how"><li><b>Heat and oxygen</b> decide how much life a world can hold. The lower of the two is the limit.</li><li><b>Balance:</b> keep both gauges close together and everything works harder.</li><li><b>Plants</b> earn seeds, more as life spreads. Seeds buy machines.</li><li><b>Every 25</b> of anything doubles its output.</li><li><b>Hold</b> the planet to keep tapping, or drag to turn it.</li><li><b>Away:</b> worlds keep growing for up to ' + C.offlineCap(s) / 3600 + ' hours.</li></ul>' +
+        '<ul class="how"><li><b>Heat and oxygen</b> decide how much life a world can hold. The lower of the two is the limit.</li><li><b>Balance:</b> keep both gauges close together and everything works harder.</li><li><b>Plants</b> earn seeds, more as life spreads. Seeds buy machines.</li><li><b>Every 25</b> of anything doubles its output.</li><li><b>The surface</b> follows the real readings. Ice breaks at the equator near −20 °C, seas open around 0 °C, and the sky turns blue as oxygen climbs.</li><li><b>Begin again</b> after three worlds to earn starseeds for the star tree.</li><li><b>Hold</b> the planet to keep tapping, or drag to turn it.</li><li><b>Away:</b> worlds keep growing for up to ' + C.offlineCap(s) / 3600 + ' hours.</li></ul>' +
         '<button class="plain" id="wipe">Start over from Pell</button>';
     }],
     away: ['While you were away', function () { return ''; }]
   };
   function open(id, html) {
     if (!sheet) back = document.activeElement;
-    sheet = id; $('sheet-title').textContent = SHEETS[id][0]; $('sheet-body').innerHTML = html || SHEETS[id][1](); $('sheet').hidden = false; $('game').inert = true; $('sheet-x').focus({ preventScroll: true });
+    $('sheet-body').scrollTop = 0;
+    sheet = id; $('sheet-title').textContent = SHEETS[id][0]; $('sheet-body').innerHTML = html || SHEETS[id][1](); $('sheet').hidden = false; if (id === 'tree' && s.stars) $('sheet-body').scrollTop = 1e4; $('game').inert = true; $('sheet-x').focus({ preventScroll: true });
   }
   function close() { if (!sheet) return false; sheet = ''; $('sheet').hidden = true; $('game').inert = false; if (back && back.focus) back.focus({ preventScroll: true }); return true; }
   window.goBack = close;
@@ -230,7 +265,14 @@
   $('sheet').onclick = function (e) {
     if (e.target === this) { close(); return; }
     var b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.perk) { if (C.buyPerk(s, b.dataset.perk)) { Sound.milestone(); buzz(15); var y = $('sheet-body').scrollTop; $('sheet-body').innerHTML = SHEETS.perks[1](); $('sheet-body').scrollTop = y; update(); save(); } }
+    if (b.dataset.page) open(b.dataset.page);
+    else if (b.dataset.skill) { picked = b.dataset.skill; redraw(); $('sheet-body').querySelector('[data-skill=' + picked + ']').focus({ preventScroll: true }); }
+    else if (b.id === 'learn') { if (C.buySkill(s, picked)) { Sound.milestone(); buzz(25); redraw(); update(); save(); } }
+    else if (b.id === 'again') {
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Leave these worlds behind? Tap again'; return; }
+      rebirth();
+    }
+    else if (b.dataset.perk) { if (C.buyPerk(s, b.dataset.perk)) { Sound.milestone(); buzz(15); redraw(); update(); save(); } }
     else if (b.dataset.opt) { var k = b.dataset.opt; opt[k] = !opt[k]; b.setAttribute('aria-checked', opt[k]); Sound.on = opt.sound; write(OPT, JSON.stringify(opt)); if (k === 'sound') Sound.buy(); else buzz(20); }
     else if (b.id === 'ok') close();
     else if (b.id === 'wipe') {
@@ -256,7 +298,7 @@
       if (s.done && !wasDone) { wasDone = true; Sound.thrive(); buzz([40, 60, 40, 60, 120]); $('shop').scrollTop = 0; save(); }
     }
     if (sinceSave > 10) { sinceSave = 0; save(); }
-    if (!s.done && s.stats.taps > 40 && !sheet) { cometIn -= dt; if (cometIn < 0) { cometIn = 80 + Math.random() * 80; comet(); } }
+    if (!s.done && s.stats.taps > 40 && !sheet) { cometIn -= dt; if (cometIn < 0) { cometIn = (80 + Math.random() * 80) / (C.skill(s, 't2') ? 2 : 1); comet(); } }
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { Object.keys(fingers).forEach(function (k) { clearInterval(fingers[k].timer); delete fingers[k]; }); scene.held = false; Sound.pause(); save(); }

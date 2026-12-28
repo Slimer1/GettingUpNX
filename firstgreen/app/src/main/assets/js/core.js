@@ -40,12 +40,12 @@
   // Mods multiply the matching number. leakH / leakO: share of the raw gauge lost each second.
   var PLANETS = [
     { name: 'Pell',       trait: 'Quiet rock',   about: 'Small, frozen and patient. A good place to learn.', cold: -58,  target: 2.2e4, blooms: 3, mods: {}, look: { rockA: [.42,.45,.52], rockB: [.70,.72,.76], sea: [.07,.27,.40], leaf: [.24,.50,.20], seed: 11 } },
-    { name: 'Ochre',      trait: 'Rust drinks air', about: 'Iron dust soaks up oxygen. Oxygen machines run 40% slower.', cold: -71, target: 5e5, blooms: 5, mods: { oxy: .6 }, look: { rockA: [.50,.22,.12], rockB: [.80,.47,.27], sea: [.06,.33,.38], leaf: [.40,.52,.16], seed: 23 } },
+    { name: 'Ochre',      trait: 'Rust drinks air', about: 'Iron dust soaks up oxygen. Oxygen machines run 40% slower.', cold: -71, target: 5e5, blooms: 5, mods: { oxy: .6 }, look: { rockA: [.50,.22,.12], rockB: [.80,.47,.27], sea: [.06,.33,.38], leaf: [.40,.52,.16], seed: 23, moons: 2 } },
     { name: 'Hollow',     trait: 'Far from the sun', about: 'It never stops cooling. Keep heat machines ahead of the loss.', cold: -142, target: 7e6, blooms: 8, mods: { leakH: .004 }, look: { rockA: [.20,.21,.32], rockB: [.47,.45,.60], sea: [.10,.18,.42], leaf: [.16,.50,.40], seed: 37 } },
-    { name: 'Brine',      trait: 'Deep water',   about: 'Oceans swallow heat, so warming is half as fast. Plants earn double.', cold: -34, target: 9e7, blooms: 12, mods: { heat: .5, plant: 2 }, look: { rockA: [.30,.40,.38], rockB: [.72,.74,.60], sea: [.03,.36,.46], leaf: [.12,.52,.30], seed: 41, wet: .17 } },
-    { name: 'Vesper',     trait: 'Thin grip',    about: 'Low gravity lets oxygen drift away. Keep making more.', cold: -88, target: 1.2e9, blooms: 18, mods: { leakO: .004 }, look: { rockA: [.44,.26,.36], rockB: [.86,.62,.58], sea: [.18,.24,.46], leaf: [.48,.44,.18], seed: 59 } },
-    { name: 'Cairn',      trait: 'Heavy world',  about: 'Everything costs twice as much to land. Your taps hit five times harder.', cold: -49, target: 1.5e10, blooms: 26, mods: { cost: 2, tap: 5 }, look: { rockA: [.23,.22,.20], rockB: [.55,.50,.42], sea: [.05,.25,.30], leaf: [.30,.44,.12], seed: 67 } },
-    { name: 'Glasswing',  trait: 'Crystal choir', about: 'Balance rings through the crystal: the balance bonus is ×3 here.', cold: -103, target: 1e11, blooms: 38, mods: { harmony: 3, all: .7 }, look: { rockA: [.30,.46,.52], rockB: [.80,.88,.86], sea: [.10,.36,.52], leaf: [.18,.56,.42], seed: 73 } },
+    { name: 'Brine',      trait: 'Deep water',   about: 'Oceans swallow heat, so warming is half as fast. Plants earn double.', cold: -34, target: 9e7, blooms: 12, mods: { heat: .5, plant: 2 }, look: { rockA: [.30,.40,.38], rockB: [.72,.74,.60], sea: [.03,.36,.46], leaf: [.12,.52,.30], seed: 41, wet: .17, moons: 1 } },
+    { name: 'Vesper',     trait: 'Thin grip',    about: 'Low gravity lets oxygen drift away. Keep making more.', cold: -88, target: 1.2e9, blooms: 18, mods: { leakO: .004 }, look: { rockA: [.44,.26,.36], rockB: [.86,.62,.58], sea: [.18,.24,.46], leaf: [.48,.44,.18], seed: 59, ring: [.92,.72,.62] } },
+    { name: 'Cairn',      trait: 'Heavy world',  about: 'Everything costs twice as much to land. Your taps hit five times harder.', cold: -49, target: 1.5e10, blooms: 26, mods: { cost: 2, tap: 5 }, look: { rockA: [.23,.22,.20], rockB: [.55,.50,.42], sea: [.05,.25,.30], leaf: [.30,.44,.12], seed: 67, moons: 1 } },
+    { name: 'Glasswing',  trait: 'Crystal choir', about: 'Balance rings through the crystal: the balance bonus is ×3 here.', cold: -103, target: 1e11, blooms: 38, mods: { harmony: 3, all: .7 }, look: { rockA: [.30,.46,.52], rockB: [.80,.88,.86], sea: [.10,.36,.52], leaf: [.18,.56,.42], seed: 73, ring: [.72,.90,.94] } },
     { name: 'Last Light', trait: 'Dying star',   about: 'Heat and oxygen both slip away. Everything you have learned.', cold: -196, target: 5e11, blooms: 55, mods: { leakH: .003, leakO: .003 }, look: { rockA: [.16,.13,.18], rockB: [.46,.32,.34], sea: [.09,.14,.32], leaf: [.46,.52,.24], seed: 89 } }
   ];
 
@@ -60,6 +60,31 @@
     { id: 'sleep',   name: 'Long sleep',    note: 'Worlds keep growing 4 hours longer while you are away', cost: 3, grow: 1.6, max: 5 },
     { id: 'keeper',  name: 'Groundskeeper', note: 'Buys things for you. Switch it on in the shop', cost: 10, grow: 1, max: 1 }
   ];
+
+  // The star tree. x is a share of the width, row counts up from the root. Bought once each, kept for good.
+  var SKILLS = [
+    { id: 'root',   name: 'First light',    note: 'Everything works 50% harder',                    cost: 1,  x: .5,   row: 0, from: [], hue: 'star' },
+    { id: 'l1',     name: 'Rich soil',      note: 'Plants earn double',                             cost: 1,  x: .125, row: 1, from: ['root'], hue: 'plant' },
+    { id: 'l2',     name: 'Hardy stock',    note: 'Plants grow with 20% less heat and oxygen',      cost: 2,  x: .125, row: 2, from: ['l1'], hue: 'plant' },
+    { id: 'l3',     name: 'Wild spread',    note: 'Life spreads twice as fast',                     cost: 4,  x: .125, row: 3, from: ['l2'], hue: 'plant' },
+    { id: 'l4',     name: 'Thick groves',   note: 'Plants double every 20, not every 25',           cost: 7,  x: .125, row: 4, from: ['l3'], hue: 'plant' },
+    { id: 'h1',     name: 'Banked fires',   note: 'Heat machines work twice as hard',               cost: 1,  x: .375, row: 1, from: ['root'], hue: 'heat' },
+    { id: 'h2',     name: 'Sun-warmed',     note: 'New worlds start 20% of the way to warm',        cost: 2,  x: .375, row: 2, from: ['h1'], hue: 'heat' },
+    { id: 'h3',     name: 'Slow cooling',   note: 'Worlds lose heat half as fast',                  cost: 4,  x: .375, row: 3, from: ['h2'], hue: 'heat' },
+    { id: 'h4',     name: 'Chain reaction', note: 'Heat machines double every 20, not every 25',    cost: 7,  x: .375, row: 4, from: ['h3'], hue: 'heat' },
+    { id: 'o1',     name: 'Deep breath',    note: 'Oxygen machines work twice as hard',             cost: 1,  x: .625, row: 1, from: ['root'], hue: 'oxy' },
+    { id: 'o2',     name: 'Bottled sky',    note: 'New worlds start with 20% of their oxygen',      cost: 2,  x: .625, row: 2, from: ['o1'], hue: 'oxy' },
+    { id: 'o3',     name: 'Firm grip',      note: 'Worlds lose oxygen half as fast',                cost: 4,  x: .625, row: 3, from: ['o2'], hue: 'oxy' },
+    { id: 'o4',     name: 'Trade winds',    note: 'Oxygen machines double every 20, not every 25',  cost: 7,  x: .625, row: 4, from: ['o3'], hue: 'oxy' },
+    { id: 't1',     name: 'Green thumb',    note: 'Taps are three times as strong',                 cost: 1,  x: .875, row: 1, from: ['root'], hue: 'hand' },
+    { id: 't2',     name: 'Comet lure',     note: 'Comets come twice as often and carry double',    cost: 2,  x: .875, row: 2, from: ['t1'], hue: 'hand' },
+    { id: 't3',     name: 'Old friend',     note: 'The groundskeeper works for you from the start', cost: 4,  x: .875, row: 3, from: ['t2'], hue: 'hand' },
+    { id: 't4',     name: 'Full bouquet',   note: 'Finished worlds give 50% more blooms',           cost: 7,  x: .875, row: 4, from: ['t3'], hue: 'hand' },
+    { id: 'canopy', name: 'Canopy',         note: 'Each thriving world strengthens the next by 75%, not 60%', cost: 12, x: .16, row: 5, from: ['l4'], hue: 'plant' },
+    { id: 'chord',  name: 'Perfect chord',  note: 'The balance bonus is half as big again',         cost: 12, x: .5,   row: 5, from: ['h4', 'o4'], hue: 'star' },
+    { id: 'deep',   name: 'Deep time',      note: 'Everything gains 5% for each starseed you have ever earned', cost: 12, x: .84, row: 5, from: ['t4'], hue: 'hand' }
+  ];
+  var REBIRTH_AT = 3;     // worlds to finish before beginning again is worth anything
 
   var STAGES = [
     [0, 'Barren'], [.02, 'First specks'], [.12, 'Taking hold'], [.3, 'Greening'],
@@ -96,7 +121,7 @@
       name: A[Math.floor(r() * A.length)] + B[Math.floor(r() * B.length)],
       trait: k.trait, about: k.about, mods: k.mods, cold: -Math.round(40 + r() * 170),
       target: 2.5e12 * Math.pow(6, n), blooms: Math.round(75 * Math.pow(1.35, n)),
-      look: { rockA: a, rockB: a.map(function (v) { return Math.min(.9, v + .3); }), sea: [.04 + r() * .14, .18 + r() * .2, .34 + r() * .16], leaf: [.12 + r() * .36, .42 + r() * .14, .14 + r() * .26], seed: 100 + i * 13 }
+      look: { rockA: a, rockB: a.map(function (v) { return Math.min(.9, v + .3); }), sea: [.04 + r() * .14, .18 + r() * .2, .34 + r() * .16], leaf: [.12 + r() * .36, .42 + r() * .14, .14 + r() * .26], seed: 100 + i * 13, ring: i % 3 === 1 ? [.6 + r() * .35, .6 + r() * .3, .6 + r() * .35] : null, moons: i % 3 === 1 ? 0 : i % 3 }
     };
   }
   function planetAt(i) { return PLANETS[i] || uncharted(i); }
@@ -107,13 +132,14 @@
     return {
       v: SAVE_VERSION, planet: 0, seeds: 0, heat: 0, oxy: 0, life: 0, done: false,
       own: { heat: zeros(HEAT.length), oxy: zeros(OXY.length), plant: zeros(PLANTS.length) },
-      blooms: 0, perks: {}, tool: 'heat', keeper: false,
+      blooms: 0, perks: {}, stars: 0, starsEver: 0, runs: 0, skills: {}, tool: 'heat', keeper: false,
       stats: { taps: 0, seeds: 0, comets: 0, time: 0 }, worldTime: 0, times: [],
       last: now || 0
     };
   }
 
   function perk(s, id) { return s.perks[id] || 0; }
+  function skill(s, id) { return s.skills[id] ? 1 : 0; }
   function mod(s, id) { var m = planetAt(s.planet).mods[id]; return m === undefined ? 1 : m; }
   function gauge(raw, target) { return raw <= 0 ? 0 : raw >= target ? 1 : Math.pow(raw / target, CURVE); }
   function heatPct(s) { return gauge(s.heat, planetAt(s.planet).target); }
@@ -124,34 +150,37 @@
     var h = heatPct(s), o = oxyPct(s);
     return h > .02 && o > .02 && Math.abs(h - o) <= balanceWindow(s);
   }
-  function balanceBonus(s) { return balanced(s) ? (planetAt(s.planet).mods.harmony || 1.5) : 1; }
+  function balanceBonus(s) { return balanced(s) ? (planetAt(s.planet).mods.harmony || 1.5) * (skill(s, 'chord') ? 1.5 : 1) : 1; }
   // Every world left thriving helps the next one along.
-  function worldBonus(s) { return Math.pow(1.6, s.planet); }
+  function worldBonus(s) { return Math.pow(skill(s, 'canopy') ? 1.75 : 1.6, s.planet); }
+  function starBonus(s) { return (skill(s, 'root') ? 1.5 : 1) * (skill(s, 'deep') ? 1 + .05 * s.starsEver : 1); }
 
-  function milestones(n) { return Math.pow(2, Math.floor(n / MILESTONE)); }
-  function sum(list, own) {
+  function milestoneAt(s, kind) { return skill(s, { heat: 'h4', oxy: 'o4', plant: 'l4' }[kind]) ? 20 : MILESTONE; }
+  function milestones(n, every) { return Math.pow(2, Math.floor(n / (every || MILESTONE))); }
+  function sum(s, kind) {
+    var list = SHOPS[kind], own = s.own[kind], every = milestoneAt(s, kind);
     var t = 0;
-    for (var i = 0; i < list.length; i++) if (own[i]) t += list[i].rate * own[i] * milestones(own[i]);
+    for (var i = 0; i < list.length; i++) if (own[i]) t += list[i].rate * own[i] * milestones(own[i], every);
     return t;
   }
   function kindMult(s, kind) {
     var p = kind === 'heat' ? 'kilns' : kind === 'oxy' ? 'lungs' : 'old';
-    return worldBonus(s) * balanceBonus(s) * mod(s, 'all') * mod(s, kind) * Math.pow(1.5, perk(s, p));
+    return (skill(s, { heat: 'h1', oxy: 'o1', plant: 'l1' }[kind]) ? 2 : 1) * starBonus(s) * worldBonus(s) * balanceBonus(s) * mod(s, 'all') * mod(s, kind) * Math.pow(1.5, perk(s, p));
   }
   function rates(s) {
     return {
-      heat: sum(HEAT, s.own.heat) * kindMult(s, 'heat'),
-      oxy: sum(OXY, s.own.oxy) * kindMult(s, 'oxy'),
-      seeds: sum(PLANTS, s.own.plant) * kindMult(s, 'plant') * (1 + 3 * s.life)
+      heat: sum(s, 'heat') * kindMult(s, 'heat'),
+      oxy: sum(s, 'oxy') * kindMult(s, 'oxy'),
+      seeds: sum(s, 'plant') * kindMult(s, 'plant') * (1 + 3 * s.life)
     };
   }
   function leak(s, kind) {
     var p = planetAt(s.planet), l = kind === 'heat' ? p.mods.leakH : p.mods.leakO;
-    return s.done ? 0 : (l || 0) * s[kind];
+    return s.done ? 0 : (l || 0) * s[kind] * (skill(s, kind === 'heat' ? 'h3' : 'o3') ? .5 : 1);
   }
 
   function tapPower(s) {
-    var r = rates(s), base = Math.pow(2, perk(s, 'hands')) * mod(s, 'tap');
+    var r = rates(s), base = Math.pow(2, perk(s, 'hands')) * mod(s, 'tap') * (skill(s, 't1') ? 3 : 1);
     if (s.tool === 'plant') return { gas: 0, seeds: base * (3 * worldBonus(s) + .05 * r.seeds) };
     return {
       gas: base * (3 * worldBonus(s) + .04 * r[s.tool]),
@@ -182,8 +211,9 @@
     while (n > 0 && cost(s, kind, i, n) > s.seeds) n--;
     return n;
   }
+  function needOf(s, i) { return PLANTS[i].need * (skill(s, 'l2') ? .8 : 1); }
   function unlocked(s, kind, i) {
-    if (kind === 'plant') return s.own.plant[i] > 0 || habitable(s) >= PLANTS[i].need;
+    if (kind === 'plant') return s.own.plant[i] > 0 || habitable(s) >= needOf(s, i);
     return i === 0 || s.own[kind][i - 1] > 0 || s.own[kind][i] > 0;
   }
   function buy(s, kind, i, n) {
@@ -199,10 +229,11 @@
   function bestBuy(s) {
     var h = heatPct(s), o = oxyPct(s), r = rates(s), best = null;
     function consider(kind) {
+      var every = milestoneAt(s, kind);
       for (var i = 0; i < SHOPS[kind].length; i++) {
         if (!unlocked(s, kind, i)) continue;
         var own = s.own[kind][i], c = cost(s, kind, i, 1);
-        var gain = SHOPS[kind][i].rate * ((own + 1) * milestones(own + 1) - own * milestones(own));
+        var gain = SHOPS[kind][i].rate * ((own + 1) * milestones(own + 1, every) - own * milestones(own, every));
         var v = c / gain;
         if (!best || v < best.v) best = { kind: kind, i: i, cost: c, v: v };
       }
@@ -227,7 +258,7 @@
     var cap = habitable(s), any = s.own.plant.some(function (n) { return n > 0; });
     if (!any) cap = Math.min(cap, .03);
     if (!s.done) {
-      if (s.life < cap) s.life = Math.min(cap, s.life + LIFE_RATE * Math.pow(1.4, perk(s, 'roots')) * dt);
+      if (s.life < cap) s.life = Math.min(cap, s.life + LIFE_RATE * Math.pow(1.4, perk(s, 'roots')) * (skill(s, 'l3') ? 2 : 1) * dt);
       else if (s.life > cap) s.life = Math.max(cap, s.life - DECAY_RATE * dt);
       if (s.life >= .9995) { var t = planetAt(s.planet).target; s.life = 1; s.heat = s.oxy = t; s.done = true; s.times.push(Math.round(s.worldTime)); }
       else s.worldTime += dt;
@@ -261,6 +292,7 @@
     var r = rates(s), kind = heatPct(s) <= oxyPct(s) ? 'heat' : 'oxy', t = planetAt(s.planet).target;
     var seeds = Math.max(25 * worldBonus(s), r.seeds * 45);
     var gas = s.done ? 0 : Math.min(t * .05, Math.max(60 * worldBonus(s), r[kind] * 45));
+    if (skill(s, 't2')) { seeds *= 2; gas *= 2; }
     earn(s, seeds); add(s, kind, gas); s.stats.comets++;
     return { seeds: seeds, gas: gas, kind: kind };
   }
@@ -282,13 +314,42 @@
   // Blooms are paid here, on leaving, so a finished world always waits for the player.
   function travel(s) {
     if (!s.done) return false;
-    s.blooms += planetAt(s.planet).blooms;
+    s.blooms += bloomsFor(s);
     s.planet++;
-    s.heat = s.oxy = s.life = s.worldTime = 0;
+    land(s);
+    return true;
+  }
+  function bloomsFor(s) { return Math.round(planetAt(s.planet).blooms * (skill(s, 't4') ? 1.5 : 1)); }
+  function land(s) {
+    var t = planetAt(s.planet).target, start = t * Math.pow(.2, 1 / CURVE);
+    s.life = s.worldTime = 0;
+    s.heat = skill(s, 'h2') ? start : 0;
+    s.oxy = skill(s, 'o2') ? start : 0;
+    if (skill(s, 't3')) s.perks.keeper = 1;
     s.done = false;
     s.own = { heat: zeros(HEAT.length), oxy: zeros(OXY.length), plant: zeros(PLANTS.length) };
     s.seeds = startSeeds(s);
     s.tool = 'heat';
+  }
+
+  // Beginning again: every world, seed and bloom goes; starseeds and the star tree stay.
+  function worldsDone(s) { return s.planet + (s.done ? 1 : 0); }
+  function starsFor(s) { var n = worldsDone(s); return n < REBIRTH_AT ? 0 : (n - 1) * (n - 2) / 2; }
+  function rebirth(s) {
+    var n = starsFor(s);
+    if (!n) return false;
+    s.stars += n; s.starsEver += n; s.runs++;
+    s.planet = 0; s.blooms = 0; s.perks = {}; s.times = [];
+    land(s);
+    return true;
+  }
+  function skillById(id) { return SKILLS.find(function (x) { return x.id === id; }); }
+  function skillOpen(s, id) { return skillById(id).from.every(function (f) { return skill(s, f); }); }
+  function canSkill(s, id) { var k = skillById(id); return !!k && !skill(s, id) && skillOpen(s, id) && s.stars >= k.cost; }
+  function buySkill(s, id) {
+    if (!canSkill(s, id)) return false;
+    s.stars -= skillById(id).cost; s.skills[id] = 1;
+    if (id === 't3') { s.perks.keeper = 1; s.keeper = true; }
     return true;
   }
 
@@ -296,7 +357,14 @@
   function celsius(s) { var p = planetAt(s.planet); return p.cold + (15 - p.cold) * heatPct(s); }
   function oxygen(s) { return 21 * oxyPct(s); }
   // What a plant asks for, in the units the gauges show.
-  function needs(s, i) { var p = planetAt(s.planet), n = PLANTS[i].need; return { c: p.cold + (15 - p.cold) * n, o: 21 * n }; }
+  function needs(s, i) { var p = planetAt(s.planet), n = needOf(s, i); return { c: p.cold + (15 - p.cold) * n, o: 21 * n }; }
+
+  // What standing on the surface would be like, from the real readings.
+  function climate(s) {
+    var c = celsius(s), o = oxygen(s);
+    return (c < -90 ? 'Deep frozen' : c < -28 ? 'Frozen' : c < -8 ? 'Thawing' : c < 6 ? 'Chilly' : 'Mild') + ', ' +
+      (o < .3 ? 'no air' : o < 6 ? 'thin air' : o < 15 ? 'hazy air' : 'clear air');
+  }
 
   function save(s) { return JSON.stringify(s); }
   function num(x, d) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : d; }
@@ -305,7 +373,7 @@
     try { raw = JSON.parse(text); } catch (e) { return null; }
     if (!raw || typeof raw !== 'object' || !(raw.v >= 1)) return null;
     var s = newGame(now);
-    ['planet', 'seeds', 'heat', 'oxy', 'life', 'blooms', 'worldTime'].forEach(function (k) { s[k] = num(raw[k], s[k]); });
+    ['planet', 'seeds', 'heat', 'oxy', 'life', 'blooms', 'stars', 'starsEver', 'runs', 'worldTime'].forEach(function (k) { s[k] = num(raw[k], s[k]); });
     s.planet = Math.floor(s.planet); s.life = Math.min(1, s.life);
     s.done = !!raw.done; s.keeper = !!raw.keeper;
     s.tool = SHOPS.hasOwnProperty(raw.tool) ? raw.tool : 'heat';
@@ -313,6 +381,7 @@
       s.own[k] = s.own[k].map(function (_, i) { return Math.floor(num(raw.own && raw.own[k] && raw.own[k][i], 0)); });
     });
     PERKS.forEach(function (p) { var n = num(raw.perks && raw.perks[p.id], 0); if (n) s.perks[p.id] = Math.min(p.max, Math.floor(n)); });
+    SKILLS.forEach(function (k) { if (raw.skills && raw.skills[k.id]) s.skills[k.id] = 1; });
     Object.keys(s.stats).forEach(function (k) { s.stats[k] = num(raw.stats && raw.stats[k], 0); });
     if (Array.isArray(raw.times)) s.times = raw.times.map(function (t) { return num(t, 0); });
     s.last = Math.min(num(raw.last, now), now);
@@ -337,7 +406,8 @@
   }
 
   var api = {
-    HEAT: HEAT, OXY: OXY, PLANTS: PLANTS, SHOPS: SHOPS, PLANETS: PLANETS, PERKS: PERKS, MILESTONE: MILESTONE,
+    HEAT: HEAT, OXY: OXY, PLANTS: PLANTS, SHOPS: SHOPS, PLANETS: PLANETS, PERKS: PERKS, SKILLS: SKILLS, REBIRTH_AT: REBIRTH_AT, skill: skill, skillOpen: skillOpen, canSkill: canSkill, buySkill: buySkill,
+    starsFor: starsFor, rebirth: rebirth, bloomsFor: bloomsFor, milestoneAt: milestoneAt, climate: climate,
     rng: rng, planetAt: planetAt, newGame: newGame, perk: perk, heatPct: heatPct, oxyPct: oxyPct, habitable: habitable,
     balanced: balanced, balanceBonus: balanceBonus, worldBonus: worldBonus, rates: rates, leak: leak, tapPower: tapPower, tap: tap,
     milestones: milestones, cost: cost, maxBuy: maxBuy, unlocked: unlocked, buy: buy, bestBuy: bestBuy, tick: tick, offline: offline,

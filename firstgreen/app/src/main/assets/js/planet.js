@@ -73,68 +73,106 @@
     };
   }
 
+  /* ---- a small repeating texture of fine grain, shared by every world: height, cracks, slope across, slope up ---- */
+  var tileData = null;
+  function tile() {
+    if (tileData) return tileData;
+    var N = 256, r = Core.rng(77), h = new Float32Array(N * N), c = new Float32Array(N * N), out = new Uint8Array(N * N * 4);
+    function layer(into, cells, amp) {
+      var v = [], k; for (k = 0; k < cells * cells; k++) v.push(r());
+      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+        var fx = x * cells / N, fy = y * cells / N, X = Math.floor(fx), Y = Math.floor(fy), a = fx - X, b = fy - Y, X1 = (X + 1) % cells, Y1 = (Y + 1) % cells;
+        a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+        into[y * N + x] += amp * mix(mix(v[Y * cells + X], v[Y * cells + X1], a), mix(v[Y1 * cells + X], v[Y1 * cells + X1], a), b);
+      }
+    }
+    [[5, .40], [10, .26], [21, .17], [43, .11], [86, .06]].forEach(function (l) { layer(h, l[0], l[1]); });
+    [[6, .6], [13, .3], [27, .1]].forEach(function (l) { layer(c, l[0], l[1]); });
+    function at(x, y) { return h[((y + N) % N) * N + (x + N) % N]; }
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      var i = (y * N + x) * 4;
+      out[i] = 255 * clamp((at(x, y) - .5) * 1.5 + .5); out[i + 1] = 255 * c[y * N + x];
+      out[i + 2] = 255 * clamp(.5 + (at(x + 1, y) - at(x - 1, y)) * 5); out[i + 3] = 255 * clamp(.5 + (at(x, y + 1) - at(x, y - 1)) * 5);
+    }
+    return (tileData = out);
+  }
+
   var VERT = 'attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,0.,1.);}';
-  var FRAG = [
-    'precision highp float;varying vec2 q;',
-    'uniform sampler2D A,B;uniform vec2 rot;uniform vec3 L,rockA,rockB,seaC,leaf;',
-    'uniform float heat,oxy,life,sea,time,rad;uniform vec4 taps[6];uniform float kinds[6];',
-    'const float PI=3.14159265;',
-    'vec3 toObj(vec3 n){float c=cos(rot.y),s=sin(rot.y);n=vec3(n.x,c*n.y+s*n.z,-s*n.y+c*n.z);c=cos(rot.x);s=sin(rot.x);return vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z);}',
-    'vec3 toView(vec3 n){float c=cos(rot.x),s=sin(rot.x);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);c=cos(rot.y);s=sin(rot.y);return vec3(n.x,c*n.y-s*n.z,s*n.y+c*n.z);}',
-    'vec2 uv(vec3 o){return vec2(atan(o.x,o.z)/(2.*PI)+.5,asin(clamp(o.y,-1.,1.))/PI+.5);}',
-    'void main(){',
-    ' vec2 p=q/rad;float r2=dot(p,p),r=sqrt(r2);',
-    ' vec3 dust=mix(rockB,vec3(.62,.60,.58),.35);vec3 air=mix(dust,vec3(.36,.70,.98),smoothstep(.05,.7,oxy));',
-    ' float thick=.10+.9*max(oxy,heat*.35);',
-    ' float side=clamp(dot(normalize(vec3(p,.35)),L)*.9+.35,0.,1.);',
-    ' float aa=fwidthish();',
-    ' vec3 col=vec3(0.);float al=0.;',
-    ' if(r<1.){',
-    '  vec3 n=vec3(p,sqrt(1.-r2)),o=toObj(n);vec2 t=uv(o);',
-    '  vec4 a=texture2D(A,t),b=texture2D(B,t);float h=a.r,grain=b.b-.5;',
-    '  float lat=abs(o.y);',
-    // slopes along east and north tilt the surface toward or away from the light
-    '  vec3 e=normalize(vec3(o.z,0.,-o.x)+vec3(1e-4,0.,0.)),u=cross(o,e);',
-    '  vec3 bump=normalize(o-(e*(b.r-.5)*2.+u*(b.g-.5)*2.)*1.1);vec3 bn=toView(bump);',
-    '  float wetness=smoothstep(.34,.72,heat);',
-    '  float level=sea*mix(.55,1.,wetness);',
-    '  float isSea=1.-smoothstep(level-.006,level+.006,h);',
-    '  float frost=1.-smoothstep(.0,.16,heat*1.12-lat*.52-(h-sea)*.45+(a.g-.5)*.22-.06);',
-    '  vec3 land=mix(rockA,rockB,smoothstep(sea-.12,sea+.38,h)+grain*.25);',
-    '  land=mix(land,land*vec3(1.12,1.,.86),heat*.5);',
-    // life starts in the valleys near water and climbs outward
-    '  float reach=life*1.45-(a.g*.62+(h-sea)*.85+lat*.18)+.02;',
-    '  float g=smoothstep(0.,.09,reach)*step(.001,life);',
-    '  vec3 deep=leaf*.52,young=mix(leaf,vec3(.70,.78,.28),.45);',
-    '  vec3 green=mix(young,deep,smoothstep(.05,.45,reach)+grain*.5);',
-    '  green=mix(green,vec3(.86,.62,.66),smoothstep(.72,.8,a.b)*smoothstep(.5,.75,life)*.55);',
-    '  land=mix(land,green,g*(1.-smoothstep(.30,.42,h-sea)));',
-    '  float shore=smoothstep(.03,.0,abs(h-level-.012))*wetness;land=mix(land,vec3(.86,.78,.58),shore*.55);',
-    '  float depth=clamp((level-h)*5.,0.,1.);',
-    '  vec3 water=mix(seaC*1.9+vec3(.02,.10,.08),seaC*.72,depth);',
-    '  vec3 dry=mix(rockA*.62,rockA*.9,h/max(sea,.01))+grain*.05;',
-    '  vec3 low=mix(dry,water,smoothstep(.24,.42,heat));',
-    '  vec3 base=mix(land,low,isSea);',
-    '  vec3 iceC=mix(vec3(.80,.87,.92),vec3(.60,.74,.84),isSea*.7+grain*.4);',
-    '  float iceA=frost*mix(.82,.93,isSea)*(1.-g*.8);base=mix(base,iceC,iceA);',
-    '  vec3 nn=normalize(mix(bn,n,isSea*smoothstep(.24,.42,heat)*(1.-frost)));',
-    '  float nl=dot(n,L),day=smoothstep(-.18,.35,nl);',
-    '  float lit=clamp(dot(nn,L)*.85+.25,0.,1.2)*day;',
-    '  col=base*(lit*vec3(1.12,1.05,.95)+vec3(.045,.06,.10));',
-    '  vec3 hv=normalize(L+vec3(0.,0.,1.));float sp=pow(max(dot(nn,hv),0.),70.)*isSea*smoothstep(.3,.45,heat)*(1.-frost);col+=vec3(1.,.93,.78)*sp*.75*day;',
-    '  float cl=texture2D(A,t+vec2(time*.0016,0.)).b,cover=smoothstep(.15,.9,min(heat,oxy));',
-    '  float c=smoothstep(.70-.17*cover,.88-.10*cover,cl)*cover*.88;',
-    '  col=mix(col,vec3(.98,.98,.96)*(day*.95+.05),c);',
-    '  for(int i=0;i<6;i++){float age=taps[i].w;if(age<1.){float d=acos(clamp(dot(o,taps[i].xyz),-1.,1.));',
-    '   if(kinds[i]<.5){float s=.10+.34*age;col+=vec3(1.,.36,.08)*exp(-d*d/(s*s)*2.)*(1.-age)*1.1;}',
-    '   else if(kinds[i]<1.5){float w=.62*sqrt(age);col+=vec3(.42,.80,1.)*(smoothstep(.10,0.,abs(d-w))+.35*smoothstep(w,0.,d))*(1.-age)*.8;}',
-    '   else{float w=.4*sqrt(age);col+=vec3(.62,.86,.28)*smoothstep(.05,0.,abs(d-w))*(1.-age)*.8;}}}',
-    '  float rim=pow(1.-n.z,2.6);col=mix(col,air*(day*1.05+.04),clamp(rim*thick*.95,0.,.9));',
-    '  al=smoothstep(1.,1.-aa,r);col*=al;',
-    ' }',
-    ' if(r>1.-aa){float g=exp(-(max(r,1.)-1.)*mix(30.,11.,thick))*thick*side*.85*smoothstep(1./rad,1.02,r);float k=(1.-al);col+=air*g*k;al+=g*.75*k;}',
-    ' gl_FragColor=vec4(col,al);}'
-  ].join('\n').replace('fwidthish()', '2.5/(rad*size)').replace('uniform vec2 rot;', 'uniform vec2 rot;uniform float size;');
+  var FRAG = `precision highp float;varying vec2 q;
+uniform sampler2D A,B,D;uniform vec2 rot;uniform float size;uniform vec3 L,rockA,rockB,seaC,leaf;
+// tc: mean surface temperature in deg C. o2: oxygen in %. Everything below reads those, not the progress bars.
+uniform float tc,o2,life,sea,time,rad;uniform vec4 taps[6];uniform float kinds[6];
+const float PI=3.14159265;
+vec3 toObj(vec3 n){float c=cos(rot.y),s=sin(rot.y);n=vec3(n.x,c*n.y+s*n.z,-s*n.y+c*n.z);c=cos(rot.x);s=sin(rot.x);return vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z);}
+vec3 toView(vec3 n){float c=cos(rot.x),s=sin(rot.x);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);c=cos(rot.y);s=sin(rot.y);return vec3(n.x,c*n.y-s*n.z,s*n.y+c*n.z);}
+vec2 uv(vec3 o){return vec2(atan(o.x,o.z)/(2.*PI)+.5,asin(clamp(o.y,-1.,1.))/PI+.5);}
+// fine detail from three sides, so nothing stretches at the poles
+vec4 fine(vec3 o,float k){vec3 w=pow(abs(o),vec3(4.));w/=w.x+w.y+w.z;return texture2D(D,o.yz*k)*w.x+texture2D(D,o.xz*k+.31)*w.y+texture2D(D,o.xy*k+.67)*w.z;}
+void main(){
+ vec2 p=q/rad;float r2=dot(p,p),r=sqrt(r2),aa=2.5/(rad*size);
+ float thick=pow(clamp(o2/21.,0.,1.),.6);
+ vec3 haze=mix(rockB,vec3(.86,.58,.36),.55);vec3 air=mix(haze,vec3(.34,.66,1.),smoothstep(2.,13.,o2));
+ vec3 col=vec3(0.);float al=0.;
+ if(r<1.){
+  vec3 n=vec3(p,sqrt(1.-r2)),o=toObj(n);vec2 t=uv(o);
+  vec4 a=texture2D(A,t),b=texture2D(B,t),f1=fine(o,.9),f2=fine(o,3.1);
+  float d1=f1.r-.5,d2=f2.r-.5,lat=abs(o.y),h=a.r+d1*.05+d2*.02,up=h-sea;
+  vec3 e=normalize(vec3(o.z,0.,-o.x)+vec3(1e-4,0.,0.)),u=cross(o,e);
+  float isSea=1.-smoothstep(-.004,.004,up);
+  // the equator runs warmer than the mean and the poles and peaks far colder
+  float local=tc+14.-50.*lat*lat-max(up,0.)*32.+(a.g-.5)*14.+d1*10.;
+  float liquid=smoothstep(-5.,1.,local+d2*8.);
+  float warm=smoothstep(-14.,9.,local);
+  vec3 land=mix(rockA,rockB,smoothstep(-.10,.40,up+d1*.22));
+  land*=1.+d1*.55+d2*.5;
+  // dry belts between the wet tropics and the mild middle
+  float arid=smoothstep(.12,.30,lat)*(1.-smoothstep(.42,.60,lat))*smoothstep(.48,.66,a.b+d1*.3);
+  land=mix(land,vec3(.80,.64,.40)*(1.+d2*.4),arid*warm*.6);
+  float reach=life*1.75-(a.g*.55+max(up,0.)*.8+lat*.34+arid*.30)+.02+d1*.25+d2*.12;
+  float g=smoothstep(0.,.10,reach)*step(.001,life)*smoothstep(-40.,-16.,local);
+  vec3 tundra=mix(vec3(.46,.36,.17),vec3(.44,.46,.24),smoothstep(-.2,.3,d1+d2));
+  vec3 lush=mix(mix(leaf,vec3(.66,.74,.28),.40),leaf*.50,smoothstep(.04,.45,reach+d1*.5));
+  lush=mix(lush,vec3(.86,.62,.66),smoothstep(.72,.8,a.b+d2*.2)*smoothstep(.5,.75,life)*.5);
+  vec3 green=mix(tundra,lush,warm)*(1.+d2*.7);
+  land=mix(land,green,g*(1.-smoothstep(.44,.60,up)));
+  land=mix(land,vec3(.88,.80,.60),smoothstep(.028,.004,up)*liquid*.6);
+  // snow lies thick in deep cold, then thins and breaks up as the air warms
+  float snow=smoothstep(.10,.42,clamp(-local/42.,0.,1.2)+(a.g-.5)*.5+d1*.6+d2*.3-.04)*(1.-smoothstep(-6.,3.,local));
+  vec3 iceC=mix(vec3(.74,.81,.86),vec3(.50,.62,.84),smoothstep(-50.,-190.,tc))*(1.+d1*.22+d2*.20);
+  land=mix(land,iceC,snow*.95*(1.-g*.65));
+  float depth=clamp(-up*4.5,0.,1.);
+  vec3 clean=mix(seaC*1.7+vec3(.03,.13,.11),seaC*.62,sqrt(depth));
+  vec3 water=mix(mix(vec3(.24,.34,.20),vec3(.09,.15,.11),depth),clean,smoothstep(2.,14.,o2));   // iron-green until oxygen clears it
+  float crack=1.-smoothstep(.0,.035,abs(f1.g-.5));
+  vec3 pack=mix(iceC*vec3(.80,.90,.97),iceC*vec3(.50,.66,.80),crack*.7+depth*.25);
+  vec3 base=mix(land,mix(pack,water,liquid),isSea);
+  float wet=isSea*liquid;
+  float rough=(1.-wet)*mix(1.,.45,max(isSea,snow*.6));
+  vec3 bump=normalize(o-(e*((b.r-.5)*1.5+(f2.b-.5)*.8+(f1.b-.5)*.5)+u*((b.g-.5)*1.5+(f2.a-.5)*.8+(f1.a-.5)*.5))*rough);
+  vec3 nn=normalize(mix(toView(bump),n,wet*.96));
+  // with no air the shadow line is hard; air softens it and lights the dusk
+  float nl=dot(n,L),day=smoothstep(mix(-.03,-.20,thick),mix(.14,.36,thick),nl);
+  float lit=clamp(dot(nn,L)*1.0+.14,0.,1.25)*day;
+  float drift=time*.0016;vec2 ct=t+vec2(drift,0.);
+  float cover=smoothstep(-24.,8.,tc)*smoothstep(1.,14.,o2),cut=.70-.17*cover;
+  float cl=texture2D(A,ct).b+d1*.22+d2*.10,c=smoothstep(cut,cut+.20,cl)*cover;
+  float shade=smoothstep(cut,cut+.20,texture2D(A,ct+vec2(-.012,.012)).b+d1*.22)*cover;
+  col=base*(lit*(1.-shade*.42)*vec3(1.16,1.07,.96)+mix(vec3(.018,.022,.035),vec3(.04,.06,.11),thick));
+  vec3 hv=normalize(L+vec3(0.,0.,1.));float sp=pow(max(dot(nn,hv),0.),60.);
+  col+=vec3(1.,.92,.76)*(sp*wet*.8+pow(max(dot(nn,hv),0.),24.)*(1.-wet)*max(snow,isSea)*.14)*day*(1.-c);
+  float spark=smoothstep(.62,.80,f2.r)*g*(1.-isSea)*(1.-day)*smoothstep(.45,.9,life);col+=vec3(.30,.85,.62)*spark*.30*(1.-c);
+  float puff=.80+.35*smoothstep(cut,cut+.35,cl);col=mix(col,vec3(.92,.92,.91)*puff*(day*.92+.04),c*.92);
+  col+=vec3(.95,.36,.10)*exp(-nl*nl*38.)*thick*.16*(.4+dot(base,vec3(.33))+c*.7);
+  for(int i=0;i<6;i++){float age=taps[i].w;if(age<1.){float d=acos(clamp(dot(o,taps[i].xyz),-1.,1.));
+   if(kinds[i]<.5){float s=.10+.34*age;col+=vec3(1.,.36,.08)*exp(-d*d/(s*s)*2.)*(1.-age)*1.1;}
+   else if(kinds[i]<1.5){float w=.62*sqrt(age);col+=vec3(.42,.80,1.)*(smoothstep(.10,0.,abs(d-w))+.35*smoothstep(w,0.,d))*(1.-age)*.8;}
+   else{float w=.4*sqrt(age);col+=vec3(.62,.86,.28)*smoothstep(.05,0.,abs(d-w))*(1.-age)*.8;}}}
+  float rim=pow(1.-n.z,2.4);col=mix(col,air*(day*1.1+.03),clamp(rim*thick,0.,.92));
+  col=mix(col,1.-exp(-col*2.0),smoothstep(.45,1.1,max(col.r,max(col.g,col.b))));   // keep highlights from blowing out
+  al=smoothstep(1.,1.-aa,r);col*=al;
+ }
+ if(r>1.-aa){float side=clamp(dot(normalize(vec3(p,.35)),L)*.9+.35,0.,1.);float g=exp(-(max(r,1.)-1.)*mix(34.,11.,thick))*thick*side*.9*smoothstep(1./rad,1.02,r);float k=1.-al;col+=air*g*k;al+=g*.75*k;}
+ gl_FragColor=vec4(col,al);}`;
 
   function Globe(canvas) {
     var gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
@@ -158,9 +196,13 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var u = this.u = {};
-    'A B rot size L rockA rockB seaC leaf heat oxy life sea time rad taps kinds'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
-    gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1); gl.uniform3fv(u.L, LIGHT);
+    'A B D rot size L rockA rockB seaC leaf tc o2 life sea time rad taps kinds'.split(' ').forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
+    gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1); gl.uniform1i(u.D, 2); gl.uniform3fv(u.L, LIGHT);
     this.tex = [gl.createTexture(), gl.createTexture()];
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, tile());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     this.ok = true;
   };
   Globe.prototype.use = function (look, map) {
@@ -187,7 +229,7 @@
     }
     gl.uniform4fv(u.taps, t); gl.uniform1fv(u.kinds, k);
     gl.uniform2f(u.rot, o.yaw, o.pitch); gl.uniform1f(u.size, c.width / 2);
-    gl.uniform1f(u.heat, o.heat); gl.uniform1f(u.oxy, o.oxy); gl.uniform1f(u.life, o.life); gl.uniform1f(u.time, o.time); gl.uniform1f(u.rad, o.rad);
+    gl.uniform1f(u.tc, o.tc); gl.uniform1f(u.o2, o.o2); gl.uniform1f(u.life, o.life); gl.uniform1f(u.time, o.time); gl.uniform1f(u.rad, o.rad);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -247,17 +289,20 @@
   Scene.RAD = .78;
   Scene.prototype.setPlanet = function (planet, now) {
     this.map = terrain(planet.look, 512);
-    this.look = planet.look;
+    this.look = planet.look; this.cold = planet.cold;
     this.globe.use(planet.look, this.map);
     // Planting sites: scattered land, well spread out, each kept for one kind of plant.
-    var r = Core.rng(planet.look.seed + 7), kinds = Object.keys(FLORA), n = 0;
+    var r = Core.rng(planet.look.seed + 7), kinds = Object.keys(FLORA);
     this.sites = [];
     for (var tries = 0; tries < 6000 && this.sites.length < 126; tries++) {
       var y = r() * 1.7 - .85, a = r() * TAU, q = Math.sqrt(1 - y * y), d = [Math.sin(a) * q, y, Math.cos(a) * q];
       if (this.map.height(d) < this.map.sea + .025) continue;
       if (this.sites.some(function (s) { return s.d[0] * d[0] + s.d[1] * d[1] + s.d[2] * d[2] > .985; })) continue;
-      this.sites.push({ d: d, kind: kinds[n % kinds.length], rank: Math.floor(n / kinds.length), grow: 0, v: n, big: .8 + r() * .45 }); n++;
+      this.sites.push({ d: d, grow: 0, big: .8 + r() * .45, warm: Math.abs(y) + r() * .22 });
     }
+    // The first of each kind goes nearest the equator, where the ground thaws first.
+    this.sites.sort(function (a, b) { return a.warm - b.warm; });
+    this.sites.forEach(function (s, i) { s.v = i; s.kind = kinds[i % kinds.length]; s.rank = Math.floor(i / kinds.length); });
     if (now) this.show = { heat: now.heat, oxy: now.oxy, life: now.life };
   };
   Scene.prototype.resize = function () {
@@ -266,7 +311,7 @@
     this.w = w; this.h = h; this.dpr = dpr;
     var wide = window.innerWidth > window.innerHeight, top = wide ? 26 : this.top || 60;      // keep clear of the name and the hint
     this.R = Math.min(w * .42, (h - top - 34) / 2); this.D = this.R * 2 / Scene.RAD;
-    this.cx = w / 2; this.cy = wide ? h * .49 : top + (h - top - 34) / 2;
+    this.cx = w * (wide ? .55 : .5); this.cy = wide ? h * .49 : top + (h - top - 34) / 2;
     var c = this.globe.canvas, px = Math.round(this.D * dpr * this.quality);
     c.width = c.height = px;
     c.style.width = c.style.height = this.D + 'px'; c.style.left = this.cx - this.D / 2 + 'px'; c.style.top = this.cy - this.D / 2 + 'px';
@@ -293,13 +338,15 @@
     ['heat', 'oxy', 'life'].forEach(function (n) { me.show[n] += (now[n] - me.show[n]) * k; });
     if (!this.calm) { this.time += dt; if (!this.held) this.yaw += this.spin * dt; this.spin += (.06 - this.spin) * Math.min(1, dt * 1.5); }
     this.taps.forEach(function (t) { t.age += dt / 1.1; }); this.taps = this.taps.filter(function (t) { return t.age < 1; });
-    this.globe.draw({ heat: this.show.heat, oxy: this.show.oxy, life: this.show.life, yaw: this.yaw, pitch: this.pitch, time: this.time, rad: Scene.RAD, taps: this.taps });
+    this.globe.draw({ tc: this.cold + (15 - this.cold) * this.show.heat, o2: 21 * this.show.oxy, life: this.show.life, yaw: this.yaw, pitch: this.pitch, time: this.time, rad: Scene.RAD, taps: this.taps });
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.w, this.h);
     if (!this.globe.ok) this.plainGlobe(g);
+    this.ring(g, false);
     var sats = this.satellites(s);
     sats.forEach(function (o) { if (o.z < 0) me.satellite(g, o); });
     this.drawFlora(g, dt, s);
     sats.forEach(function (o) { if (o.z >= 0) me.satellite(g, o); });
+    this.ring(g, true);
     g.textAlign = 'center'; g.font = '700 17px Gabarito, sans-serif';
     this.floats = this.floats.filter(function (f) {
       f.age += dt; if (f.age > .9) return false;
@@ -333,14 +380,35 @@
     var out = [], m = Math.min(5, s.own.heat[3]), u = Math.min(2, s.own.heat[5]), i;
     var me = this;
     function orbit(a, tilt, r, type) { var x = Math.cos(a) * r, z = Math.sin(a) * r; out.push({ type: type, x: me.cx + x * me.R, y: me.cy - z * tilt * me.R + x * .18 * me.R, z: z }); }
+    for (i = 0; i < (this.look.moons || 0); i++) orbit(this.time * (.05 + i * .03) + 2.4 + i * 2.6, .22 - i * .4, 1.34 + i * .1, 'moon' + i);
     for (i = 0; i < m; i++) orbit(this.time * .22 + i * TAU / 5, .30, 1.2, 'mirror');
     for (i = 0; i < u; i++) orbit(-this.time * .12 + i * Math.PI + 1, -.42, 1.28, 'sun');
     return out.filter(function (o) { return o.z > 0 || Math.hypot(o.x - me.cx, o.y - me.cy) > me.R * .98; });
   };
+  Scene.prototype.ring = function (g, front) {
+    var c = this.look.ring; if (!c) return;
+    var R = this.R, r = Core.rng(this.look.seed + 3), i;
+    g.save(); g.translate(this.cx, this.cy);
+    if (!front) { g.beginPath(); g.rect(-this.w, -this.h, this.w * 2, this.h * 2); g.arc(0, 0, R * .995, 0, TAU, true); g.clip('evenodd'); }
+    g.rotate(-.30);
+    for (i = 0; i < 26; i++) {
+      var k = 1.22 + i * .0135, m = .72 + r() * .4;
+      if (i === 15 || i === 16) { r(); continue; }      // a gap, as Saturn has
+      g.strokeStyle = 'rgba(' + c.map(function (v) { return Math.round(255 * Math.min(1, v * m)); }) + ',' + (.18 + r() * .55).toFixed(2) + ')';
+      g.lineWidth = R * .0145; g.beginPath();
+      if (front) g.ellipse(0, 0, k * R, k * R * .24, 0, 0, Math.PI); else g.ellipse(0, 0, k * R, k * R * .24, 0, Math.PI, TAU);
+      g.stroke();
+    }
+    g.restore();
+  };
   Scene.prototype.satellite = function (g, o) {
     var q = this.R * .06;
     g.save(); g.translate(o.x, o.y);
-    if (o.type === 'sun') {
+    if (o.type.slice(0, 4) === 'moon') {
+      var mr = this.R * (o.type === 'moon0' ? .105 : .065), mg = g.createRadialGradient(-mr * .45, -mr * .45, mr * .1, 0, 0, mr);
+      mg.addColorStop(0, '#E9E4D8'); mg.addColorStop(.55, '#A79F93'); mg.addColorStop(1, '#2A2B30');
+      blob(g, 0, 0, mr, mr, mg); [[-.35, -.1, .2], [.12, -.42, .14], [.05, .3, .17]].forEach(function (c) { blob(g, c[0] * mr, c[1] * mr, c[2] * mr, c[2] * mr, 'rgba(60,55,52,.35)'); });
+    } else if (o.type === 'sun') {
       var gr = g.createRadialGradient(0, 0, q * .3, 0, 0, q * 2.8); gr.addColorStop(0, 'rgba(255,214,130,.9)'); gr.addColorStop(.35, 'rgba(255,150,60,.45)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(0, 0, q * 2.8, 0, TAU); g.fill(); blob(g, 0, 0, q * .8, q * .8, '#FFF0C4');
     } else {
@@ -367,7 +435,7 @@
     if (!this.pg) { c = this.pc = document.createElement('canvas'); c.width = c.height = 160; this.pg = new Globe(c); }
     if (!this.pg.ok) return '';
     this.pg.use(planet.look, terrain(planet.look, 128));
-    this.pg.draw({ heat: v.heat, oxy: v.oxy, life: v.life, yaw: .6, pitch: .28, time: 0, rad: .86 });
+    this.pg.draw({ tc: planet.cold + (15 - planet.cold) * v.heat, o2: 21 * v.oxy, life: v.life, yaw: .6, pitch: .28, time: 0, rad: .86 });
     return (this.maps[key] = this.pc.toDataURL());
   };
 

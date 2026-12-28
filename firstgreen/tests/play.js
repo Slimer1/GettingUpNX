@@ -30,10 +30,17 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   // finish the world, travel, spend blooms, close with the Android back button
   await st(() => { const s = firstgreen.state, t = Core.planetAt(0).target; s.heat = s.oxy = t; s.life = .998; });
   await p.waitForSelector('#go'); await p.tap('#go');
-  assert.equal(await p.textContent('#world'), 'Ochre'); assert.equal(await p.textContent('#sheet-title'), 'Blooms');
+  assert.equal(await p.textContent('#world'), 'Ochre'); assert.equal(await p.textContent('#sheet-title'), 'Upgrades');
   await p.tap('[data-perk=hands]'); assert.equal(await st(() => firstgreen.state.blooms), 1);
   assert.equal(await st(() => goBack()), true); assert.equal(await st(() => goBack()), false);
   for (const id of ['#b-worlds', '#b-set']) { await p.tap(id); await p.tap('#sheet-x'); }
+  // begin again, then spend the starseeds
+  await st(() => { const s = firstgreen.state; s.planet = 5; firstgreen.state = s; });
+  await p.tap('#b-perks'); await p.tap('[data-page=tree]'); await p.tap('#again'); assert.equal(await st(() => firstgreen.state.planet), 5, 'one tap only asks'); await p.tap('#again');
+  assert.equal(await p.textContent('#world'), 'Pell'); assert.equal(await st(() => firstgreen.state.stars), 6);
+  await p.tap('#learn'); await p.tap('[data-skill=h1]'); await p.tap('#learn');
+  assert.deepEqual(await st(() => Object.keys(firstgreen.state.skills)), ['root', 'h1']); await p.tap('#sheet-x');
+  await st(() => { const s = firstgreen.state; s.planet = 1; s.own.plant[0] = 1; firstgreen.state = s; });
   // away for two hours
   await st(() => { firstgreen.state.own.plant[0] = 5; saveNow(); const s = JSON.parse(localStorage['firstgreen.save']); s.last -= 7200e3; Core.save = () => JSON.stringify(s); });
   await p.reload(); await p.waitForSelector('#ok'); assert.match(await p.textContent('#sheet-body'), /2h 0m/); await p.tap('#ok');
