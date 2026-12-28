@@ -11,7 +11,8 @@ It's a browser game with no build step. three.js is included in `vendor/`.
 
 - Every doorway costs a step. You start each day with 50, and beds and food give some back. At zero the day ends and the plan fades.
 - Each room can be drawn once a day unless its card says otherwise. Rooms with windows or ways out only fit along the outside walls. The west and east gardens don't join, so each needs a room that opens on its own side.
-- Seven rooms have an arch that's been bricked up. Knock one through with a sledgehammer and that room is bigger every time you draw it, for good.
+- Twelve rooms go on further than they should. Some want the right tool and some only want working out, and once one's open it's bigger every time you draw it, for good.
+- Fifteen one-of-a-kind things to find and carry for the day (I shows what you've got).
 - Ink buys better rooms, keys open locked doors, coins work in shops, blotters redeal a door, and punch cards buy permanent improvements at terminals.
 - Anything you can read has a magenta ribbon, seal or tab on it. Nothing else does.
 - Saves live in the browser. The menu can copy a save out as a code.

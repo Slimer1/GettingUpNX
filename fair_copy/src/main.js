@@ -1,6 +1,6 @@
 // Ties it together: what happens when you touch something, and how a day begins and ends.
 import { Game, DC, DR } from './rules.js';
-import { ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, THING, UPGRADES, effectText } from './data.js';
+import { ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, ITEMS, UPGRADES, effectText, amt } from './data.js';
 import { World, place, DEEP_X } from './world.js';
 import { TX } from './rooms.js'; import { PLOT } from './outside.js';
 import { Player } from './player.js';
@@ -15,7 +15,7 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: g ? g.dump() : nu
 
 const player = new Player(world, $('view'), {
   key(e) { if (U.isOpen()) { U.key(e); return; } if (!playing || busy) return;
-    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') use(); else if (e.code === 'KeyM' || e.code === 'Tab') open(() => U.map(g, mapAct)); else if (e.code === 'KeyN' || e.code === 'KeyJ') open(() => U.book(g)); else if (e.code === 'KeyP' || e.code === 'Escape') menu(); },
+    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') use(); else if (e.code === 'KeyM' || e.code === 'Tab') open(() => U.map(g, mapAct)); else if (e.code === 'KeyN' || e.code === 'KeyJ') open(() => U.book(g)); else if (e.code === 'KeyI') open(() => U.satchel(g)); else if (e.code === 'KeyP' || e.code === 'Escape') menu(); },
   use, unlocked() { if (!U.isOpen() && playing && !busy) menu(); },
   stick(m) { const s = $('stick'); s.hidden = !m; if (m) { s.style.left = m.x + 'px'; s.style.top = m.y + 'px'; s.firstElementChild.style.transform = `translate(${m.dx * 40}px,${m.dy * 40}px)`; } },
 });
@@ -24,7 +24,8 @@ function open(fn) { player.on = false; player.free(); fn(); }
 // after any sheet closes, hand the controls back
 new MutationObserver(() => { if ($('layer').hidden && playing && !busy) { player.on = true; player.lock(); told(); save(); } }).observe($('layer'), { attributes: true, attributeFilter: ['hidden'] });
 const doc = (id, extra) => { const fresh = g.read(id); A.play('paper'); open(() => U.doc(id, null, extra)); return fresh; };
-const thing = (t, n) => t === 'ink' ? `${n} ink` : `${n} ${THING[t][n === 1 ? 0 : 1]}`;
+const thing = amt;
+U.setIcon(t => world.icon(t));
 function told(why) { // whatever has just been gained or lost, said once
   const by = {}; for (const [t, n] of g.log.splice(0)) by[t] = (by[t] || 0) + n; const up = Object.entries(by).filter(([, n]) => n > 0), dn = Object.entries(by).filter(([, n]) => n < 0);
   if (up.length || dn.length) say((why ? why + ': ' : '') + [...up.map(([t, n]) => '+' + thing(t, n)), ...dn.map(([t, n]) => '−' + thing(t, -n))].join(', ')); U.hud(g); }
@@ -32,9 +33,9 @@ const gain = id => { const s = SURVEYORS.find(x => x.id === id); g.log.length = 
 
 const api = {
   say: t => say(t), doc,
-  take(cell, i) { const t = g.take(cell, i); A.play({ coin: 'coin', food: 'eat', meal: 'eat', card: 'print' }[t] || 'take'); told(); save(); const S = g.s, first = (k, m) => { if (t === k && !S['t_' + k]) { S['t_' + k] = 1; say(m); } }; first('oil', 'One flask is one try at the lamp.'); first('blot', 'A blotter swaps the rooms behind a door for different ones.'); first('card', 'Punch cards buy permanent improvements at a terminal.'); first('hammer', 'Heavy enough for a bad bit of wall.'); first('spade', 'There’s soft ground outside.'); first('coin', 'Some of the rooms are shops.'); },
+  take(cell, i) { const t = g.take(cell, i); A.play({ coin: 'coin', food: 'eat', meal: 'eat', card: 'print' }[t] || 'take'); if (ITEMS[t]) { g.log.length = 0; U.hud(g); say(`${ITEMS[t][0]}. ${ITEMS[t][2]}`); } else told(); save(); const S = g.s, first = (k, m) => { if (t === k && !S['t_' + k]) { S['t_' + k] = 1; say(m); } }; first('oil', 'One flask is one try at the lamp.'); first('blot', 'A blotter swaps the rooms behind a door for different ones.'); first('card', 'Punch cards buy permanent improvements at a terminal.'); first('coin', 'Some of the rooms are shops.'); },
   found(id) { if (g.tally(id)) gain(id); },
-  doorLabel(c, r, d) { const x = g.door(c, r, d); if (x.type === 'exit') return x.open ? null : g.cell(c, r).id === 'hall' ? 'Open the front door' : 'Open the garden door'; if (x.type === 'blank') return x.locked ? (g.d.keys ? 'Unlock the door (1 key)' : 'Locked. You have no keys') : 'Open the door'; if (x.type === 'wall') return 'Try the door'; return x.open ? null : 'Open the door'; },
+  doorLabel(c, r, d) { const x = g.door(c, r, d); if (x.type === 'exit') return x.open ? null : g.cell(c, r).id === 'hall' ? 'Open the front door' : 'Open the garden door'; if (x.type === 'blank') return x.locked ? (g.deft ? 'Pick the lock' : g.d.keys ? 'Unlock the door (1 key)' : 'Locked. You have no keys') : 'Open the door'; if (x.type === 'wall') return 'Try the door'; return x.open ? null : 'Open the door'; },
   door(c, r, d) { const x = g.door(c, r, d);
     if (x.type === 'wall') { A.play('no'); say(`Plaster. The ${ROOMS[g.cell(c + DC[d], r + DR[d]).id].name} has no door on this side.`); return; }
     if (x.type === 'link' || x.type === 'exit') { g.openLink(c, r, d); A.play('door'); world.refresh(); save(); return; }
@@ -47,9 +48,18 @@ const api = {
   drawer() { if (!g.openDrawer()) return; A.play('card'); told('In the drawer'); doc('plinthnote'); },
   post4(k) { const n = Object.values(g.d.grid).filter(x => ROOMS[x.id].street === k).length; g.s.sawPosts = 1; A.play('no'); say(`Solid, set close, and capped in ${{ market: 'blue', chapel: 'green', kiln: 'red', walk: 'white' }[k]}. ${n ? 'It shifted a little, just now. You felt it.' : 'There’s a groove worn down each side, as if they’ve gone up and down before.'}`); save(); },
   cross() { const now = g.d.street; open(() => U.cross(g, k => { const first = !g.s.crossed; if (!g.chooseStreet(k)) return; A.play('middle'); U.close(); say(`${STREETS[k].name}. The arm swings round to point at the house.`); if (first) told('Tied to the cross'); save(); }, now)); },
-  smash() { const { c, r } = g.d.at, R = ROOMS[g.here.id]; g.s.sawWeak = 1; if (!g.smash(c, r)) { A.play('knock'); say('It sounds hollow. Whoever bricked this up was in a hurry. You’d want something heavy, the sort a smith or a workshop keeps.'); save(); return; }
-    A.play('smash'); world.smash(c, r); const X = ROOMS[R.annex]; setTimeout(() => A.play('pen'), 500); setTimeout(() => { title(X.name, `The ${R.name} has this now, every time you draw it.`, 4600); const n = Object.keys(g.s.grown).length; if (n === ANNEXED.length) { told('All seven arches'); A.play('tally'); } else if (n === 1) say('That’s more room than there is behind the wall. The house doesn’t seem to mind.'); }, 1300); save(); },
-  dig(i) { if (!g.d.spade) { say('Soft, and turned over not long ago. You’d want a spade.'); return; } const t = g.dig(i); if (t) { A.play('dig'); setTimeout(() => { A.play('take'); told('Dug up'); }, 800); save(); } },
+  way(part) { // whatever's in front of the rest of this room
+    const { c, r } = g.d.at, R = ROOMS[g.here.id], kind = R.way, no = (t, a = 'knock') => { A.play(a); say(t); g.s.sawWeak = 1; save(); }, go = () => { U.close(); if (g.expand(c, r, true)) expanded(R, c, r); };
+    if (part === 'look') return no('Canvas, and then a draught where there ought to be wall. It’s too heavy to lift. There’s a winch at the side.');
+    if (R.need && !g.has(R.need)) return no(WANT[kind]);
+    if (kind === 'toll') return g.d.coin >= R.toll ? go() : no('A painted man with his hand out. There’s a real brass slot under it, worn smooth by coins, and it says SIX.');
+    if (kind === 'tun') return part === g.s.seed % 3 ? go() : no(['It squeaks all the way round and does nothing.', 'Stiff, and rusted. Nobody’s turned this one in years.'][part % 2], 'no');
+    if (kind === 'fire') { if (part === 'read') { A.play('paper'); say('A card, propped up: “Time before light. And when it comes to light, left before right.”'); return; }
+      const want = ['clock', 'left', 'right'], n = R.seq || 0; if (part === want[n]) R.seq = n + 1; else R.seq = part === 'clock' ? 1 : 0; A.play(R.seq ? 'unlock' : 'no'); if (R.seq === 3) { R.seq = 0; go(); } else say(R.seq ? 'Something clicks behind the chimney, and stays clicked.' : 'A click, and then everything unclicks.'); g.s.sawWeak = 1; return; }
+    if (kind === 'case' || kind === 'worn') { g.s.sawWeak = 1; A.play('paper'); open(() => U.spines(kind === 'case' ? 'A shelf of gazetteers' : 'A shelf of surveying manuals', kind === 'case' ? 'One for every year, in order. Whoever shelved them was careful. Nearly.' : 'The titles have worn away. Under the glass, each spine shows how it’s been handled.',
+      kind === 'case' ? [1891, 1892, 1893, 1896, 1894, 1895, 1897].map(y => [String(y), 'Carrow & District']) : ['Never opened', 'Dust, undisturbed', 'Dust, undisturbed', 'Never opened', 'Thumbprints', 'Dust, undisturbed', 'A dead moth'].map((t, i) => ['Vol. ' + (i + 1), t]), i => { if (i === (kind === 'case' ? 3 : 4)) go(); else { A.play('take'); return 'It’s a book. You put it back.'; } })); return; }
+    go(); },
+  dig(i) { if (!g.has('spade')) { say('Soft, and turned over not long ago. You’d want a shovel.'); return; } const t = g.dig(i); if (t) { A.play('dig'); setTimeout(() => { A.play('take'); told('Dug up'); }, 800); save(); } },
   apple(i) { if (g.pickApple(i)) { A.play('eat'); told('Windfall'); save(); } },
   dovecote() { A.play('doves'); open(() => U.dovecote(g, { feel(c, r) { A.play('doves'); return g.dove(c, r); }, found() { gain('lindqvist'); } })); },
   lodgeGate() { const D = [...'0123456789']; open(() => U.dials('The lodge gate', 'Four brass dials', ['First', 'Second', 'Third', 'Fourth'].map(n => [n, D, 0]), 'Try the latch', v => { if (g.gate(v.map(Number))) { A.play('unlock'); say('Nobody’s missing. The gate swings open, and it’ll be open tomorrow.'); told(); save(); } else { A.play('no'); say('The count’s off. The latch stays down.'); } })); },
@@ -87,6 +97,9 @@ async function travel(at, put, then) { if (busy) return; busy = true; player.on 
 
 let shown = 0;
 const air = () => A.air({ out: 1, lamp: .8, road: .7 }[g.d.at.zone] || 0);
+const WANT = { brick: 'It sounds hollow. Whoever bricked this up was in a hurry. You’d want something heavy, the sort a workshop keeps.', boards: 'Old boards and a great many nails, and a draught between them. You’d want something to lever them off.', vines: 'It’s grown right across an iron arch, as thick as your arm. Hands won’t do it.', cloth: 'A winch for the backdrop, with a square peg where the handle ought to be. The handle’s gone.', cold: 'Laid ready with dry logs and never lit. The hearthstone isn’t quite level with the floor.', doll: 'The front of a doll’s house, as tall as you are. There’s a keyhole in it far too big for a door. It’s the kind you’d wind.', worn: 'A shelf of manuals. The spines have been worn too faint to read, or somebody’s wearing them. You’d want a glass.' };
+function expanded(R, c, r) { const X = ROOMS[R.annex], k = R.way; U.hud(g); A.play({ brick: 'smash', boards: 'smash', vines: 'dig', cold: 'great_door', cloth: 'great_door', tun: 'stone', toll: 'coin' }[k] || 'unlock'); if (!/brick|boards|vines|cold|cloth/.test(k)) setTimeout(() => A.play('stone'), 250); world.reveal(c, r); setTimeout(() => A.play('pen'), 700);
+  setTimeout(() => { title(X.name, `The ${R.name} has this now, every time you draw it.`, 4600); const n = Object.keys(g.s.grown).length; if (n === ANNEXED.length) { told('All twelve'); A.play('tally'); } else { g.log.length = 0; if (n === 1) say('That’s more room than there is behind the wall. The house doesn’t seem to mind.'); } }, 1600); save(); }
 function title(a, b, ms = 3200) { const w = $('where'); w.replaceChildren(a, b ? el('small', { textContent: b }) : ''); w.classList.add('on'); clearTimeout(shown); shown = setTimeout(() => w.classList.remove('on'), ms); }
 function arrive(at) { const spent = g.tired, ev = g.enter(at); world.refresh(); save(); air();
   if (at.zone === 'out') { if (!g.s.sawOut) { g.s.sawOut = 1; title('The grounds', 'Bigger than they looked from the road.', 4200); } told(); } else { const room = ROOMS[g.here.id]; title(room.name, ev.includes('new') && room.rar ? room.blurb : '', ev.includes('new') ? 3600 : 1800); told(room.name); }
@@ -113,7 +126,7 @@ async function ending(k) { await wait(40); busy = true; player.on = false; playe
   await veil([el('h2', { textContent: E[0] }), el('p', { textContent: E[1] }), el('p', { textContent: E[2] }), k === 'letter' && !g.s.home ? el('p', { textContent: g.allDrawn ? 'At the end of the road, somebody has put a light in the last window.' : 'A few of the windows are still dark. You know how to fix that.' }) : null, b].filter(Boolean)); b.focus(); await p;
   if (k === 'file') { g.newDay(); save(); begin(); } else { world.rebuildRoad(); world.refresh(); busy = false; player.on = true; $('veil').classList.remove('on'); U.hud(g); } }
 
-const HOW = () => el('div', {}, el('p', { textContent: 'The house is seven rooms across and six deep, and every door in it opens on nothing until you choose what’s there. You’ll be dealt three rooms. Pick one, turn it to suit, and walk in. Somewhere on the roof is a lamp that needs lighting.' }), el('p', { textContent: 'You have 50 steps a day. Every doorway takes one, and nothing else does, so take your time over a puzzle. Beds and food give steps back. When they run out the day is over, the plan fades, and you start again with your notebook.' }),
+const HOW = () => el('div', {}, el('p', { textContent: 'The house is seven rooms across and six deep, and every door in it opens on nothing until you choose what’s there. You’ll be dealt three rooms. Pick one, turn it to suit, and walk in. Somewhere on the roof is a lamp that needs lighting.' }), el('p', { textContent: 'You have 50 steps a day. Every doorway takes one, and nothing else does, so take your time over a puzzle. Beds and food give steps back. When they run out the day is over, the plan fades, and you start again with your notebook.' }), el('p', { textContent: 'Tools and other useful things turn up in rooms and shops. There’s one of each, and you keep it until the day ends. Items (I) shows what you’re carrying and what it’s for.' }),
   el('p', { textContent: 'Each room can be drawn once a day unless it says otherwise. Rooms with windows or a door to the grounds only fit along the outside walls. Ink pays for the better rooms, keys open locked doors, coins buy things in shops, and blotters swap the rooms you’re dealt. Puzzle answers never change, so write things down.' }),
   el('p', {}, el('b', { textContent: 'What can I read? ' }), 'Anything with a ', el('span', { textContent: 'magenta', style: 'color:var(--mag);font-weight:700' }), ' ribbon, seal or tab. Books and papers without one are only furniture.'),
   el('p', { className: 'small', textContent: player.touch ? 'Left thumb walks, right thumb looks. Tap to use whatever the dot is on.' : 'WASD to walk, mouse to look, click or E to use, Shift to hurry. M for the plan, N for the notebook, P for the menu. If the mouse isn’t captured, hold and drag to look.' }));
@@ -124,7 +137,7 @@ function menu() { const rng = (id, v, a, b, s, f) => { const i = el('input', { t
     g ? [el('h3', { textContent: 'Your save' }), el('p', { className: 'small', textContent: 'It’s kept in this browser. Copy the code to move it to another one.' }), code, el('div', { className: 'row', style: 'margin-top:8px' }, btn('Show my save code', () => { code.value = btoa(unescape(encodeURIComponent(g.dump()))); code.select(); navigator.clipboard?.writeText(code.value).then(() => { msg.textContent = 'Copied.'; }, () => { msg.textContent = 'Select it and copy it.'; }); }), btn('Load this code', () => { try { const s = JSON.parse(decodeURIComponent(escape(atob(code.value.trim())))); if (!good(s)) throw 0; g = new Game(s); save(); U.close(); begin(); } catch { msg.textContent = 'That isn’t a Fair Copy save.'; } }), wipeBtn()), msg] : null])); }
 function wipeBtn() { let sure = false; const b = btn('Start over', () => { if (!sure) { sure = true; b.textContent = 'Erase everything? Press again'; return; } store.del(KEY); g = new Game(); save(); U.close(); begin(); }); return b; }
 
-$('bMap').onclick = () => playing && !busy && open(() => U.map(g, mapAct)); $('bBook').onclick = () => playing && !busy && open(() => U.book(g)); $('bMenu').onclick = () => playing && !busy && menu();
+$('kit').onclick = $('bKit').onclick = () => playing && !busy && open(() => U.satchel(g)); $('bMap').onclick = () => playing && !busy && open(() => U.map(g, mapAct)); $('bBook').onclick = () => playing && !busy && open(() => U.book(g)); $('bMenu').onclick = () => playing && !busy && menu();
 $('how').onclick = () => open(() => U.sheet('How to play', [HOW(), el('div', { className: 'row' }, btn('Right', U.close, true))]));
 $('go').onclick = async () => { A.start(); A.volume(cfg.vol); if (busy) return; busy = true; player.lock(); await veil(); begin(); };
 

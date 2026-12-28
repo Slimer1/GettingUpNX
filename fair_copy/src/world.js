@@ -2,7 +2,8 @@
 import { THREE, Build, roomUniforms, shared, skyDome, dispose } from './gfx.js';
 import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildLamp, buildPlot, buildGap, doorLeaf, FACE, HALF, TX, LAMP_Y, ROAD } from './rooms.js';
 import { buildBay, buildRoof, buildTurrets, buildGrounds, lookOf, lie, keepIn, PLOT, STATUES, WALLZ, POSTS, DRAWERS } from './outside.js';
-import { ROOMS, STREETS, START, TOWER, SOL, COLS, ROWS } from './data.js';
+import { itemBuild, TALL } from './items.js'; import { MOVES, pieces } from './ways.js';
+import { ROOMS, STREETS, START, TOWER, SOL, COLS, ROWS, ITEMS } from './data.js';
 import { doorsOf, inside, edge, isEdge, DC, DR } from './rules.js';
 
 export const PITCH = 11, DEEP_X = 500;
@@ -11,21 +12,9 @@ const DV = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const place = (c, r) => [(c - START.c) * PITCH, 0, -r * PITCH];
 const ease = t => t * t * (3 - 2 * t), daylight = u => { u.uAO.value = 0; u.uOn.value = 0; u.uDir.value = .8; u.uSun.value = 2.7; u.uFogFar.value = 430; return u; };
 
-function itemBuild(t) {
-  const s = new Build(), g = { glow: .3, line: 1.3 };
-  if (t === 'ink') { s.cyl(0, 0, 0, .085, .15, 0x2b4a86, g); s.cyl(0, .15, 0, .04, .06, 0x2b4a86, { ...g, seg: 8 }); s.cyl(0, .2, 0, .05, .05, 0xb99b6a, { seg: 8 }); s.box(0, .04, .085, .1, .07, .008, 0xf0efe2, g); }
-  if (t === 'key') { s.ring(-.1, .02, 0, .06, .015, 0xd0a850, { ...g, rx: PI / 2 }); s.box(.06, .008, 0, .22, .025, .025, 0xd0a850, g); s.box(.14, .008, .04, .03, .02, .07, 0xd0a850, g); s.box(.09, .008, .035, .025, .02, .05, 0xd0a850, g); }
-  if (t === 'coin') for (const [x, z, n] of [[0, 0, 4], [.11, .04, 2], [.02, .12, 1]]) for (let i = 0; i < n; i++) s.cyl(x + (i % 2) * .01, i * .022, z, .055, .018, 0xe0b04a, { ...g, seg: 12 });
-  if (t === 'blot') { s.box(0, 0, 0, .3, .02, .22, 0xe58f9a, g); s.box(.02, .02, .01, .28, .012, .2, 0xf2b0b6, { ...g, ry: .15 }); }
-  if (t === 'food') { s.cyl(0, 0, 0, .15, .015, 0xe9ece6, { seg: 14 }); s.ball(-.04, .09, .02, .075, 0xb4472f, g); s.cyl(-.04, .15, .02, .008, .05, 0x4a3427, { seg: 5 }); s.prism(.07, .015, -.02, .11, .08, .12, 0xe6c46a, g); }
-  if (t === 'meal') { s.cyl(0, 0, 0, .2, .02, 0xe9ece6, { seg: 16 }); s.cyl(0, .02, 0, .14, .07, 0xc9954f, { ...g, top: 1.1 }); s.cyl(0, .09, 0, .155, .02, 0xd9ab63, g); s.cyl(0, .11, 0, .03, .04, 0xe6c98f, { seg: 6 }); }
-  if (t === 'oil') { s.cyl(0, 0, 0, .13, .28, 0xc89a3e, { ...g, top: .8 }); s.cyl(0, .28, 0, .035, .12, 0xc89a3e, { ...g, seg: 7 }); s.ring(0, .3, 0, .11, .012, 0x3d474b); }
-  if (t === 'card') { s.box(0, 0, 0, .34, .008, .17, 0xeadfb4, g); for (let i = 0; i < 10; i++) s.box(-.13 + i * .029, .009, ((i * 7) % 5 - 2) * .025, .012, .002, .022, 0x26343a, { line: 0 }); s.box(-.15, .001, -.07, .05, .012, .05, 0xeadfb4, { ry: .78 }); }
-  if (t === 'spade') { s.cyl(-.15, .03, 0, .022, .8, 0x9b7a50, { ...g, rz: PI / 2, mid: true, seg: 7 }); s.box(.38, .01, 0, .32, .03, .22, 0x7d8b90, g); s.box(-.56, .02, 0, .04, .03, .16, 0x9b7a50, g); }
-  if (t === 'hammer') { s.cyl(-.1, .05, 0, .024, .8, 0x9b7a50, { ...g, rz: PI / 2, mid: true, seg: 7 }); s.box(.32, 0, 0, .16, .15, .34, 0x6d7a80, g); for (const z of [-.18, .18]) s.box(.32, -.005, z, .18, .16, .03, 0x93a0a3, g); }
-  return s;
-}
-const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the lamp oil', card: 'Take the punch card', spade: 'Take the spade', hammer: 'Take the sledgehammer' };
+const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the lamp oil', card: 'Take the punch card', };
+for (const t in ITEMS) TAKE[t] = 'Take ' + ITEMS[t][1].replace(/^a /, 'the ').replace(/^(garden|walking|lock)/, 'the $1');
+const SWING = 1.52;
 
 export class World {
   constructor(canvas) {
@@ -56,8 +45,8 @@ export class World {
   }
   dress(v, cell, room, x) { // lay out what's there to be picked up
     const b = v.b, u = v.u;
-    const first = x ? cell.items.findIndex(i => i.x) : 0; cell.items.forEach((it, i) => { if (it.got || !!it.x !== !!x) return; const s = b.spots[(i - first) % Math.max(1, b.spots.length)] || [1.5, .02, 1.5], m = itemBuild(it.t).mesh(u, { shadow: false }); m.position.set(...s); m.rotation.y = i * 1.3; m.scale.setScalar(1.15); v.o.add(m); m.updateMatrixWorld(true);
-      const w = new THREE.Vector3(0, .1, 0).applyMatrix4(m.matrixWorld), a = { w, r: .32, item: 1, label: () => TAKE[it.t], run: () => { v.o.remove(m); v.acts.splice(v.acts.indexOf(a), 1); this.api.take(cell, i); } }; v.acts.push(a); }); }
+    const used = new Set(), free = ok => b.spots.findIndex((s, j) => !used.has(j) && ok(s)); cell.items.forEach((it, i) => { if (!!it.x !== !!x) return; let j = TALL[it.t] ? free(s => s[1] < .1) : -1; if (j < 0) j = free(() => 1); if (j < 0) j = i % Math.max(1, b.spots.length); used.add(j); if (it.got) return; const s = b.spots[j] || [1.5, .02, 1.5], m = itemBuild(it.t).mesh(u, { shadow: false }); m.position.set(...s); m.rotation.y = TALL[it.t] ? Math.atan2(-s[0], -s[2]) + .35 : i * 1.3; m.rotation.x = TALL[it.t] ? -.07 : 0; m.scale.setScalar(ITEMS[it.t] ? 1.12 : 1.3); v.o.add(m); m.updateMatrixWorld(true);
+      const w = new THREE.Vector3(0, TALL[it.t] ? .4 : .1, 0).applyMatrix4(m.matrixWorld), a = { w, r: TALL[it.t] ? .45 : .34, item: 1, label: () => TAKE[it.t], run: () => { v.o.remove(m); v.acts.splice(v.acts.indexOf(a), 1); this.api.take(cell, i); } }; v.acts.push(a); }); }
   leaf(v, d, w, e, col, label, run, exit) {
     const lm = doorLeaf(new Build(), col).mesh(v.u, { shadow: false }), rt = [[1, 0], [0, 1], [-1, 0], [0, -1]][d], pos = v.pos;
     lm.position.set(DV[d][0] * (HALF + .1) - rt[0] * .74, 0, DV[d][1] * (HALF + .1) - rt[1] * .74); lm.rotation.y = FACE[d]; v.o.add(lm);
@@ -86,11 +75,12 @@ export class World {
   }
   // The space behind a broken arch. It lies where the next room along would be, which is no trouble: from inside one you can't see the other.
   annex(v, cell, w) { const R = ROOMS[ROOMS[cell.id].annex], u = roomUniforms(R.lamp), pos = place(v.c + DC[w], v.r + DR[w]), a = this.view(buildRoom({ g: this.g, api: this.api, cell: { id: R.id, k: 0, items: [] } }, ['wall', 'wall', 'breach', 'wall']), u, pos, w), u2 = roomUniforms(); u.uPat.value = R.pat; u.uAcc.value.set(R.acc); u.uLamp.value.set(pos[0], 2.75, pos[2]); u2.uAO.value = 0; u2.uOn.value = .7; u2.uLamp.value.set((pos[0] + v.pos[0]) / 2, 2.4, (pos[2] + v.pos[2]) / 2);
-    this.dress(a, cell, R, 1); v.ann = [a, this.view(buildGap(), u2, pos, w)]; v.arch = w; }
-  smash(c, r) { const k = c + ',' + r, old = this.views[k], g = this.g, id = old.id;
+    this.dress(a, cell, R, 1); v.ann = [a, this.view(buildGap(R.way, ROOMS[cell.id]), u2, pos, w)]; v.arch = w; }
+  reveal(c, r) { const k = c + ',' + r, old = this.views[k], g = this.g, id = old.id;
     for (const q in this.views) { const v = this.views[q]; if (v.id !== id) continue; const at = v.leaves.map(l => l.t); this.drop(v); (v.ann || []).forEach(a => this.drop(a)); const n = this.addRoom(v.c, v.r); n.leaves.forEach((l, i) => { l.t = at[i]; }); }
-    const v = this.views[k], w = v.arch, [dx, dz] = DV[w], X = v.pos[0] + dx * 4.4, Z = v.pos[2] + dz * 4.4; for (const a of v.ann) { a.u.uReveal.value = 0; a.t0 = this.now + .35; a.u.uOrigin.value.set(X, 1, Z); }
-    this.debris = Array.from({ length: 30 }, (_, i) => { const m = new Build().box(0, -.1, 0, .4, .2, .2, 0xb5765a, { jitter: .18, line: .8 }).mesh(v.u, { shadow: false }), s = Math.random() * 2.4 - 1.2; m.position.set(X + dz * s, .2 + Math.random() * 2.3, Z + dx * s); this.scene.add(m); return { m, v: [-dx * (Math.random() * 2.6 - .6) + (Math.random() - .5), 1 + Math.random() * 2, -dz * (Math.random() * 2.6 - .6) + (Math.random() - .5)], r: Math.random() * 8 - 4 }; }); this.debrisT = 0; this.refresh(); }
+    const v = this.views[k], w = v.arch, [dx, dz] = DV[w], fall = MOVES[ROOMS[id].way] === 'fall', X = v.pos[0] + dx * 4.4, Z = v.pos[2] + dz * 4.4; for (const a of v.ann) { a.u.uReveal.value = 0; a.t0 = this.now + (fall ? .35 : .5); a.u.uOrigin.value.set(X, 1, Z); }
+    if (!fall) { v.ft = 0; this.refresh(); return; } const [[w0, h0, d0, col, leaf], N] = pieces(ROOMS[id].way);
+    this.debris = Array.from({ length: N }, () => { const m = (leaf ? new Build().blob(0, 0, 0, w0, col, { sy: .5, jitter: .3, line: .8 }) : new Build().box(0, -h0 / 2, 0, w0, h0, d0, col, { jitter: .18, line: .8 })).mesh(v.u, { shadow: false }), s = Math.random() * 2.4 - 1.2; m.position.set(X + dz * s, .2 + Math.random() * 2.3, Z + dx * s); this.scene.add(m); return { m, v: [-dx * (Math.random() * 2.6 - .6) + (Math.random() - .5), 1 + Math.random() * 2, -dz * (Math.random() * 2.6 - .6) + (Math.random() - .5)], r: Math.random() * 8 - 4 }; }); this.debrisT = 0; this.refresh(); }
   rubble(dt) { if (!this.debris) return; this.debrisT += dt; for (const b of this.debris) { b.v[1] -= 11 * dt; const p = b.m.position; p.x += b.v[0] * dt; p.y += b.v[1] * dt; p.z += b.v[2] * dt; b.m.rotation.x += b.r * dt; b.m.rotation.y += b.r * dt * .7; if (p.y < .1) { p.y = .1; b.v = [b.v[0] * .5, Math.abs(b.v[1]) > 1 ? -b.v[1] * .25 : 0, b.v[2] * .5]; b.r *= .4; if (this.debrisT > 1) b.m.scale.setScalar(Math.max(.01, 1.9 - this.debrisT)); } } if (this.debrisT > 1.95) { for (const b of this.debris) { this.scene.remove(b.m); dispose(b.m); } this.debris = null; } }
   link(c, r, w, from) { // the short passage between two rooms whose doors meet
     const nc = c + DC[w], nr = r + DR[w], e = edge(c, r, w), g = this.g; if (this.pass[e] || !inside(nc, nr)) return;
@@ -182,8 +172,17 @@ export class World {
         for (const k in s) if (/^(apple|mound)/.test(k)) s[k].visible = !(k[0] === 'a' ? g.d.picked : g.d.dug)[+k.slice(5)]; }
       if (this.road) { this.greatT = Math.min(1, this.greatT + dt * .22); const a = ease(this.greatT) * 1.75; if (this.deep.sub.greatL) { this.deep.sub.greatL.rotation.y = a; this.deep.sub.greatR.rotation.y = -a; } }
     }
+    for (const v of this.near) if (v.sub.front && v.ft !== v.fd) { // fronts that swing, sink or roll up
+      v.ft = Math.min(1, (v.ft ?? 1) + dt * .5); v.fd = v.ft; const m = v.sub.front, q = ease(v.ft), k = MOVES[ROOMS[v.id].way]; m._b ??= [m.rotation.y, m.position.y]; if (v.ft < 1) v.fd = -1;
+      if (k === 'swing') m.rotation.y = m._b[0] + q * SWING; else if (k === 'sink') { m.position.y = m._b[1] - q * 2.75; m.visible = v.ft < 1; } else m.scale.y = 1 - q * .93; }
     this.rubble(dt); this.r.render(this.scene, this.cam);
   }
+  icon(t) { // a picture of a thing, for your pockets
+    if ((this.icons ||= {})[t]) return this.icons[t]; const n = 192, s = new THREE.Scene(), u = roomUniforms(), m = itemBuild(t).mesh(u, { shadow: false }), cam = new THREE.PerspectiveCamera(24, 1, .1, 20), rt = new THREE.WebGLRenderTarget(n, n, { samples: 4 }), box = new THREE.Box3(), res = shared.uRes.value.clone();
+    m.traverse(x => { if (x.isMesh && !x.geometry.isInstancedBufferGeometry) box.expandByObject(x); }); const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, flat = box.max.y < .3; cam.position.set(c.x + r * .9, c.y + r * (flat ? 4.4 : 1.7), c.z + r * (flat ? 2.6 : 4.6)); cam.lookAt(c); cam.updateMatrixWorld();
+    u.uAO.value = 0; u.uH.value = 40; u.uLamp.value.set(c.x + 1, c.y + 2, c.z + 1.6); s.add(m); shared.uRes.value.set(n, n); const col = this.r.getClearColor(new THREE.Color()), al = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.r.setRenderTarget(rt); this.r.clear(); this.r.render(s, cam);
+    const px = new Uint8Array(n * n * 4); this.r.readRenderTargetPixels(rt, 0, 0, n, n, px); this.r.setRenderTarget(null); this.r.setClearColor(col, al); shared.uRes.value.copy(res); dispose(m); rt.dispose();
+    const cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d'), im = x.createImageData(n, n); for (let y = 0; y < n; y++) im.data.set(px.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); x.putImageData(im, 0, 0); return this.icons[t] = cv.toDataURL(); }
   dark(on) { const v = this.here; v.u.uOn.value = on ? .04 : 1; v.o.traverse(m => { if (m.name === 'glow') m.visible = on; }); }
 }
 const ONE = ['roof', 'turrets', 'tower', 'crown', 'grounds', 'lodge', 'lamp', 'deep', 'road'];

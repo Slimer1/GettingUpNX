@@ -1,6 +1,7 @@
 // Rooms, the house's outside, the grounds and the village. Written as if you walk in from the south (+z) and north is -z; the world turns it.
 import { Build, THREE } from './gfx.js';
 import { ROOMS, STREETS, SURVEYORS, NAMED, TOWER, START } from './data.js';
+import { shut, opened, MOVES } from './ways.js';
 import { S, furnish, openBook, letter, candle, plant, chairAt, tree, figure, txt, paper, INK, BRASS, WOOD, DARK, IRON, PAPER, STONE, LEAF, RIBBON, ART } from './furniture.js';
 export const H = 4, HALF = 4.5;
 const PI = Math.PI, DV = [[0, -1], [1, 0], [0, 1], [-1, 0]], RT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -38,7 +39,7 @@ function shell(b, look, open, H = 4, o = {}) {
       if (kd !== 'door' && kd !== 'breach' && !o.free) { for (const s of [-1, 1]) wbox(b, d, s * (hw + .03), lo, .06, top - lo, .9, TRIM, { ...lie, line: .6 }); wbox(b, d, 0, top, hw * 2, .06, .9, TRIM, { ...lie, line: .6 }); wbox(b, d, 0, lo - .1, hw * 2, .1, .9, lo ? TRIM : 0xb0aa98, { ...lie, line: .6 }); }
       if (gl) { const n = Math.round(hw * 2 / .78); for (let i = 1; i < n; i++) wbox(b, d, -hw + i * hw * 2 / n, lo, .05, top - lo, .05, TRIM, { inset: -.15 }); for (const y of [.36, .72]) wbox(b, d, 0, lo + (top - lo) * y, hw * 2, .05, .05, TRIM, { inset: -.15 }); } };
     if (kd === 'door' || kd === 'exit' || kd === 'glassexit') { seg(-HALF, -.75); seg(.75, HALF); solid(-HALF, -.75); solid(.75, HALF); hole(.75, 0, 2.5); if (kd !== 'door' && !o.free) for (const s of [-1, 1]) solid(s > 0 ? .75 : -1, s > 0 ? 1 : -.75, -1.2, -.3); }
-    else if (kd === 'breach') { seg(-HALF, -1.3); seg(1.3, HALF); solid(-HALF, -1.3); solid(1.3, HALF); hole(1.3, 0, 2.6); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const w = .16 + (i * 7 + (s > 0 ? 3 : 0)) % 5 * .06; wbox(b, d, s * (1.3 - w / 2), i * .27, w, .24, .26, BRICK, { inset: -.28, jitter: .16, line: .7 }); } for (let i = 0; i < 7; i++) { const h = .1 + i * 5 % 4 * .06; wbox(b, d, -1 + i * .34, 2.6 - h, .32, h, .26, BRICK, { inset: -.28, jitter: .16, line: .7 }); } for (let i = 0; i < 8; i++) { const [x, z] = at(d, (i % 2 ? 1 : -1) * (.95 + i * .09), .12 + i * 3 % 5 * .1); b.box(x, 0, z, .3, .14, .16, BRICK, { ry: i * 1.3, jitter: .16, line: .7 }); } }
+    else if (kd === 'breach') { seg(-HALF, -1.3); seg(1.3, HALF); solid(-HALF, -1.3); solid(1.3, HALF); hole(1.3, 0, 2.6); if (o.way === 'brick') { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const w = .16 + (i * 7 + (s > 0 ? 3 : 0)) % 5 * .06; wbox(b, d, s * (1.3 - w / 2), i * .27, w, .24, .26, BRICK, { inset: -.28, jitter: .16, line: .7 }); } for (let i = 0; i < 7; i++) { const h = .1 + i * 5 % 4 * .06; wbox(b, d, -1 + i * .34, 2.6 - h, .32, h, .26, BRICK, { inset: -.28, jitter: .16, line: .7 }); } for (let i = 0; i < 8; i++) { const [x, z] = at(d, (i % 2 ? 1 : -1) * (.95 + i * .09), .12 + i * 3 % 5 * .1); b.box(x, 0, z, .3, .14, .16, BRICK, { ry: i * 1.3, jitter: .16, line: .7 }); } } }
     else if (kd === 'arch') { seg(-HALF, -1.3); seg(1.3, HALF); solid(-HALF, -1.3); solid(1.3, HALF); hole(1.3, 0, 2.9); for (const s of [-1, 1]) { solid(s > 0 ? 1.3 : -1.55, s > 0 ? 1.55 : -1.3, -1.2, -.3); wbox(b, d, s * 1.12, 2.5, .4, .4, .3, look.wall, { inset: -.3, line: .7 }); wbox(b, d, s * 1.5, 0, .36, .3, .12, 0xc9c5b4); wbox(b, d, s * 1.5, 2.72, .4, .2, .14, 0xc9c5b4); } wbox(b, d, 0, 2.86, .4, .42, .16, 0xc9c5b4); }
     else { const g = kd === 'glass', hw = g ? 3.6 : 1.15; seg(-HALF, -hw); seg(hw, HALF); solid(-HALF, HALF); hole(hw, g ? .4 : .9, g ? 3.35 : 3, true); } } }
 const BRICK = 0xb5765a;
@@ -46,9 +47,9 @@ function patch(b, d, X) { // an arch, bricked up in a hurry
   for (const s of [-1, 1]) wbox(b, d, s * 1.4, 0, .22, 2.6, .09, 0xc9c5b4); for (let i = -3; i <= 3; i++) wbox(b, d, i * .42, 2.6, .4, i ? .26 : .36, i ? .1 : .15, 0xc9c5b4, { line: .7 }); wbox(b, d, 0, 0, 2.6, 2.6, .05, 0x5a4a42, { line: 0 });
   for (let j = 0; j < 10; j++) for (let i = 0; i < 6; i++) { const w = .46, u = -1.3 + w / 2 + i * w - (j % 2 ? w / 2 : 0), u0 = Math.max(-1.29, u - w / 2 + .015), u1 = Math.min(1.29, u + w / 2 - .015); if (u1 - u0 < .08 || i === 3 && j === 5 || i === 1 && j === 8 || i === 4 && j === 2) continue; wbox(b, d, (u0 + u1) / 2, j * .26 + .012, u1 - u0, .235, .075 + (i * 5 + j * 3) % 4 * .012, BRICK, { jitter: .18, line: .7 }); }
   const cr = [[-.2, 2.5], [.05, 2.1], [-.15, 1.75], [.2, 1.4], [.05, .95], [.35, .6], [.25, .2]]; for (let i = 1; i < cr.length; i++) { const p = at(d, cr[i - 1][0], .13), q = at(d, cr[i][0], .13); b.line(p[0], cr[i - 1][1], p[1], q[0], cr[i][1], q[1], 3); }
-  wact(b, d, 0, 1.35, .1, 1.1, () => X.g.d.hammer ? 'Knock it through' : 'Look at the bricked-up arch', () => X.api.smash()); }
-export function buildGap() { // the few feet between a room and what's behind its arch
-  const b = new Build(); b.box(0, -.1, 5.5, 2.75, .1, 2, 0x8a7a6a); for (const s of [-1, 1]) { for (let j = 0; j < 10; j++) for (let i = 0; i < 4; i++) b.box(s * 1.42, j * .27, 4.78 + i * .5, .24, .255, .485, BRICK, { jitter: .15, line: .6 }); b.solids.push([Math.min(s * 1.3, s * 1.6), 4.5, Math.max(s * 1.3, s * 1.6), 6.5]); } b.box(0, 2.62, 5.5, 3, .12, 2, 0x6a4a3c, { line: 0 }); return b; }
+  wact(b, d, 0, 1.35, .1, 1.1, () => X.g.has('hammer') ? 'Knock it through' : 'Look at the bricked-up arch', () => X.api.way()); }
+export function buildGap(kind, R) { // the few feet between a room and what's behind it
+  const b = new Build(), brick = kind === 'brick'; b.box(0, -.1, 5.5, 2.75, .1, 2, 0x8a7a6a); for (const s of [-1, 1]) { if (brick) for (let j = 0; j < 10; j++) for (let i = 0; i < 4; i++) b.box(s * 1.42, j * .27, 4.78 + i * .5, .24, .255, .485, BRICK, { jitter: .15, line: .6 }); else { b.box(s * 1.42, 0, 5.5, .24, 2.7, 2, R.wall, { line: .6 }); b.box(s * 1.32, 0, 5.5, .08, 1, 2, R.dado, { line: .7 }); b.box(s * 1.31, 1, 5.5, .12, .08, 2, R.dado, { line: .7 }); } b.solids.push([Math.min(s * 1.3, s * 1.6), 4.5, Math.max(s * 1.3, s * 1.6), 6.5]); } b.box(0, 2.62, 5.5, 3, .12, 2, brick ? 0x6a4a3c : R.dado, { line: 0 }); return b; }
 const hang = (b, look, H, y = H - 1.15) => { b.cyl(0, y + .3, 0, .012, H - y - .3, IRON, { seg: 5, line: .5 }); b.cyl(0, y, 0, .24, .3, IRON, { top: .35, seg: 12 }); b.ball(0, y - .02, 0, .13, look.lamp, { glow: 1.1, line: 0 }); };
 const plate = (b, room, u = -1.45) => { const s = STREETS[room.street]; wbox(b, 2, u, 1.6, .62, .24, .02, BRASS); wpic(b, 2, u, 1.72, .56, .19, (x, w, h) => { x.fillStyle = '#b8954a'; x.fillRect(0, 0, w, h); txt(x, `${room.no} ${s.name}`, w / 2, h / 2 + 1, 14, { c: '#2c2110', max: 92 }); }, { inset: .035, res: 420 }); };
 
@@ -89,9 +90,9 @@ function windingStair(b, X) { // round and round a post, up through the ceiling
 
 const xOf = (g, api, cell, R) => ({ g, api, cell, R, H: R.tall || 4 });
 export function buildRoom(X, open) {
-  const b = new Build(), R = ROOMS[X.cell.id], Z = xOf(X.g, X.api, X.cell, R), o = { sky: !!R.open, free: !!R.lodge }; shell(b, R, open, Z.H, o); if (R.street) plate(b, R);
+  const b = new Build(), R = ROOMS[X.cell.id], Z = xOf(X.g, X.api, X.cell, R), o = { sky: !!R.open, free: !!R.lodge, way: R.way }; shell(b, R, open, Z.H, o); if (R.street) plate(b, R);
   if (R.id === 'hall') hall(b, Z); else if (R.id === 'stair') windingStair(b, Z); else { if (!R.open && !/bells|ballroom/.test(R.stuff.join())) hang(b, R, 4); furnish(b, Z, open.map(k => k === 'glassexit' ? 'exit' : k)); }
-  open.forEach((k, d) => { if (k === 'weak') patch(b, d, X); });
+  open.forEach((k, d) => { if (k === 'weak') R.way === 'brick' ? patch(b, d, X) : shut(b, d, Z); else if (k === 'breach' && R.annex && R.way !== 'brick') opened(b, d, Z); });
   if (R.lodge) { b.prism(0, 4.1, 0, 10.4, 2.6, 10.4, 0x6a4a40); b.box(2.6, 5, -2, .9, 2.4, .9, 0x9a7a66); for (const s of [-1, 1]) { b.box(s * 2.9, 1.2, 4.83, 1.2, 1.5, .06, 0x2f474f); b.box(s * 2.9, 1.1, 4.86, 1.5, .1, .16, TRIM); b.box(s * 2.9, 1.2, 4.87, .05, 1.5, .03, TRIM); b.box(s * 2.9, 1.9, 4.87, 1.2, .05, .03, TRIM); } b.box(0, 2.6, 4.95, 2.2, .1, .5, WOOD); }
   b.missed = Z.missed; return b; }
 export const openOf = (R, k = 0, seen = () => true, grow = 'weak') => [0, 1, 2, 3].map(d => { const o = R.out.filter(x => x.d === d).map(x => x.k); return R.doors.includes(d) ? (seen((d + k) % 4) ? 'door' : 'window') : o.includes('exit') ? (o.includes('glass') ? 'glassexit' : 'exit') : o[0] || (d === R.grow ? grow : 'wall'); });
