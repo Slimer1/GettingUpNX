@@ -20,7 +20,7 @@ export function heightAt(x, z) {
   const a = H[j * N + i], b = H[(j + 1) * N + i], c = H[(j + 1) * N + i + 1], d = H[j * N + i + 1];
   return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
 }
-export const W = { trees: [], rocks: [], bushes: [] };
+export const W = { trees: [], rocks: [], bushes: [], keep: [], cave: 0, stony: null }; // keep: old places nobody may build on; cave: how deep underground you are, 0 to 1; stony: where the ground is bare rock
 let ground, stumpM, rockM, bushM, berryM, sky, water; const grass = [];
 const m4 = new T.Matrix4(), col = new T.Color();
 
@@ -37,7 +37,7 @@ export function initWorld(scene, low) {
   plant(scene, low); initSky(scene);
 }
 const waterT = { value: 0 };
-const DIRT = new T.Color(0.5, 0.36, 0.2), CRAG = new T.Color(0.42, 0.4, 0.36), hAt = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
+const DIRT = new T.Color(0.5, 0.36, 0.2), CRAG = new T.Color(0.42, 0.4, 0.36), CAVE = new T.Color(0.3, 0.28, 0.26), hAt = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)];
 function paint(i0, i1, j0, j1) { // shape and colour this patch of the ground from the height map
   const p = ground.geometry.attributes.position, c = ground.geometry.attributes.color, nm = ground.geometry.attributes.normal;
   for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) {
@@ -46,9 +46,18 @@ function paint(i0, i1, j0, j1) { // shape and colour this patch of the ground fr
     col.setRGB(0.25 + n * 0.16, 0.42 + n * 0.1, 0.12 + n * 0.05);
     const dirt = Math.max(1 - smooth(2, 8.5, Math.hypot(x - 3, z) + n2 * 3), x > 2 ? 1 - smooth(0.8, 3, Math.abs(z - roadZ(x)) + n2) : 0, smooth(-0.55, -1.1, h));
     col.lerp(DIRT, dirt * 0.85); const sl = (Math.abs(dx) + Math.abs(dz)) / 2;
-    col.lerp(CRAG, smooth(1.7, 3.4, sl)); c.setXYZ(i, col.r, col.g, col.b);
+    col.lerp(CRAG, smooth(1.7, 3.4, sl)); const st = W.stony?.(x, z) || 0; if (st) col.lerp(CAVE, st); c.setXYZ(i, col.r, col.g, col.b);
   }
   p.needsUpdate = c.needsUpdate = nm.needsUpdate = true;
+}
+// Dig: `f` gives the new height of a point from its place and its old height, inside the square x0..x1, z0..z1.
+export function dig(x0, x1, z0, z1, f) {
+  const i0 = ix(x0), i1 = ix(x1), j0 = ix(z0), j1 = ix(z1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) H[j * N + i] = f(i * CELL - SIZE / 2, j * CELL - SIZE / 2, H[j * N + i]);
+  paint(Math.max(0, i0 - 1), Math.min(N - 1, i1 + 1), Math.max(0, j0 - 1), Math.min(N - 1, j1 + 1));
+}
+export function clearTrees(ok) { for (const t of W.trees) if (!(t.state === 2 && t.gone) && ok(t.x, t.z)) { t.state = 2; t.gone = 1; t.fall = 0; drawTree(t); } for (const r of W.rocks) if (r.left > 0 && ok(r.x, r.z)) { r.left = 0; drawRock(r); } for (const b of W.bushes) if (!b.gone && ok(b.x, b.z)) { b.gone = 1; drawBush(b); } }
+export function greatTree(scene, x, z, k) { // one enormous oak
+  const m = new T.InstancedMesh(treeNear[1], swayMat(0.0045, { side: T.DoubleSide }, true), 1); m.setMatrixAt(0, mat4(m4, x, heightAt(x, z) - 0.2, z, 0, 0.6, 0, k, k * 0.92, k)); m.setColorAt(0, col.setRGB(1.05, 0.98, 0.9)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m;
 }
 // Level the ground under a building and clear the grass there. Returns the floor height.
 export function levelFor(x, z, hw, hd, y) {
@@ -143,7 +152,7 @@ vec2 g=floor(v.xz/(v.y+1.2)*170.);c+=step(.9965,h(g))*nt*(1.-k)*smoothstep(.02,.
   hemi = new T.HemisphereLight(0xffffff, 0x7a6a45, 1); scene.add(hemi); fog = scene.fog = new T.Fog(0xffffff, 55, 400);
 }
 export function setShadow(size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-const C = (r, g, b) => new T.Color(r, g, b), dayT = C(0.13, 0.34, 0.72), dayH = C(0.62, 0.76, 0.86), duskT = C(0.16, 0.2, 0.42), duskH = C(1, 0.56, 0.3), nT = C(0.008, 0.014, 0.045), nH = C(0.035, 0.055, 0.12);
+const DEEP = new T.Color(0.05, 0.055, 0.075), C = (r, g, b) => new T.Color(r, g, b), dayT = C(0.13, 0.34, 0.72), dayH = C(0.62, 0.76, 0.86), duskT = C(0.16, 0.2, 0.42), duskH = C(1, 0.56, 0.3), nT = C(0.008, 0.014, 0.045), nH = C(0.035, 0.055, 0.12);
 export function updateSky(hour, eye, time) {
   const a = (hour - 6) / 12 * Math.PI; sunDir.set(Math.cos(a) * 0.85, Math.sin(a), 0.42).normalize();
   const up = sunDir.y, day = smooth(-0.02, 0.35, up), nt = smooth(0.02, -0.2, up);
@@ -152,5 +161,6 @@ export function updateSky(hour, eye, time) {
   const moon = up < -0.04, dir = moon ? sunDir.clone().negate() : sunDir;
   sun.color.copy(moon ? C(0.5, 0.65, 1) : C(1, 0.62, 0.34).lerp(C(1, 0.94, 0.82), day)); sun.intensity = moon ? 0.75 * smooth(-0.04, -0.25, up) : 3.6 * smooth(-0.04, 0.2, up);
   const g = 4; sun.target.position.set(Math.round(eye.x / g) * g, eye.y - 1.6, Math.round(eye.z / g) * g); sun.position.copy(sun.target.position).addScaledVector(dir, 90);
-  hemi.color.copy(skyU.hor.value).lerp(skyU.top.value, 0.35); hemi.intensity = lerp(1.9, 3.6, nt); return nt;
+  hemi.color.copy(skyU.hor.value).lerp(skyU.top.value, 0.35); hemi.intensity = lerp(1.9, 3.6, nt);
+  const k = W.cave; if (k > 0) { sun.intensity *= 1 - k; hemi.intensity = lerp(hemi.intensity, 0.62, k); hemi.color.lerp(DEEP, k); fog.color.lerp(DEEP, k * 0.97); fog.near = lerp(55, 7, k); fog.far = lerp(400, 62, k); } else { fog.near = 55; fog.far = 400; } return nt;
 }

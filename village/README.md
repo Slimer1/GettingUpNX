@@ -47,6 +47,17 @@ Every trade has its own workplace. Besides the sawmill, quarry, farm, brickworks
 | Bath house | none | Everyone is happier while there are 10 water a day for it |
 | Library | none | You and everyone else learn a fifth faster |
 
+People have voices, and each of the sixty has their own stories to tell. They stop to talk to each other, greet you as you pass, and ask favours: find a lost thing or a
+stray animal, take a message, bring crystals, build something, or look for a place out in the valley. Favours pay coins and are kept in the journal (J).
+
+There are nine places to find: three caves under the hills, a wreck, a great oak, a ring of singing stones, and three ruins you can restore.
+
+| Ruin | Can be restored from | Coins | What it does |
+| --- | --- | --- | --- |
+| Watchtower | hamlet | 60 | New people arrive about twice as often |
+| Abbey | village | 120 | Everyone is happier and learns a tenth faster |
+| Castle | town | 300 | Everyone is happier, and homes earn a tenth more rent |
+
 Benches, trees, gardens, fountains, lanterns and the founder's statue make everyone a little happier too.
 
 ## Running it
@@ -76,6 +87,11 @@ Then open <http://localhost:8000>. There is no build step. three.js is included 
 | `js/world.js` | The valley: ground, lake, trees, boulders, sky, day and night |
 | `js/scene.js` | Drawing people, goods, piles, building outlines, chips and the camp |
 | `js/ui.js` | The goal box, build book, people list and pause screen |
+| `js/places.js` | The caves, ruins, wreck, oak and stones: where they are, what is in them, treasure and crystals |
+| `js/quests.js` | The favours people ask, and following one to its end |
+| `js/voices.js` | What everybody says and how they sound. **Change people's lines here** |
+| `js/wild.js` | Birds, deer, rabbits, foxes, squirrels, dogs, cats, bats, butterflies and fireflies |
+| `js/ambient.js` | Background sound: birdsong, footsteps, bells, the town at work |
 | `js/gfx.js`, `js/audio.js` | Textures and sounds, all made in code |
 
 Numbers worth knowing: a tree takes 6 hits and gives 3 logs, a log gives 4 planks (`act` in `main.js`), carrying limits

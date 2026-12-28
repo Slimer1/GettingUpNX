@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>First Timber</title>
-<meta name="claude:search" content="A 3D first-person village building game that runs in the browser. You start alone with a tent, an axe and a workbench, fell trees, saw logs into planks and nail together a cabin piece by piece. You rent homes to people, who take jobs and get better at them, and you earn coins at timing-based daily work. The camp grows into a village and then a city. Like a survival crafting game crossed with a settlement builder, in a sunny low-poly valley.">
+<meta name="claude:search" content="A 3D first-person village building game that runs in the browser. You start alone with a tent, an axe and a workbench, fell trees, saw logs into planks and nail together a cabin piece by piece. You rent homes to people, who take jobs and get better at them, and you earn coins at timing-based daily work. The camp grows into a village and then a city. People talk with voices of their own and ask favours that send you to caves, a wreck, standing stones and ruins you can restore, up to a whole castle. Like a survival crafting game crossed with a settlement builder, in a sunny low-poly valley.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <canvas id="view" aria-label="The valley"></canvas>
-<div id="hud" hidden>
+<div id="hud" hidden><div id="says"></div>
   <div id="place"></div><div id="stock"></div><div id="goal"></div><div id="toasts" aria-live="polite"></div>
   <div id="cross"></div><div id="mark" hidden></div><div id="prompt"></div><div id="bar"><i></i></div><div id="carry" hidden></div><div id="xp"></div><div id="gig" hidden><div id="gigHead"></div><div id="gigBar"><div id="zone"></div><div id="needle"></div></div><div id="gigNote"></div><div id="gigSkill"></div></div><div id="stick" hidden><i></i></div>
-  <nav><button id="bBuild">Build<kbd>B</kbd></button><button id="bPeople">People<kbd>P</kbd></button><button id="bSkills">Skills<kbd>K</kbd></button><button id="bPause">Pause</button></nav>
+  <nav><button id="bBuild">Build<kbd>B</kbd></button><button id="bPeople">People<kbd>P</kbd></button><button id="bJournal">Journal<kbd>J</kbd></button><button id="bSkills">Skills<kbd>K</kbd></button><button id="bPause">Pause</button></nav>
   <div id="pads"><button id="bDrop" hidden>Drop</button><button id="bPull" hidden>Undo</button><button id="bUp" hidden>Improve</button><button id="bStop" hidden>Stop</button><button id="bJump">Jump</button><button id="bUse">Use</button><button id="bHit">Hit</button></div>
   <div id="planBtns" hidden><button id="bTurn">Turn</button><button id="bCancel">Cancel</button></div>
 </div>

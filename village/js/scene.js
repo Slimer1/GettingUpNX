@@ -8,6 +8,9 @@ import { REST, Folk, bodyGeometry, henBody, henHead, henLegs, henComb } from './
 import { rng, clamp, lerp, smooth } from './util.js';
 
 const im = {}, root = new T.Matrix4(), loc = new T.Matrix4(), out = new T.Matrix4(), col = new T.Color(), white = new T.Color(1, 1, 1);
+export const drawers = [], im2 = im; // other files add their own things to draw here
+export const kind = (scene, k, geo, mat, n, shadow = true) => { im[k] = new Imm(scene, geo, mat, n, shadow); };
+export const lamp = (i, x, y, z, c, power) => { const l = lights[i]; l.color.setHex(c); l.position.set(x, y, z); l.intensity = power; };
 let lights = [], fire, chips = [], tentMesh, tentUp = true, tentCol; const tentBits = [];
 export function initScene(scene) {
   for (const [k, n] of Object.entries({ plank: 2600, bark: 1100, stone: 800, brick: 1600, cloth: 300, metal: 500, leaf: 200 })) im[k] = new Imm(scene, k === 'bark' ? logGeo : k === 'stone' ? GEO.rock : boxGeo, k === 'stone' ? M.rock : M[k], n);
@@ -182,6 +185,7 @@ function person(v, dt) {
   const L = v.look, t = v.t, k = v.anim, top = JOBC[v.job] || L.cloth, tool = {}; let p = pose(v, t, tool);
   const key = k + (v.carry ? v.carry.r : ''); if (v.poseKey !== key) { v.poseKey = key; v.poseFrom = v.poseNow; v.poseT = 0; } v.poseT += dt; const m = v.poseFrom ? ease(Math.min(1, v.poseT / 0.28)) : 1; if (m < 1) p = mix(v.poseFrom, p, m); v.poseNow = p; if (m < 0.8) tool.head = tool.saw = null;
   mat4(root, v.x, floorAt(v.x, v.z), v.z, 0, v.ang, 0, L.h * L.w, L.h, L.h * L.w);
+  { const q = G.playerAt, dx = q ? q.x - v.x : 99, dz = q ? q.z - v.z : 99, d = Math.hypot(dx, dz); let to = 0; if (d < 4.5 && !tool.head && !v.partner && k !== 'eat') { const a = Math.atan2(dx, dz) - v.ang, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(w) < 1.7) { to = 1; v.heedAt = (v.heedAt || 0) + (clamp(w, -1.1, 1.1) - (v.heedAt || 0)) * Math.min(1, dt * 6); } } v.heed = (v.heed || 0) + (to - (v.heed || 0)) * Math.min(1, dt * 4); } // people look at you as you go by
   const [lean, twist, sink, nod, look, sway] = p, [pitchL, pitchR, pelvis, hipRoll, roll] = p.slice(18), cr = Math.cos(roll), sr = Math.sin(roll), cp = Math.cos(pelvis), sp = Math.sin(pelvis), hipY = 0.88 - sink, cs = Math.cos(lean), sn = Math.sin(lean), ct = Math.cos(twist), st = Math.sin(twist), hx = sway, up = (x0, y0, z) => { const x = x0 * cr - y0 * sr, y = x0 * sr + y0 * cr, X = x * ct + z * st, Z = -x * st + z * ct; return [hx + X, hipY + y * cs - Z * sn, y * sn + Z * cs]; };
   // the skeleton, and the one skin that follows it
   RIG[0].makeRotationFromEuler(eul.set(lean * 0.3, k === 'walk' ? pelvis : twist * 0.3, hipRoll, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]); RIG[1].makeRotationFromEuler(eul.set(lean, twist, roll, 'XYZ')).setPosition(hx, hipY, 0).multiply(OFF[0]);
@@ -193,7 +197,7 @@ function person(v, dt) {
     const sh = up(s * 0.205, 0.495, 0), grip = [p[i], p[i + 1], p[i + 2]], pole = k === 'walk' && !v.carry ? [s * 0.3, -0.25, -1] : [s * 0.55, -0.8, -0.55], el = joint(sh, grip, 0.27, 0.325, ...pole); frame(RIG[j], sh, el, pole, -1).multiply(OFF[j]); frame(RIG[j + 1], el, grip, pole, -1).multiply(OFF[j + 1]);
   }
   // neck and head
-  const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; const mood = clamp((v.mood - 45) / 45, -1, 1), beat = t + v.seed % 97, b = beat * 0.29 % 1, blink = Math.max(b < 0.045 ? Math.sin(b / 0.045 * Math.PI) : 0, v.hungry ? 0.25 : 0), glance = Math.floor(beat * 0.7), rnd = q => Math.abs(Math.sin(glance * 12.99 + q) * 43758.5) % 1 - 0.5, talk = k === 'wave' || k === 'teach' ? Math.max(0, Math.sin(t * 9) * Math.sin(t * 3.7 + 1)) : k === 'eat' ? 0.35 + 0.35 * Math.sin(t * 8) : 0;
+  const hd = up(0, 0.8, 0.02), a = lean * 0.45 + nod, hy = look * (1 - (v.heed || 0)) + (v.heedAt || 0) * (v.heed || 0) + twist * 0.3, cy = Math.cos(hy), sy = Math.sin(hy), ca = Math.cos(a), sa = Math.sin(a), on = (x, y, z) => { const Y = y * ca - z * sa, Z = y * sa + z * ca; return [hd[0] + x * cy + Z * sy, hd[1] + Y, hd[2] - x * sy + Z * cy]; }; const mood = clamp((v.mood - 45) / 45, -1, 1), beat = t + v.seed % 97, b = beat * 0.29 % 1, blink = Math.max(b < 0.045 ? Math.sin(b / 0.045 * Math.PI) : 0, v.hungry ? 0.25 : 0), glance = Math.floor(beat * 0.7), rnd = q => Math.abs(Math.sin(glance * 12.99 + q) * 43758.5) % 1 - 0.5, talk = v.speak > performance.now() ? Math.max(0.12, 0.5 + 0.5 * Math.sin(performance.now() * 0.017) * Math.sin(performance.now() * 0.0071 + 1)) : k === 'teach' || k === 'wave' && !v.partner ? Math.max(0, Math.sin(t * 9) * Math.sin(t * 3.7 + 1)) : k === 'eat' ? 0.35 + 0.35 * Math.sin(t * 8) : 0;
   RIG[2].makeRotationFromEuler(eul.set(a, hy, 0, 'YXZ')).setPosition(...hd).multiply(OFF[2]); const pal = v.pal?.top === top ? v.pal : v.pal = Object.assign([L.skin, top, L.legs, 0x33251b, L.hair, 0xf2ede4, L.iris, 0x3a2a1c, 0xc8a040].map(c => new T.Color(c)), { top });
   { const far = Math.hypot(v.x - eyeAt.x, v.z - eyeAt.z); (far < 6 ? folk : far < 16 ? folkFar : folkTiny).push(root, RIG, pal, [L.skirt ? 1 : 0, L.crown, L.back, L.beard, blink, mood * 0.9 + (k === 'wave' ? 0.3 : 0), talk, HATS[v.job] ? 1 : 0, rnd(1) * 0.35, rnd(5) * 0.16 - 0.03, mood * 0.3, mood < 0 ? mood : 0, ...L.face]); }
   if (HATS[v.job]) P('on' + v.job, ...on(0, 0.004, -0.018), a, hy, 0, 1 + L.face[0] * 0.05, 1, 1, L.own);
@@ -213,7 +217,8 @@ function person(v, dt) {
   if (tool.book) { P('cloth', p[6] + 0.02, p[7] + 0.09, p[8] + 0.06, -0.9, 0, 0, 0.3, 0.2, 0.05, 0x8c2f2a); P('cloth', p[6] + 0.02, p[7] + 0.1, p[8] + 0.04, -0.9, 0, 0, 0.27, 0.18, 0.05, 0xf4f0e4); }
   if (tool.seed !== undefined) { P('basket', -0.16, 0.98, 0.3, 0, 0, 0, 0.3, 0.16, 0.24, 0xc8a064); if (tool.seed > 0.4) for (let i = 0; i < 6; i++) P('chip', 0.3 + (i % 3) * 0.12, 1.0 - tool.seed * 0.4 - i * 0.05, 0.5 + (i % 2) * 0.14, i, i, 0, 0.025, 0.025, 0.025, 0xe0bc58); }
   if (tool.rod) { bone('plank', [0.02, 0.98, 0.26], [0.16, 2.0, 1.9], 0.03, 0.03); P('cloth', 0.16, 1.0, 1.9, 0, 0, 0, 0.01, 2, 0.01); }
-  if (v.wish) { const b = 2.15 + Math.sin(t * 2.5) * 0.05; P('chip', 0, b + 0.2, 0, 0, t, 0, 0.09, 0.26, 0.09, 0xffc21a); P('chip', 0, b - 0.04, 0, 0, t, 0, 0.09, 0.09, 0.09, 0xffc21a); }
+  if (v.done || v.offer) { const b = 2.2 + Math.sin(t * 2.2) * 0.05, c = v.done ? 0x59c25a : 0x4fb4ff; for (let i = 0; i < 3; i++) P('chip', Math.cos(t * 1.4 + i * 2.1) * 0.05, b + 0.08, Math.sin(t * 1.4 + i * 2.1) * 0.05, 0.6, t * 1.4 + i, 0.785, 0.15, 0.15, 0.05, c); } // something to ask you, or something to thank you for
+  else if (v.wish) { const b = 2.15 + Math.sin(t * 2.5) * 0.05; P('chip', 0, b + 0.2, 0, 0, t, 0, 0.09, 0.26, 0.09, 0xffc21a); P('chip', 0, b - 0.04, 0, 0, t, 0, 0.09, 0.09, 0.09, 0xffc21a); }
   if (v.cart) { // a two-wheeled handcart, pushed by its shafts
     for (const e of [-1, 1]) { P('plank', e * 0.27, 0.8, 0.72, 0.16, Q, 0, 0.05, 0.05, 1.0, 0x9a6a40); P('plank', e * 0.27, 0.8, 0.72, 0, 0, 0, 0.055, 0.055, 0.9, 0x9a6a40); P('ring', e * 0.56, 0.36, 1.5, 0, 0, Q, 0.76, 0.9, 0.76, 0x6a4a30); P('cyl', e * 0.56, 0.36, 1.5, 0, 0, Q, 0.14, 0.12, 0.14, 0x4a3422); for (let i = 0; i < 4; i++) P('plank', e * 0.56, 0.36, 1.5, v.phase * 0.7 + i * 0.785, 0, 0, 0.035, 0.68, 0.045, 0x8a5e38); P('plank', e * 0.44, 0.88, 1.5, 0, 0, 0, 0.04, 0.2, 1.3, 0xb88a58); }
     for (let i = 0; i < 4; i++) P('plank', -0.33 + i * 0.22, 0.74, 1.5, 0, 0, 0, 0.21, 0.05, 1.3, 0xc89a64); P('plank', 0, 0.88, 2.13, 0, 0, 0, 0.88, 0.2, 0.04, 0xb88a58); P('plank', 0, 0.36, 1.5, 0, 0, 0, 1.12, 0.06, 0.06, 0x6a4a30); P('plank', 0, 0.55, 1.5, 0, 0, 0, 0.7, 0.34, 0.08, 0x8a5e38);
@@ -256,7 +261,7 @@ function works(time, eye) {
 }
 const JOBS_IN = ['bakery', 'loom', 'school', 'pottery', 'apothecary', 'library', 'chapel', 'bathhouse']; // people work in here all day, so there is always a light on
 export function drawScene(dt, time, eye) {
-  if (tentUp === !!manor()) pitchTent(!tentUp);
+  for (const l of lights) l.color.setHex(0xffa64d); if (tentUp === !!manor()) pitchTent(!tentUp);
   eyeAt.x = eye.x; eyeAt.z = eye.z; piles(); for (const v of G.people) person(v, dt); folk.end(); folkFar.end(); folkTiny.end(); works(time, eye);
   for (const c of chips) { c.t -= dt; c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += dt * 8; const g = heightAt(c.x, c.z) + 0.03; if (c.y < g) { c.y = g; c.vx = c.vz = c.vy = 0; } im.chip.push(mat4(out, c.x, c.y, c.z, c.a, c.a, 0, c.s, c.s * 0.4, c.s * 1.6), col.setHex(c.c)); } chips = chips.filter(c => c.t > 0);
   const fy = heightAt(FIRE.x, FIRE.z); for (let i = 0; i < 5; i++) { const f = 0.75 + Math.sin(time * (7 + i * 1.7) + i) * 0.25; im.flame.push(mat4(out, FIRE.x + Math.sin(i * 2.4) * 0.14, fy + 0.2 + f * 0.3, FIRE.z + Math.cos(i * 2.4) * 0.14, 0, i, Math.sin(time * 3 + i) * 0.1, 0.34, f * 0.75, 0.34), col.setHex([0xff7a1a, 0xffb52e, 0xff5a10][i % 3])); }
@@ -266,5 +271,6 @@ export function drawScene(dt, time, eye) {
   // indoors, the better the building the brighter the room, by day as well
   const room = G.buildings.find(b => { if (!b.done || b.lv < 2 && !JOBS_IN.includes(b.type) && !BP[b.type].as || !(BP[b.type].cap || BP[b.type].own || indoor(b.type))) return false; const [w, d] = dims(b.type, b.r); return Math.abs(b.x - eye.x) < w && Math.abs(b.z - eye.z) < d; });
   if (room) { if (BP[room.type].own || room.type === 'townhouse' || room.type === 'hall' || BP[room.type].w > 11) lights[1].position.set(eye.x, eye.y + 0.7, eye.z); else lights[1].position.set(room.x, room.y + 2.2, room.z); lights[1].intensity = Math.max(lights[1].intensity, 3 + Math.min(10, grade(room)) * 1.5); }
+  for (const f of drawers) f(dt, time, eye, room);
   for (const k in im) im[k].end();
 }
