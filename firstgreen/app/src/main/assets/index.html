@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Firstgreen</title>
+<meta name="claude:search" content="Firstgreen is an incremental terraforming game. Tap a frozen planet to add heat and oxygen, buy machines, and plant lichen, moss, ferns and trees until the world turns green. A shaded, turning globe thaws and grows above a pale lichen-coloured shop panel. An idle clicker about planets and plants.">
+<meta name="theme-color" content="#10202B">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <section id="sky" aria-label="Planet">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <canvas id="globe" aria-hidden="true"></canvas>
+    <canvas id="over" tabindex="0" role="button" aria-label="Tap the planet"></canvas>
+    <header>
+      <div id="who"><h1 id="world"></h1><p id="trait"></p></div>
+      <nav>
+        <button id="b-perks" aria-label="Blooms"><svg><use href="#i-bloom"/></svg><b id="blooms">0</b></button>
+        <button id="b-worlds" aria-label="Worlds"><svg><use href="#i-worlds"/></svg></button>
+        <button id="b-set" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+      </nav>
+    </header>
+    <p id="hint"></p>
+  </section>
+
+  <section id="ground">
+    <div id="tabs" role="tablist"></div>
+    <div id="purse">
+      <p><strong id="seeds">0</strong> <span>seeds</span> <em id="rate"></em></p>
+      <button id="keeper" aria-pressed="false" hidden>Auto</button>
+      <div id="amount" role="group" aria-label="How many to buy"></div>
+    </div>
+    <div id="shop"></div>
+  </section>
+</main>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div id="sheet-in">
+    <div id="sheet-top"><h2 id="sheet-title"></h2><button id="sheet-x" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<div id="icons" hidden></div>
+<script src="js/core.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/planet.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
