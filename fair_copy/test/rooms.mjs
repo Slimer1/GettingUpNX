@@ -1,0 +1,15 @@
+// Every room, every way round: does all its furniture fit, can you walk to every door, and can you reach everything in it?
+import assert from 'node:assert/strict'; import { ROOMS, DECK, LODGES } from '../src/data.js'; import { buildRoom, openOf, buildBay, buildGrounds, buildLamp, buildRegister, buildRoof, buildTower, buildCrown, buildPlot, buildVillage } from '../src/rooms.js'; import { Game, doorsOf } from '../src/rules.js';
+const api = new Proxy({}, { get: () => () => {} }), g = new Game(), missed = {}, bad = [], D = [[0, -1], [1, 0], [0, 1], [-1, 0]], Rr = .3, N = 90, S = .1; let tris = 0, big = ['', 0];
+for (const R of Object.values(ROOMS)) for (const inner of [true, false]) {
+  const open = openOf(R, 0, d => inner || d === 2), b = buildRoom({ g, api, cell: { id: R.id, k: 0, items: [] } }, open), t = b.P.length / 9; tris += t; if (t > big[1]) big = [R.id, t]; for (const m of b.missed || []) (missed[m] ||= new Set()).add(R.id);
+  const free = (x, z) => Math.abs(x) < 4.5 && Math.abs(z) < 4.5 && !b.solids.some(([a, c, e, f]) => { const px = Math.max(a, Math.min(e, x)), pz = Math.max(c, Math.min(f, z)); return Math.hypot(x - px, z - pz) < Rr; });
+  const seen = new Uint8Array(N * N), at = i => -4.45 + i * S, q = []; const start = [45, 82]; if (!free(at(45), at(82))) bad.push(`${R.id}: can't stand inside the way in`); q.push(start); seen[start[0] + start[1] * N] = 1;
+  while (q.length) { const [i, j] = q.pop(); for (const [a, c] of D) { const x = i + a, z = j + c; if (x < 0 || z < 0 || x >= N || z >= N || seen[x + z * N] || !free(at(x), at(z))) continue; seen[x + z * N] = 1; q.push([x, z]); } }
+  const near = (x, z, r) => { for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (seen[i + j * N] && Math.hypot(at(i) - x, at(j) - z) < r) return true; return false; };
+  open.forEach((k, d) => { if (/door|exit/.test(k) && !near(D[d][0] * 3.9, D[d][1] * 3.9, .25)) bad.push(`${R.id}: door ${d} blocked`); });
+  for (const a of b.acts) { const r = (a.far || 3.1) - .5; if (!near(a.p.x, a.p.z, Math.sqrt(Math.max(.2, r * r - (1.62 - a.p.y) ** 2)))) bad.push(`${R.id}: can't reach ${typeof a.label === 'string' ? a.label : 'something'}`); }
+  R.items.forEach((_, i) => { const s = b.spots[i]; if (!s) bad.push(`${R.id}: nowhere to put item ${i + 1}`); else if (!near(s[0], s[2], 2.3)) bad.push(`${R.id}: item ${i + 1} out of reach`); }); }
+for (const k of ['blind', 'window', 'glass', 'exit', 'front']) buildBay(k); const X = { g, api }, sz = {}; for (const [n, b] of Object.entries({ grounds: buildGrounds(X), lamp: buildLamp(X), register: buildRegister(X), roof: buildRoof(), tower: buildTower(), crown: buildCrown(true), plot: buildPlot(X), village: buildVillage(X) })) sz[n] = Math.round(b.P.length / 9) + '/' + b.W.length;
+console.log('left out for want of space:', Object.entries(missed).map(([k, v]) => `${k} (${[...v].join(' ')})`).join(', ') || 'nothing'); console.log('triangles: average', Math.round(tris / Object.keys(ROOMS).length / 2), 'most', big.join(' '), sz);
+if (bad.length) { console.log(bad.join('\n')); process.exit(1); } console.log('rooms ok');

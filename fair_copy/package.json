@@ -1,0 +1,10 @@
+{
+  "name": "fair-copy",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node test/rules.mjs && node test/rooms.mjs && node test/play.mjs"
+  }
+}

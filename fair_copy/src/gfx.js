@@ -4,8 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 export { THREE };
 
 export const shared = {
-  uTime: { value: 0 }, uWater: { value: -5 }, uFog: { value: new THREE.Color(0xd3e0df) }, uSun: { value: 1 },
-  uRes: { value: new THREE.Vector2(1, 1) }, uFogFar: { value: 60 },
+  uTime: { value: 0 }, uFog: { value: new THREE.Color(0xdfe4dc) }, uSun: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
 };
 const NOISE = `
 float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -15,13 +14,13 @@ float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 
 export function roomUniforms(lamp = 0xffd9a0) {
   return { ...shared, uReveal: { value: 99 }, uOrigin: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, 3.4, 0) },
-    uLampCol: { value: new THREE.Color(lamp) }, uOn: { value: 1 }, uAO: { value: 1 }, uH: { value: 4 }, uDir: { value: 0 } };
+    uLampCol: { value: new THREE.Color(lamp) }, uOn: { value: 1 }, uAO: { value: 1 }, uH: { value: 4 }, uDir: { value: 0 }, uFogFar: { value: 80 }, uPat: { value: 0 }, uAcc: { value: new THREE.Color(0) } };
 }
 const VERT = `
 attribute float aE; varying vec3 vW,vN,vL,vC; varying float vE; varying vec2 vUv;
 void main(){vL=position;vC=color;vE=aE;vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `
-uniform float uTime,uWater,uReveal,uOn,uAO,uH,uSun,uFogFar,uDir;uniform vec3 uFog,uOrigin,uLamp,uLampCol;
+uniform float uTime,uReveal,uOn,uAO,uH,uSun,uFogFar,uDir,uPat;uniform vec3 uAcc,uFog,uOrigin,uLamp,uLampCol;
 varying vec3 vW,vN,vL,vC;varying float vE;varying vec2 vUv;
 #ifdef MAP
 uniform sampler2D map;
@@ -33,7 +32,17 @@ void main(){
  #ifdef MAP
  vec4 tx=texture2D(map,vUv);if(tx.a<.05)discard;base=tx.rgb;
  #endif
- float n1=noise(vW*1.3),n2=noise(vW*6.),n3=noise(vW*38.);
+ // printed wallpaper, on the flat of the walls only
+ if(uPat>.5&&vL.y>1.18&&vL.y<uH-.33&&abs(N.y)<.3&&max(abs(vL.x),abs(vL.z))>4.44&&max(abs(vL.x),abs(vL.z))<4.6){
+  vec2 q=vec2(abs(vN.x)>.5?vL.z:vL.x,vL.y);if(abs(vL.x)>4.44&&abs(vL.z)<4.44)q.x=vL.z;else if(abs(vL.z)>4.44&&abs(vL.x)<4.44)q.x=vL.x;float m=0.;
+  if(uPat<1.5){float s=abs(fract(q.x*2.)-.5);m=smoothstep(.2,.17,s)*.55+smoothstep(.03,.015,abs(s-.27))*.8;}
+  else if(uPat<2.5){vec2 g=fract(vec2(q.x+q.y,q.x-q.y)*1.25);m=smoothstep(.05,.02,min(min(g.x,1.-g.x),min(g.y,1.-g.y)))*.7+smoothstep(.12,.09,length(g-.5));}
+  else if(uPat<3.5){vec2 c=q*2.2;c.x+=.5*mod(floor(c.y),2.);vec2 g=fract(c)-.5;float a=atan(g.y,g.x);m=smoothstep(.02,-.02,length(g)-.12-.07*cos(a*5.));m+=smoothstep(.025,.01,abs(g.x+.08*sin(g.y*9.)))*step(g.y,-.1)*.7;}
+  else if(uPat<4.5){vec2 c=q*vec2(1.6,3.6);c.x+=.5*mod(floor(c.y),2.);vec2 g=fract(c);m=(smoothstep(.05,.02,min(g.x,1.-g.x))+smoothstep(.09,.05,min(g.y,1.-g.y)));base=mix(base,base*(.8+.35*hash(vec3(floor(c),1.))),.8);base=mix(base,vec3(.16,.2,.22),clamp(m,0.,1.)*.42);m=0.;}
+  else if(uPat<5.5){float g=fract(q.x*2.4);base=mix(base,vec3(.16,.2,.22),smoothstep(.045,.02,min(g,1.-g))*.45);}
+  else{vec2 c=q*vec2(1.25,.95);c.x+=.5*mod(floor(c.y),2.);vec2 g=abs(fract(c)-.5);float d=g.x*1.25+g.y;m=smoothstep(.025,.01,abs(d-.46))+smoothstep(.02,0.,abs(length(g*vec2(1.6,1.))-.2)-.018)+smoothstep(.1,.08,d);}
+  base=mix(base,mix(base*.72,uAcc,.35),clamp(m,0.,1.)*.62);}
+ float far=distance(vW,cameraPosition),fd=smoothstep(130.,45.,far);float n1=mix(noise(vW*.06),noise(vW*1.3),fd),n2=mix(.5,noise(vW*6.),fd),n3=mix(.5,noise(vW*38.),smoothstep(40.,12.,far));
  vec3 L=uLamp-vW;float d=length(L);L/=d;
  float dif=max(dot(N,L)*.72+.28,0.)/(1.+.028*d*d);
  float sky=.5+.5*N.y+.12*N.x-.08*N.z;
@@ -44,19 +53,17 @@ void main(){
  float lit=(dif*1.25*uOn+sky*.34*uSun*mix(.35,1.,uOn))*ao;
  lit+=uDir*max(dot(N,normalize(vec3(.45,.62,.55))),0.);
  float q=floor(lit*5.+n2*.55+n1*.35)/5.;lit=mix(lit,q,.42);
- vec3 warm=mix(vec3(.93,.97,1.),uLampCol,.55*uOn);
+ vec3 warm=mix(mix(vec3(.93,.97,1.),vec3(1.08,1.02,.92),min(uDir,1.)),uLampCol,.55*uOn);
  vec3 col=base*mix(vec3(.25,.33,.4),warm*1.12,clamp(lit,0.,1.15));
  col*=.9+.13*n1+.09*n2;                         // the wash dries unevenly
  col+=base*vE*1.1;
- // wet
- float up=vW.y-uWater+(n2-.5)*.05;
- col*=mix(.62,1.,smoothstep(.0,.16,up));
- if(up<0.){float k=1.-exp(up*.9);col=mix(col*vec3(.45,.78,.8),vec3(.07,.2,.23),k);}
  // the wash runs outward from the door
  float D=distance(vW,uOrigin)+(n1-.5)*2.4+(n2-.5)*.7,Rr=uReveal*17.-3.;
- vec3 paper=vec3(.90,.915,.90)*(.9+.1*ao)*(.95+.05*N.y);
+ vec3 paper=vec3(.92,.925,.905)*(.88+.12*ao)*(.95+.05*N.y);paper=mix(paper,base,.05);
  float w=smoothstep(Rr+.12,Rr-.12,D);
- float ring=smoothstep(.75,0.,abs(D-Rr+.35))*step(uReveal,50.);
+ float live=step(uReveal,50.);float ring=smoothstep(.75,0.,abs(D-Rr+.35))*live;
+ float run=noise(vec3(vW.x*3.,vW.y*.5,vW.z*3.));w=max(w,live*smoothstep(Rr+1.5*run*(1.-abs(N.y))+.1,Rr+1.5*run*(1.-abs(N.y))-.1,D)); // it runs down the walls
+ float spl=live*smoothstep(.79,.83,noise(vW*7.))*smoothstep(3.2,.4,D-Rr);w=max(w,spl);                                         // and spatters ahead
  col=mix(paper,col*(1.-.35*ring),w);
  col*=.965+.07*n3;
  float f=smoothstep(8.,uFogFar,distance(vW,cameraPosition));col=mix(col,uFog,f*f*.9);
@@ -67,18 +74,18 @@ const matCache = (u, map) => new THREE.ShaderMaterial({ uniforms: map ? { ...u, 
 
 // Pen lines: screen-space quads, trimmed at the near plane, drawn from the door outward.
 const lineMat = (u, w = 1.5, col = 0x16252c) => new THREE.ShaderMaterial({ uniforms: { ...u, uW: { value: w }, uCol: { value: new THREE.Color(col) } }, transparent: true, depthWrite: false,
-  vertexShader: `attribute vec3 a,b;attribute float t;uniform vec2 uRes;uniform float uW,uReveal;uniform vec3 uOrigin;varying float vA;varying vec3 vW;
+  vertexShader: `attribute vec3 a,b;attribute float t;uniform vec2 uRes;uniform float uW,uReveal;uniform vec3 uOrigin;varying float vA;varying float vT;varying vec3 vW;
   void main(){vec3 A=(modelMatrix*vec4(a,1.)).xyz,B=(modelMatrix*vec4(b,1.)).xyz;
    if(distance(A,uOrigin)>distance(B,uOrigin)){vec3 s=A;A=B;B=s;}
-   float R=uReveal*26.-.5,dA=distance(A,uOrigin);float g=clamp((R-dA)/(distance(A,B)+.6),0.,1.);B=mix(A,B,g);
+   float R=uReveal*26.-.5,dA=distance(A,uOrigin);float g=clamp((R-dA)/(distance(A,B)+.6),0.,1.);vec3 u=normalize(B-A+vec3(1e-5));float live=step(uReveal,50.),wet=live*clamp(1.-(R-dA-distance(A,B))*.16,0.,1.);B=mix(A,B,g);B+=u*.16*wet*step(.99,g);A-=u*.08*wet;vT=live*step(.001,g)*step(g,.995);
    vec4 p=viewMatrix*vec4(A,1.),q=viewMatrix*vec4(B,1.);float nz=-.06;
    if(p.z>nz&&q.z<nz)p=mix(p,q,(nz-p.z)/(q.z-p.z));else if(q.z>nz&&p.z<nz)q=mix(q,p,(nz-q.z)/(p.z-q.z));
    p.xyz*=.9975;q.xyz*=.9975;vec4 P=projectionMatrix*p,Q=projectionMatrix*q;vec2 dir=(Q.xy/Q.w-P.xy/P.w)*uRes;float l=length(dir);dir=l>1e-4?dir/l:vec2(1,0);
-   vec4 o=position.y<.5?P:Q;float dist=position.y<.5?-p.z:-q.z;float th=uW*t*clamp(5./max(dist,.1),.45,1.7);
+   vec4 o=position.y<.5?P:Q;float dist=position.y<.5?-p.z:-q.z;float th=uW*t*clamp(5./max(dist,.1),.45,1.7)*(position.y>.5?1.+1.3*vT:1.);
    vW=position.y<.5?A:B;vA=(g<=0.||(p.z>nz&&q.z>nz))?0.:clamp(14./max(dist,1.),.12,1.);
    o.xy+=vec2(-dir.y,dir.x)*position.x*th*2./uRes*o.w;o.z-=.00004*o.w;gl_Position=vA==0.?vec4(2,2,2,1):o;}`,
-  fragmentShader: `uniform vec3 uCol;uniform float uWater;varying float vA;varying vec3 vW;${NOISE}
-  void main(){float n=noise(vW*9.);float a=vA*(.5+.5*n);if(vW.y<uWater)a*=.35;gl_FragColor=vec4(uCol,a);}` });
+  fragmentShader: `uniform vec3 uCol;varying float vA;varying vec3 vW;${NOISE}
+  void main(){float n=noise(vW*9.);float a=vA*(.5+.5*n);gl_FragColor=vec4(uCol,a);}` });
 
 const shadowMat = u => new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   vertexShader: `attribute float s;varying float v;varying vec3 vW;void main(){v=s;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
@@ -93,10 +100,13 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 let jit = 1; const jr = () => (jit = (jit * 16807) % 2147483647) / 2147483647;
 
 export class Build {
-  constructor() { this.P = []; this.N = []; this.K = []; this.X = []; this.A = []; this.B = []; this.W = []; this.SP = []; this.SA = []; this.solids = []; this.pics = []; this.acts = []; this.spots = []; this.plan = []; }
+  constructor() { this.P = []; this.N = []; this.K = []; this.X = []; this.A = []; this.B = []; this.W = []; this.SP = []; this.SA = []; this.solids = []; this.pics = []; this.acts = []; this.spots = []; this.plan = []; this.T = null; this.ry = 0; }
+  at(x, z, ry = 0, y = 0) { this.T = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); this.ry = ry; return this; } // everything after this is placed from here
+  home() { this.T = null; this.ry = 0; return this; }
+  p3(x, y, z) { V.set(x, y, z); return this.T ? V.applyMatrix4(this.T) : V; }
   // o: {ry,rx,rz, solid, glow, line, jitter, plan}
   add(sh, x, y, z, w, h, d, col, o = {}) {
-    E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); M.compose(T.set(x, y, z), Q.setFromEuler(E), S.set(w, h, d)); NM.getNormalMatrix(M);
+    E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); M.compose(T.set(x, y, z), Q.setFromEuler(E), S.set(w, h, d)); if (this.T) M.premultiply(this.T); NM.getNormalMatrix(M);
     C.setHex(col, ''); if (o.jitter) { const j = 1 + (jr() - .5) * o.jitter; C.multiplyScalar(j); }
     for (let i = 0; i < sh.p.length; i += 3) {
       V.fromArray(sh.p, i).applyMatrix4(M); this.P.push(V.x, V.y, V.z); V.fromArray(sh.n, i).applyMatrix3(NM).normalize(); this.N.push(V.x, V.y, V.z);
@@ -107,7 +117,7 @@ export class Build {
     return this;
   }
   foot(x, z, w, d, ry = 0, solid, plan, sh = true) {
-    const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hw = (w * c + d * s) / 2, hd = (w * s + d * c) / 2;
+    ry += this.ry; if (this.T) { this.p3(x, 0, z); x = V.x; z = V.z; } const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hw = (w * c + d * s) / 2, hd = (w * s + d * c) / 2;
     if (solid) this.solids.push([x - hw, z - hd, x + hw, z + hd]);
     if (plan) this.plan.push([x - hw, z - hd, x + hw, z + hd]);
     if (sh) { const o = .38, a = [[-hw * .8, -hd * .8], [hw * .8, -hd * .8], [hw * .8, hd * .8], [-hw * .8, hd * .8]], b = [[-hw - o, -hd - o], [hw + o, -hd - o], [hw + o, hd + o], [-hw - o, hd + o]];
@@ -122,12 +132,20 @@ export class Build {
   half(x, y, z, r, col, o = {}) { return this.add(shape('half', () => new THREE.SphereGeometry(1, 14, 6, 0, 6.2832, 0, 1.5708), 50), x, y, z, r, r * (o.sy || 1), r, col, o); }
   prism(x, y, z, w, h, d, col, o = {}) { // a roof: ridge along z
     return this.add(shape('prism', () => { const s = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); return g; }), x, y, z, w, h, d, col, o); }
+  hip(x, y, z, w, h, d, col, o = {}) { const t = o.top ?? .5; return this.add(shape('hip' + t, () => { const g = new THREE.CylinderGeometry(t * .7071, .7071, 1, 4, 1); g.rotateY(Math.PI / 4); g.translate(0, .5, 0); return g; }), x, y, z, w, h, d, col, o); }
+  peak(x, y, z, r, h, seed, rock, snow) { // a mountain: a cone pushed about, with snow above a ragged line
+    const n = 15, m = 6, f = i => { const v = Math.sin((i + seed * 7.3) * 12.9898) * 43758.5453; return v - Math.floor(v); }, P = [], c1 = new THREE.Color(rock), c2 = new THREE.Color(snow);
+    for (let j = 0; j <= m; j++) for (let i = 0; i < n; i++) { const t = j / m, a = (i + (f(i * 3 + j) - .5) * .5) / n * 6.2832, spur = 1 + (i % 3 === 0 ? .26 : -.1) * Math.sin(t * 3.1) + (f(i + j * 17) - .5) * .22, R = r * Math.pow(1 - t, .82) * spur; P.push([x + Math.cos(a) * R, y + h * Math.pow(t, 1.12) * (j === m ? 1 : 1 + (f(i * 5 + j * 11) - .5) * .16), z + Math.sin(a) * R]); }
+    const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3(), nn = new THREE.Vector3(), tri = (A, B, D) => { a3.fromArray(P[A]); b3.fromArray(P[B]); c3.fromArray(P[D]); nn.crossVectors(b3.clone().sub(a3), c3.clone().sub(a3)).normalize(); if (nn.y < 0) nn.negate(); const top = (a3.y + b3.y + c3.y) / 3 - y > h * (.5 + f(A + B) * .16), c = top ? c2 : c1, k = .93 + f(A * 3 + D) * .12; for (const v of [a3, b3, c3]) { this.P.push(v.x, v.y, v.z); this.N.push(nn.x, nn.y, nn.z); this.K.push(c.r * k, c.g * k, c.b * k); this.X.push(0); } };
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = j * n + i, q = j * n + (i + 1) % n; tri(p, q, p + n); if (j < m - 1) tri(q, q + n, p + n); if (i % 3 === 0) { this.A.push(...P[p]); this.B.push(...P[p + n]); this.W.push(1.2); } }
+    return this; }
   ring(x, y, z, r, t, col, o = {}) { return this.add(shape('ring' + (t / r).toFixed(2), () => new THREE.TorusGeometry(1, t / r, 6, 20), 70), x, y, z, r, r, r, col, o); }
-  line(x1, y1, z1, x2, y2, z2, w = 1) { this.A.push(x1, y1, z1); this.B.push(x2, y2, z2); this.W.push(w); return this; }
+  line(x1, y1, z1, x2, y2, z2, w = 1) { this.p3(x1, y1, z1); this.A.push(V.x, V.y, V.z); this.p3(x2, y2, z2); this.B.push(V.x, V.y, V.z); this.W.push(w); return this; }
   // a canvas painted by fn, hung with its face to +z then turned by ry
-  pic(x, y, z, w, h, ry, fn, o = {}) { this.pics.push({ x, y, z, w, h, ry, rx: o.rx || 0, fn, ...o }); return this; }
-  act(x, y, z, r, label, run, o = {}) { this.acts.push({ p: new THREE.Vector3(x, y, z), r, label, run, ...o }); return this; }
-  spot(x, y, z) { this.spots.push([x, y, z]); return this; }
+  pic(x, y, z, w, h, ry, fn, o = {}) { this.p3(x, y, z); x = V.x; y = V.y; z = V.z; ry += this.ry; this.pics.push({ x, y, z, w, h, ry, rx: o.rx || 0, fn, ...o }); return this; }
+  act(x, y, z, r, label, run, o = {}) { this.acts.push({ p: this.p3(x, y, z).clone(), r, label, run, ...o }); return this; }
+  spot(x, y, z) { this.p3(x, y, z); this.spots.push([V.x, V.y, V.z]); return this; }
+  sub(name, x, y, z, fn) { const s = new Build(); fn(s); this.p3(x, y, z); (this.subs ||= []).push({ name, x: V.x, y: V.y, z: V.z, ry: this.ry, build: s }); return this; }
 
   mesh(u, o = {}) {
     const g = new THREE.Group(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
@@ -154,21 +172,8 @@ function picture(p, u) {
 }
 export function dispose(o) { o.traverse(m => { m.geometry?.dispose(); if (m.material) { m.material.uniforms.map?.value.dispose(); m.material.dispose(); } }); }
 
-export function waterPlane() {
-  const g = new THREE.PlaneGeometry(900, 900, 1, 1); g.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, side: THREE.DoubleSide,
-    vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform float uTime,uSun;uniform vec3 uFog;varying vec3 vW;${NOISE}
-    void main(){vec2 p=vW.xz;float t=uTime;float d=distance(vW,cameraPosition);
-     float n=noise(vec3(p*1.1+vec2(t*.12,-t*.07),t*.18))+.5*noise(vec3(p*2.7-vec2(t*.1,t*.16),t*.3));
-     float band=smoothstep(.045,.0,abs(fract(n*2.2)-.5)-.0)*smoothstep(26.,4.,d);
-     vec3 V=normalize(cameraPosition-vW);float fr=pow(1.-abs(V.y),3.);
-     vec3 c=mix(vec3(.13,.36,.39),uFog*.95,fr*.75);c+=band*.24;c*=.92+.12*n;
-     c=mix(c,uFog,smoothstep(40.,260.,d));gl_FragColor=vec4(c*mix(.7,1.,uSun),mix(.66,.97,max(fr,smoothstep(8.,30.,d))));}` }));
-  m.renderOrder = 3; m.frustumCulled = false; return m;
-}
 export function skyDome() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.ShaderMaterial({ uniforms: { ...shared, uTop: { value: new THREE.Color(0x8fbccb) } }, side: THREE.BackSide, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.ShaderMaterial({ uniforms: { ...shared, uTop: { value: new THREE.Color(0x86b4c9) } }, side: THREE.BackSide, depthWrite: false,
     vertexShader: `varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `uniform vec3 uFog,uTop;uniform float uTime;varying vec3 v;${NOISE}
     void main(){vec3 d=normalize(v);float n=noise(vec3(d.xz*3./(.25+max(d.y,0.)),uTime*.01))*.6+noise(vec3(d.xz*8./(.25+max(d.y,0.)),1.))*.4;

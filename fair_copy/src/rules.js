@@ -1,0 +1,135 @@
+// The whole game with no graphics: plan, deck, steps, effects, puzzles, improvements, saving. Runs in node for the tests.
+import { COLS, ROWS, START, TOWER, ROOMS, DECK, LODGES, NAMED, TALLIES, SOL, SHOPS, UPGRADES, TRIGGERS, RESULTS } from './data.js';
+export const DC = [0, 1, 0, -1], DR = [1, 0, -1, 0];
+const key = (c, r) => c + ',' + r;
+export const edge = (c, r, d) => d === 2 ? key(c, r - 1) + ',0' : d === 3 ? key(c - 1, r) + ',1' : key(c, r) + ',' + d;
+export const inside = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS;
+export const doorsOf = (id, k) => ROOMS[id].doors.map(d => (d + k) % 4);
+export const isEdge = (c, r) => c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1;
+function hash(str) { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ h >>> 15) >>> 0) / 4294967296; }
+const WEIGHT = [0, 10, 5, 2, .8];
+
+export class Game {
+  constructor(saved) {
+    this.s = saved || { v: 2, seed: Math.floor(Math.random() * 1e9), day: 0, lit: false, great: false, home: false, named: false, stair: false, lodge: false, statues: false,
+      tallies: {}, docs: {}, drawn: {}, fast: 0, cards: 0, up: {}, once: {}, gates: {}, faces: [0, 0, 0, 0], results: 0, purse: 0, fixed: [], mail: null, best: 0, endings: {}, name: '', d: null };
+    this.log = []; if (!this.s.d) this.newDay();
+  }
+  get d() { return this.s.d; }
+  up(id) { return this.s.up[id] || 0; }
+  rnd() { const d = this.d; d.rng = (d.rng + 0x6D2B79F5) | 0; let t = d.rng; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  newDay() {
+    const s = this.s, kept = this.up('box') && s.d ? Math.min(6, s.d.coin) : 0; s.day++;
+    s.d = { rng: (s.seed + s.day * 7919) | 0, grid: {}, open: {}, unlocked: {}, offers: {}, used: {}, flags: {}, sold: {}, dug: {}, picked: {}, back: {}, crossed: 0, doves: 3,
+      steps: 50 + 6 * this.up('boots'), ink: 3 + this.up('well'), keys: 1 + this.up('ring'), coin: 3 * this.up('purse') + kept, blots: 1 + this.up('pad'), oil: 0, spade: 0, at: { zone: 'out' }, exp: null, lodge: null };
+    this.d.grid[key(START.c, START.r)] = { id: 'hall', k: 0, items: [], seen: 1 };
+    for (const f of s.fixed) { this.d.grid[key(f.c, f.r)] = { id: f.id, k: f.k, fixed: true, items: [] }; this.stock(this.cell(f.c, f.r)); for (const p of ROOMS[f.id].flags) if (p !== 'again') this.d.flags[p] = 1; }
+    if (s.mail && s.mail.day < s.day) { this.d.post = 're_' + s.mail.to; s.mail = null; }
+  }
+  cell(c, r) { return this.d.grid[key(c, r)]; }
+  get here() { const a = this.d.at; return a.zone === 'house' ? this.cell(a.c, a.r) : a.zone === 'lodge' ? this.d.lodge : null; }
+  get tired() { return this.d.steps <= 0; }
+  count(type) { return Object.values(this.d.grid).filter(x => ROOMS[x.id].type === type && ROOMS[x.id].rar).length; }
+
+  // ---- things
+  gain(t, n, why) { const d = this.d; let m = n;
+    if (t === 'coin' && n > 0 && d.flags.coins2 && why === 'pick') m = n * 2;
+    if (t === 'food') { t = 'steps'; m = n * (3 + this.up('lunch') + (d.flags.foodup ? 2 : 0)); } else if (t === 'meal') { t = 'steps'; m = n * (9 + this.up('lunch') + (d.flags.foodup ? 2 : 0)); }
+    if (t === 'card') this.s.cards += m; else if (t === 'fast') this.s.fast += m; else { const k = { key: 'keys', blot: 'blots' }[t] || t; d[k] = Math.max(0, (d[k] || 0) + m); }
+    if (m) this.log.push([t, m]); return m; }
+  fire(trig) { const e = this.d.exp; if (!e || e.trig !== trig) return; e.n++; this.gain(...e.eff); this.s.results++; if (this.s.results % 6 === 0) this.gain('card', 1); }
+  effects(cell, on) { for (const f of ROOMS[cell.id].fx) if (f.on === on) { const n = f.n * (f.per ? this.count(f.per) : 1); if (n) this.gain(f.t, n + (f.t === 'steps' && n > 0 && ROOMS[cell.id].type === 'bed' ? 3 * this.up('beds') : 0)); } }
+
+  // ---- doors
+  lockedEdge(c, r, d) {
+    const row = Math.max(r, r + DR[d]), e = edge(c, r, d); if (this.d.unlocked[e] || this.d.flags.nolocks || row < 1 || c === START.c && r === 0) return false;
+    return hash(`${this.s.seed}/${this.s.day}/${e}`) < Math.min(.62, .13 * row) * (this.up('locks') ? .5 : 1) * (this.d.flags.lockup ? 2 : 1);
+  }
+  outward(cell, d) { const w = (d - cell.k + 4) % 4, a = ROOMS[cell.id].out.filter(x => x.d === w), o = a.find(x => x.k === 'exit') || a[0]; return o ? o.k : ROOMS[cell.id].doors.includes(w) ? 'window' : null; }
+  door(c, r, d) {
+    const nc = c + DC[d], nr = r + DR[d], e = edge(c, r, d);
+    if (!inside(nc, nr)) return { type: this.outward(this.cell(c, r), d) === 'exit' ? 'exit' : 'window', e, open: !!this.d.open[e] };
+    const to = this.cell(nc, nr);
+    if (to) return doorsOf(to.id, to.k).includes((d + 2) % 4) ? { type: 'link', open: !!this.d.open[e], e, nc, nr } : { type: 'wall', nc, nr };
+    return { type: 'blank', locked: this.lockedEdge(c, r, d), e, nc, nr };
+  }
+  unlock(c, r, d) { if (this.d.keys < 1) return false; this.d.keys--; this.d.unlocked[edge(c, r, d)] = 1; this.fire('unlock'); return true; }
+  openLink(c, r, d) { this.d.open[edge(c, r, d)] = 1; }
+
+  // ---- drawing rooms
+  left(id) { // one of each a day, unless a rule says otherwise
+    const n = Object.values(this.d.grid).filter(x => x.id === id).length; return !n || ROOMS[id].flags.includes('again') || !!this.d.flags.mirror || n <= (this.d.back[id] || 0); }
+  turns(id, c, r, d) { // turnings with a door on the wall you come in by, and every window and garden door on an outside wall
+    const back = (d + 2) % 4, R = ROOMS[id]; return [0, 1, 2, 3].filter(k => doorsOf(id, k).includes(back) && R.out.every(o => { const w = (o.d + k) % 4; return !inside(c + DC[w], r + DR[w]); }) && (!R.open || R.out.length || !isEdge(c, r))); }
+  bestTurn(id, c, r, d) {
+    const score = k => doorsOf(id, k).reduce((n, x) => { if (x === (d + 2) % 4) return n; const nc = c + DC[x], nr = r + DR[x]; if (!inside(nc, nr)) return n - .1; const t = this.cell(nc, nr);
+      return n + (!t ? 1 + (x === 0 ? .4 : x === 2 ? -.3 : 0) : doorsOf(t.id, t.k).includes((x + 2) % 4) ? .8 : 0); }, 0);
+    return this.turns(id, c, r, d).sort((a, b) => score(b) - score(a))[0]; }
+  cost(id) { const R = ROOMS[id], f = this.d.flags; if (R.type === 'green' && f.greenfree || R.type === 'study' && f.studyfree) return 0; return R.ink ? R.ink + (f.heavy ? 1 : 0) : 0; }
+  offer(c, r, d) { return this.d.offers[edge(c, r, d)] ||= this.deal(c + DC[d], r + DR[d], d); }
+  deal(c, r, d, not = []) {
+    const want = this.d.flags.narrow ? 2 : this.up('sheet') ? 4 : 3, got = [], onEdge = isEdge(c, r), tower = c === TOWER.c && r === TOWER.r;
+    const pool = DECK.filter(x => !not.includes(x.id) && this.left(x.id) && this.turns(x.id, c, r, d).length);
+    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + r * .25 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (this.s.stair && !this.s.lit && !this.d.oil && x.items.some(i => i.t === 'oil') ? 2 : 1);
+    const pick = f => { const p = pool.filter(x => !got.includes(x.id) && f(x)); if (!p.length) return; let t = this.rnd() * p.reduce((n, x) => n + w(x), 0); for (const x of p) if ((t -= w(x)) <= 0) return got.push(x.id); got.push(p.at(-1).id); };
+    if (tower && !not.includes('stair')) got.push('stair');
+    const kind = r < 2 || this.rnd() < .45 - .05 * r;               // low down there's always a free way onward; higher up, sometimes
+    pick(x => !this.cost(x.id) && (!kind || x.doors.length > 1)); if (!kind) pick(x => x.doors.length === 1);
+    if (this.d.flags.wide) pick(x => x.doors.length > 2);
+    pick(x => x.type !== 'hall'); while (got.length < want) { const n = got.length; pick(() => true); if (got.length === n) break; }
+    if (!got.length) got.push(this.turns('hallway', c, r, d).length ? 'hallway' : 'turning'); got.length = Math.min(got.length, want);
+    for (let i = got.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [got[i], got[j]] = [got[j], got[i]]; }
+    return got.map(id => ({ id, k: this.bestTurn(id, c, r, d) })); }
+  reblot(c, r, d) { if (this.d.blots < 1) return false; this.d.blots--; const e = edge(c, r, d); this.d.offers[e] = this.deal(c + DC[d], r + DR[d], d, this.d.offers[e].map(o => o.id).filter(i => i !== 'stair')); return true; }
+  draw(c, r, d, id, k) {
+    const nc = c + DC[d], nr = r + DR[d], e = edge(c, r, d); if (this.cost(id) > this.d.ink || this.cell(nc, nr) || !this.turns(id, nc, nr, d).includes(k)) return false;
+    this.d.ink -= this.cost(id); const cell = this.d.grid[key(nc, nr)] = { id, k, items: [] }; this.d.open[e] = 1; delete this.d.offers[e]; this.drawn(cell); return true; }
+  drawn(cell) { const R = ROOMS[cell.id], f = this.d.flags; if (f.copy) { this.d.back[cell.id] = (this.d.back[cell.id] || 0) + 1; delete f.copy; }
+    this.stock(cell); for (const p of R.flags) if (p !== 'again') f[p] = 1; this.effects(cell, 'd'); this.fire(R.type); }
+  stock(cell) { const R = ROOMS[cell.id]; cell.items = R.items.filter(i => i.t !== 'card' || !this.s.once[cell.id]).map(i => ({ ...i }));
+    if (R.rar && cell.items.length < 3) { const x = this.rnd(); if (x < .13) cell.items.push({ t: 'ink', n: 1 }); else if (x < .22) cell.items.push({ t: 'key', n: 1 }); else if (x < .4) cell.items.push({ t: 'coin', n: 1 + Math.floor(this.rnd() * 3) }); else if (x < .47) cell.items.push({ t: 'food', n: 1 }); } }
+  take(cell, i) { const it = cell.items[i]; if (!it || it.got) return null; it.got = 1; if (it.t === 'card') this.s.once[cell.id] = 1; this.gain(it.t, it.n, 'pick'); if (it.t === 'coin') this.fire('coin'); return it.t; }
+
+  // Crossing a threshold. Returns what happened, for the screen to show.
+  enter(at) {
+    const ev = [], d = this.d, was = d.at; d.at = { zone: 'house', ...at }; d.crossed++;
+    if (d.at.zone === 'out') { d.steps--; this.fire('out'); }
+    else if (d.at.zone === 'house' || d.at.zone === 'lodge') { const cell = this.here, R = ROOMS[cell.id];
+      if (!(was.zone === 'out' && cell.id === 'hall' && !d.used.arrived) && !(R.type === 'hall' && d.flags.nohall)) d.steps--; d.used.arrived = 1;
+      if (at.r !== undefined) this.s.best = Math.max(this.s.best, at.r + 1);
+      if (!cell.seen) { cell.seen = 1; ev.push('new'); this.effects(cell, 'e'); if (R.rar) this.s.drawn[cell.id] = 1; if (cell.id === 'stair') this.s.stair = true; } this.effects(cell, 'v');
+      if (!this.s.tallies.vell && this.neighbours()) ev.push('neighbours'); }
+    else if (d.at.zone !== 'road') d.steps--;
+    d.steps = Math.max(0, d.steps); if (this.tired) ev.push('tired'); return ev; }
+  neighbours() { const { c, r, zone } = this.d.at, me = this.here, [a, b] = SOL.neighbours; if (zone !== 'house' || me.id !== a && me.id !== b) return false;
+    return doorsOf(me.id, me.k).some(x => { const t = inside(c + DC[x], r + DR[x]) && this.cell(c + DC[x], r + DR[x]); return t && t.id === (me.id === a ? b : a) && this.d.open[edge(c, r, x)]; }); }
+
+  // ---- shops, terminals, the lodge
+  buy(shop, i) { const [t, n, p] = SHOPS[shop][i], k = shop + i; if (this.d.coin < p || (this.d.sold[k] || 0) >= 3) return false; this.d.coin -= p; this.d.sold[k] = (this.d.sold[k] || 0) + 1; this.gain(t, n); return true; }
+  price(id) { const u = UPGRADES.find(x => x[0] === id); return u[3][this.up(id)]; }
+  improve(id) { const p = this.price(id); if (!p || this.s.cards < p) return false; this.s.cards -= p; this.s.up[id] = this.up(id) + 1; if (id === 'phial') this.s.fast++; if (id === 'boots') this.d.steps += 6; if (id === 'well') this.d.ink++; if (id === 'ring') this.d.keys++; if (id === 'purse') this.d.coin += 3; if (id === 'pad') this.d.blots++; return true; }
+  experiments() { const out = []; for (let i = 0; out.length < 3; i++) { const h = n => hash(`x${this.s.seed}/${this.s.day}/${i}/${n}`), t = TRIGGERS[Math.floor(h(1) * TRIGGERS.length)], e = RESULTS[Math.floor(h(2) * RESULTS.length)]; if (!out.some(o => o.trig === t[0]) && !(t[0] === 'coin' && e[0] === 'coin')) out.push({ trig: t[0], text: t[1], eff: e }); } return out; }
+  begin(i) { if (this.d.exp) return false; const e = this.experiments()[i]; this.d.exp = { ...e, n: 0 }; return true; }
+  gate(v) { if (v.join() !== SOL.gate.join()) return false; this.s.lodge = true; this.s.cards += 1; return true; }
+  lodgeOffer() { return this.d.offers.lodge ||= (() => { const p = LODGES.map(x => x.id), o = []; while (o.length < 3) o.push(...p.splice(Math.floor(this.rnd() * p.length), 1)); return o.map(id => ({ id, k: 0 })); })(); }
+  drawLodge(id) { if (!this.s.lodge || this.d.lodge) return false; this.d.lodge = { id, k: 0, items: [] }; this.drawn(this.d.lodge); return true; }
+
+  // ---- puzzles
+  read(id) { const fresh = !this.s.docs[id]; this.s.docs[id] = 1; return fresh; }
+  tally(id) { if (this.s.tallies[id]) return false; this.s.tallies[id] = 1; this.s.fast++; this.s.cards++; return true; }
+  get tallyCount() { return TALLIES.filter(t => this.s.tallies[t]).length; }
+  ring(b) { const seq = this.d.rung = [...(this.d.rung || []), b].slice(-4); return seq.join() === SOL.bells.join() && this.tally('abney'); }
+  setClock(h, m) { return h === SOL.clock.h && m === SOL.clock.m && this.tally('pugh'); }
+  cabinet(w) { return w.toUpperCase() === SOL.cabinet && this.tally('kadar'); }
+  dove(c, r) { if (this.d.doves < 1) return 'shy'; if (c === SOL.dove.c && r === SOL.dove.r) return this.tally('lindqvist') ? 'found' : 'empty'; this.d.doves--; return 'no'; }
+  turnStatue(i) { this.s.statueSeen = 1; const f = this.s.faces; f[i] = (f[i] + 1) % 4; if (!this.s.statues && f.every(x => x === 2)) { this.s.statues = true; this.s.cards += 3; return true; } return false; } // 0: back to the house, 2: facing it
+  pickApple(i) { if (this.d.picked[i]) return false; this.d.picked[i] = 1; this.gain('food', 1); return true; }
+  dig(i) { if (!this.d.spade || this.d.dug[i]) return null; this.d.dug[i] = 1; const first = !this.s.once['dig' + i]; this.s.once['dig' + i] = 1; const [t, n] = first && i % 2 ? ['card', 1] : [['coin', 4], ['key', 1], ['ink', 2], ['coin', 3], ['blot', 2]][i % 5]; this.gain(t, n); return t; }
+  mail(to) { if (this.d.used.mail) return false; this.d.used.mail = 1; this.s.mail = { to, day: this.s.day }; return true; }
+  light(f, col, p) { if (this.s.lit) return 'lit'; if (this.d.oil < 1) return 'dry'; this.d.oil--; const L = SOL.lamp; if (f !== L.flashes || col !== L.colour || p !== L.period) return 'wrong'; this.s.lit = true; this.s.endings.lamp = this.s.day; return 'right'; }
+  nameFirst(t) { const w = t.toUpperCase().replace(/[^A-Z]/g, ''); if (w !== SOL.first && w !== 'H' + SOL.first) return false; this.s.named = true; return true; }
+  tryGreat() { if (this.s.named && this.tallyCount === TALLIES.length) this.s.great = true; return this.s.great; }
+  get allDrawn() { return NAMED.every(id => this.s.drawn[id]); }
+  fix() { const { c, r, zone } = this.d.at, cell = this.here; if (zone !== 'house' || this.s.fast < 1 || cell.fixed || cell.id === 'hall') return false; this.s.fast--; cell.fixed = true; this.s.fixed.push({ c, r, id: cell.id, k: cell.k }); return true; }
+  dump() { return JSON.stringify(this.s); }
+}

@@ -1,6 +1,5 @@
 // Walking and looking: pointer lock where the browser gives it, drag to look where it doesn't, thumbs on a phone.
 import * as A from './audio.js';
-import { DEEP_X } from './world.js';
 export class Player {
   constructor(world, canvas, h) {
     Object.assign(this, { w: world, canvas, h, x: 0, z: 3, y: 0, yaw: 0, pitch: 0, keys: {}, on: false, sens: 1, vx: 0, vz: 0, stride: 0, move: null, look: null });
@@ -22,20 +21,19 @@ export class Player {
   up(e, cancel) { if (this.move?.id === e.pointerId) { const m = this.move; this.move = null; this.h.stick(null); if (!cancel && Math.hypot(m.dx, m.dy) < .12 && performance.now() - m.t < 260) this.h.use(e); }
     else if (this.look?.id === e.pointerId) { const l = this.look; this.look = null; if (!cancel && this.on && l.d < 9 && performance.now() - l.t < 350) { if (e.pointerType !== 'touch' && !this.noLock && !this.locked) this.lock(); this.h.use(e); } } }
   turn(dx, dy, k) { if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return; this.yaw -= dx * k * this.sens; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k * this.sens)); }
-  put(x, z, yaw = 0, pitch = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = pitch; this.vx = this.vz = 0; this.y = this.w.floorAt(x, z); this.cam(); }
-  step(dt, depth) {
+  put(x, z, yaw = 0, pitch = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = pitch; this.vx = this.vz = 0; this.y = this.w.floorAt(); this.cam(); }
+  step(dt) {
     const k = this.keys; let f = 0, s = 0;
     if (this.on) { f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (this.move) { f = -this.move.dy; s = this.move.dx; } const r = (k.ArrowRight || k.KeyL ? 1 : 0) - (k.ArrowLeft ? 1 : 0); this.yaw -= r * dt * 2; }
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-    const sp = (k.ShiftLeft || k.ShiftRight ? 5.6 : 3.7) * (1 - Math.min(.5, Math.max(0, depth) * .42)), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
+    const sp = (k.ShiftLeft || k.ShiftRight ? 5.8 : 3.8) * (this.w.g?.d.at.zone === 'out' ? 1.45 : 1), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
     const tx = (s * c - f * n) * sp, tz = (-s * n - f * c) * sp, a = Math.min(1, dt * 11); this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a;
     const N = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vz) * dt / .12)), R = .3, walls = this.w.solids();
     for (let i = 0; i < N; i++) { this.x += this.vx * dt / N; this.z += this.vz * dt / N;
       for (let pass = 0; pass < 2; pass++) for (const [x0, z0, x1, z1] of walls) { const px = Math.max(x0, Math.min(x1, this.x)), pz = Math.max(z0, Math.min(z1, this.z)), dx = this.x - px, dz = this.z - pz, d = Math.hypot(dx, dz);
         if (d >= R) continue; if (d > 1e-5) { this.x = px + dx / d * R; this.z = pz + dz / d * R; } else { const o = [[this.x - x0 + R, -1, 0], [x1 - this.x + R, 1, 0], [this.z - z0 + R, 0, -1], [z1 - this.z + R, 0, 1]].sort((a, b) => a[0] - b[0])[0]; this.x += o[1] * o[0]; this.z += o[2] * o[0]; } } }
-    if (this.x > DEEP_X / 2) this.z = Math.max(this.z, -4.75 - 61);
-    this.y += (this.w.floorAt(this.x, this.z) - this.y) * Math.min(1, dt * 14);
-    const v = Math.hypot(this.vx, this.vz), b = Math.floor(this.stride); this.stride += v * dt * .62; if (Math.floor(this.stride) !== b && v > .5) A.play('step', depth > .03);
+    this.w.clamp(this); this.y = this.w.floorAt();
+    const v = Math.hypot(this.vx, this.vz), b = Math.floor(this.stride); this.stride += v * dt * .62; if (Math.floor(this.stride) !== b && v > .5) A.play('step', this.w.g?.d.at.zone === 'out');
     this.bob = this.w.calm ? 0 : Math.sin(this.stride * Math.PI * 2) * .014 * Math.min(1, v / 3); this.cam();
   }
   cam() { const c = this.w.cam; c.position.set(this.x, this.y + 1.62 + (this.bob || 0), this.z); c.rotation.set(this.pitch, this.yaw, 0); }

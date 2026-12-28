@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Low Water</title>
-<meta name="claude:search" content="Low Water is a first-person mansion-building puzzle game. You open blank doors, choose which of three rooms lies behind each one, and climb to the Lamp Room before the tide comes up through the floors. Drawn in pen and wash like an old sea chart. A roguelike house drafting mystery with secrets, in the vein of Blue Prince.">
+<title>Fair Copy</title>
+<meta name="claude:search" content="Fair Copy is a first-person house-drafting mystery, in the vein of Blue Prince. The house has a fixed plan, seven rooms by six. Open a blank door, choose what lies behind it from 150 different rooms, and find the way up to the lamp before your steps run out. Drawn in pen and wash, with secrets in the grounds and permanent upgrades.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap">
@@ -12,7 +12,7 @@
 <body>
 <canvas id="view" aria-label="The house, seen from where you stand"></canvas>
 <div id="hud" hidden>
-  <div id="tide" aria-label="Tide gauge"></div>
+  <div id="steps"></div>
   <div id="bag"></div>
   <div id="dot"></div>
   <div id="prompt" role="status"></div>
@@ -22,10 +22,10 @@
 </div>
 <div id="says" role="status" aria-live="polite"></div>
 <main id="title">
-  <h1>Low Water</h1>
-  <p>The house on Carrow Stack is blank until somebody draws it. Draw your way to the Lamp Room before the tide comes up through the floors.</p>
-  <div class="row"><button id="go" class="main">Row out to the house</button><button id="how">How to play</button></div>
-  <p id="load" class="small">Loading the island…</p>
+  <h1>Fair Copy</h1>
+  <p>Carrow House stands alone at the top of a mountain pass, and it’s blank inside until somebody draws it. Draw it, room by room, and find the way up to the lamp.</p>
+  <div class="row"><button id="go" class="main">Go up to the house</button><button id="how">How to play</button></div>
+  <p id="load" class="small">Loading the house…</p>
 </main>
 <div id="veil"><div id="veilText"></div></div>
 <div id="layer" hidden></div>
