@@ -1,0 +1,6 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(import.meta.dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+export async function open(o = {}) { const srv = http.createServer((q, s) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!f.startsWith(root) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); s.end(fs.readFileSync(f)); }); await new Promise(r => srv.listen(0, r));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1100, height: 700 }, ...o }), errs = []; p.on('pageerror', e => errs.push(String(e.stack || e))); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/fonts|ERR_|GPU stall|GL Driver/.test(m.text())) errs.push(m.text()); });
+  await p.goto(`http://localhost:${srv.address().port}/`); return { p, errs, done: async () => { await b.close(); srv.close(); } }; }
