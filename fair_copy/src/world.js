@@ -1,6 +1,6 @@
 // The house and its grounds in 3D: one view per drawn room, passages between them, an outside wall to every edge square, and what you can bump into.
 import { THREE, Build, roomUniforms, shared, skyDome, dispose } from './gfx.js';
-import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildLamp, buildPlot, buildGap, doorLeaf, FACE, HALF, TX, LAMP_Y, ROAD } from './rooms.js';
+import { buildRoom, openOf, buildRegister, buildVillage, buildTower, buildCrown, buildPen, buildPlot, buildGap, doorLeaf, FACE, HALF, TX, PEN_Y, ROAD } from './rooms.js';
 import { buildBay, buildRoof, buildTurrets, buildGrounds, lookOf, lie, keepIn, PLOT, STATUES, WALLZ, POSTS, DRAWERS } from './outside.js';
 import { itemBuild, TALL } from './items.js'; import { MOVES, pieces } from './ways.js';
 import { ROOMS, STREETS, START, TOWER, SOL, COLS, ROWS, ITEMS } from './data.js';
@@ -12,7 +12,7 @@ const DV = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const place = (c, r) => [(c - START.c) * PITCH, 0, -r * PITCH];
 const ease = t => t * t * (3 - 2 * t), daylight = u => { u.uAO.value = 0; u.uOn.value = 0; u.uDir.value = .8; u.uSun.value = 2.7; u.uFogFar.value = 430; return u; };
 
-const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the lamp oil', card: 'Take the punch card', };
+const TAKE = { ink: 'Take the ink', key: 'Take the key', coin: 'Take the coins', blot: 'Take the blotter', food: 'Eat it', meal: 'Sit down and eat it', oil: 'Take the oil', card: 'Take the punch card', };
 for (const t in ITEMS) TAKE[t] = 'Take ' + ITEMS[t][1].replace(/^a /, 'the ').replace(/^(garden|walking|lock)/, 'the $1');
 const SWING = 1.52;
 
@@ -27,7 +27,7 @@ export class World {
 
   load(g, api) { this.g = g; this.api = api; this.clear();
     for (const k in g.d.grid) { const [c, r] = k.split(',').map(Number); this.addRoom(c, r); }
-    this.exterior(); this.addLodge(); this.lamp = this.view(buildLamp({ g, api }), daylight(roomUniforms()), [TX[0], LAMP_Y, TX[1]]); this.lamp.u.uLampCol.value.set(0xa8ffc8); this.lamp.u.uLamp.value.set(TX[0], LAMP_Y + 2, TX[1]);
+    this.exterior(); this.addLodge(); this.addPen();
     this.addDeep(); this.warm(); this.refresh(); }
   warm() { // send everything to the graphics card now, so nothing is still arriving when you first look at it
     const was = [], rt = new THREE.WebGLRenderTarget(4, 4); this.scene.traverse(m => { was.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); this.r.setRenderTarget(rt); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null); rt.dispose(); for (const [m, v, f] of was) { m.visible = v; m.frustumCulled = f; } }
@@ -96,7 +96,7 @@ export class World {
   // ---- outside
   bay(c, r, w) { const k = `${c},${r},${w}`, v = this.views[c + ',' + r], o = v?.outs.find(x => x[1] === w); this.drop(this.bays[k]); const kind = v?.id === 'hall' && w === 2 ? 'front' : !o ? 'blind' : /exit/.test(o[0]) ? 'exit' : o[0]; this.bays[k] = this.view(buildBay(kind, lookOf(c, r, w), v && ROOMS[v.id]), daylight(roomUniforms()), place(c, r), w); }
   exterior() { const g = this.g; for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) for (let w = 0; w < 4; w++) if (!inside(c + DC[w], r + DR[w])) this.bay(c, r, w);
-    this.roof = this.view(buildRoof(), daylight(roomUniforms()), [0, 0, 0], 0, 40); this.turrets = this.view(buildTurrets(), daylight(roomUniforms()), [0, 0, 0], 0, 30); this.tower = this.view(buildTower(), daylight(roomUniforms()), [TX[0], 0, TX[1]]); this.crown = this.view(buildCrown(g.s.lit), daylight(roomUniforms()), [TX[0], 0, TX[1]]);
+    this.roof = this.view(buildRoof(), daylight(roomUniforms()), [0, 0, 0], 0, 40); this.turrets = this.view(buildTurrets(), daylight(roomUniforms()), [0, 0, 0], 0, 30); this.tower = this.view(buildTower(), daylight(roomUniforms()), [TX[0], 0, TX[1]]); this.crown = this.view(buildCrown(g.s.pen), daylight(roomUniforms()), [TX[0], 0, TX[1]]);
     this.grounds = this.view(buildGrounds({ g, api: this.api }), daylight(roomUniforms()), [0, 0, 0], 0, 44); for (const id of ['W', 'E']) this.gateTo(id, g.s.gates[id] ? 1 : 0); this.lodgeT = g.s.lodge ? 1 : 0; this.postT = POSTS.map(k => g.s.posts[k] ? 1 : 0); this.drawT = g.s.statues ? 1 : 0; }
   gateTo(id, t) { this['g' + id] = t; const m = this.grounds.sub['gate' + id]; if (m) m.rotation.y = t * 1.5; }
   addLodge(from) { this.drop(this.lodge); const g = this.g, l = g.d.lodge, pos = [PLOT[0], 0, PLOT[1]];
@@ -107,13 +107,14 @@ export class World {
   get east() { return this.cam.position.x > 6.6; }
   side() { const z = this.cam.position.z, x = this.cam.position.x; return Math.abs(x) > 38 && z < WALLZ; } // on the garden side of the garden gates
 
+  addPen() { this.drop(this.pen); const v = this.pen = this.view(buildPen({ g: this.g, api: this.api }), roomUniforms(), [TX[0], PEN_Y, TX[1]]), u = v.u; u.uAO.value = 0; u.uOn.value = .5; u.uDir.value = .3; u.uSun.value = 1.5; u.uH.value = 40; u.uFogFar.value = 430; u.uLamp.value.set(TX[0], PEN_Y + 3.6, TX[1]); } // built fresh each time you go up, because the table shows today’s house
   addDeep() { const u = roomUniforms(); this.deep = this.view(buildRegister({ g: this.g, api: this.api }), u, [DEEP_X, 0, 0]); u.uLamp.value.set(DEEP_X, 2.75, 0); if (this.g.s.great) { this.openGreat(); this.greatT = 1; } }
   openGreat(fresh) { if (this.road) return; const u = daylight(roomUniforms()); u.uFogFar.value = 260; this.road = this.view(buildVillage({ g: this.g, api: this.api }), u, [DEEP_X, 0, -4.75]); this.greatT = 0; if (fresh) { u.uReveal.value = 0; u.uOrigin.value.set(DEEP_X, 1, -3); this.road.t0 = this.now + .6; this.road.span = 4.6; this.road.dur = 9; } this.refresh(); }
   rebuildRoad() { if (this.road) { this.drop(this.road); this.road = null; const t = this.greatT; this.openGreat(); this.greatT = t; } }
 
   title(g, api) { this.g = g; this.api = api; this.clear(); this.titling = true; this.exterior(); this.addLodge(); for (const v of this.all) { v.u.uReveal.value = 0; v.u.uOrigin.value.set(-4, 1, 22); } this.t0 = undefined; this.near = this.all; }
 
-  get here() { const a = this.g.d.at; return a.zone === 'house' ? this.views[a.c + ',' + a.r] : a.zone === 'deep' ? this.deep : a.zone === 'road' ? this.road : a.zone === 'lodge' ? this.lodge : a.zone === 'lamp' ? this.lamp : this.grounds; }
+  get here() { const a = this.g.d.at; return a.zone === 'house' ? this.views[a.c + ',' + a.r] : a.zone === 'deep' ? this.deep : a.zone === 'road' ? this.road : a.zone === 'lodge' ? this.lodge : a.zone === 'pen' ? this.pen : this.grounds; }
   // which rooms could be seen from here, through doors that stand open and out of windows
   refresh() {
     const g = this.g, at = g.d.at, on = new Set(), vis = new Set(), q = [], add = (c, r, n) => { const k = c + ',' + r; if (!vis.has(k)) { vis.add(k); q.push([c, r, n]); } }, out = () => { on.add(this.grounds); on.add(this.lodge); }; if (this.titling) return;
@@ -125,21 +126,21 @@ export class World {
         for (const v of Object.values(this.views)) if (v.outs.some(([, w]) => sides.has(w)) && !on.has(v)) { on.add(v); } }
       if (sky) { on.add(this.tower); on.add(this.crown); } }
     else if (at.zone === 'out' || at.zone === 'lodge') { out(); for (const v of [this.roof, this.turrets, this.tower, this.crown, ...Object.values(this.bays)]) on.add(v); for (const v of Object.values(this.views)) if (v.outs.length) add(v.c, v.r, 3); flood(); }
-    else if (at.zone === 'lamp') { out(); for (const v of [this.lamp, this.roof, this.turrets, this.tower, ...Object.values(this.bays)]) on.add(v); }
+    else if (at.zone === 'pen') { out(); for (const v of [this.pen, this.roof, this.turrets, this.tower, ...Object.values(this.bays)]) on.add(v); }
     else { on.add(this.deep); if (this.road) on.add(this.road); }
     if (cov) on.delete(this.views[cov]); for (const v of [...on]) if (v.ann && (v === h0 || !on.has(this.views[beyond(v)]))) for (const a of v.ann) on.add(a);
     this.near = []; for (const v of this.all) { v.o.visible = on.has(v); if (on.has(v)) this.near.push(v); }
   }
-  solids() { const out = [], z = this.g.d.at.zone, p = this.cam.position; if (z === 'lamp') return out;
+  solids() { const out = [], z = this.g.d.at.zone, p = this.cam.position; if (z === 'pen') return this.pen.solids;
     const close = v => Math.abs(v.pos[0] - p.x) < 14 && Math.abs(v.pos[2] - p.z) < 14;
     for (const v of this.near) { if (v === this.roof || v === this.turrets || v === this.tower || v === this.crown) continue; if (v !== this.road && v !== this.grounds && !close(v)) continue; for (const s of v.solids) if (s[0] < p.x + 3 && s[2] > p.x - 3 && s[1] < p.z + 3 && s[3] > p.z - 3) out.push(s); for (const l of v.leaves) if (!this.g.d.open[l.e]) out.push(l.solid); }
     if (z === 'deep' && !this.g.s.great) out.push([DEEP_X - 2.2, -4.9, DEEP_X + 2.2, -4.5]);
     if (z === 'out') { for (const [id, x] of [['W', -50], ['E', 50]]) if (!this.g.s.gates[id]) out.push([x - 1.2, WALLZ - .15, x + 1.2, WALLZ + .15]); if (!this.g.s.lodge) out.push([PLOT[0] - 1.1, PLOT[1] + 8.8, PLOT[0] + 1.1, PLOT[1] + 9.2]); }
     return out; }
-  clamp(p) { const z = this.g?.d.at.zone; if (z === 'lamp') { let x = p.x - TX[0], y = p.z - TX[1], d = Math.hypot(x, y) || .01, k = Math.max(1.3, Math.min(3.2, d)) / d; p.x = TX[0] + x * k; p.z = TX[1] + y * k; } else if (z === 'road') p.z = Math.max(p.z, -4.75 - ROAD + 1); else if (z === 'out') keepIn(p, this.g.s.posts); }
-  floorAt(x, z) { const at = this.g?.d.at.zone; return at === 'lamp' ? LAMP_Y : at === 'out' ? lie(x, z) : 0; }
+  clamp(p) { const z = this.g?.d.at.zone; if (z === 'pen') { p.x = Math.max(TX[0] - 4.1, Math.min(TX[0] + 4.1, p.x)); p.z = Math.max(TX[1] - 4.1, Math.min(TX[1] + 4.1, p.z)); } else if (z === 'road') p.z = Math.max(p.z, -4.75 - ROAD + 1); else if (z === 'out') keepIn(p, this.g.s.posts); }
+  floorAt(x, z) { const at = this.g?.d.at.zone; return at === 'pen' ? PEN_Y : at === 'out' ? lie(x, z) : 0; }
   where(x, z) { // which place these feet are in, or null on a threshold
-    if (x > DEEP_X / 2) return { zone: z < -4.9 ? 'road' : 'deep' }; if (this.g.d.at.zone === 'lamp') return { zone: 'lamp' };
+    if (x > DEEP_X / 2) return { zone: z < -4.9 ? 'road' : 'deep' }; if (this.g.d.at.zone === 'pen') return { zone: 'pen' };
     const now = this.g.d.at, h = now.zone === 'house' && this.views[now.c + ',' + now.r]; if (h?.ann) { const [dx, dz] = DV[h.arch], ax = x - h.pos[0], az = z - h.pos[2], on = ax * dx + az * dz; if (on > 4.35 && on < 15.7 && Math.abs(ax * dz - az * dx) < 4.6) return { zone: 'house', c: now.c, r: now.r }; } // still the same room, only more of it
     const c = Math.round(x / PITCH) + START.c, r = Math.round(-z / PITCH), [X, , Z] = place(c, r); if (inside(c, r)) return Math.abs(x - X) < 4.35 && Math.abs(z - Z) < 4.35 && this.g.cell(c, r) ? { zone: 'house', c, r } : z > 6 || z < -61 || Math.abs(x) > 39 ? { zone: 'out' } : null;
     const lx = Math.abs(x - PLOT[0]), lz = z - PLOT[1]; if (this.g.d.lodge && lx < 4.9 && Math.abs(lz) < 5) return lx < 4.35 && Math.abs(lz) < 4.35 ? { zone: 'lodge' } : null; return z > 6 || z < -61 || Math.abs(x) > 39 ? { zone: 'out' } : null; }
@@ -152,6 +153,10 @@ export class World {
     return best;
   }
 
+  turn(t) { const p = (t - (this.penT || 0)) % 15, k = Math.min(4, Math.floor(p / 2)), q = p < 8 ? Math.min(1, p % 2 / 1.5) : 0; return [(k + ease(q)) * PI / 2, p < 8 && q < 1 ? 0 : 1, k]; } // four strokes, then lift, fifteen seconds round
+  drawPen(s, t) { const [a, up, k] = this.turn(t); s.pen.rotation.y = -a; s.pen._y = (s.pen._y || 0) + (up * .13 - (s.pen._y || 0)) * .2; s.pen.position.y = s.pen._y; s.cog1.rotation.y = -a * 2; s.cog2.rotation.y = a * 3; if (k !== this.stroke && k < 4) this.api.scratch?.(); this.stroke = k;
+    if (s.streets) { const q = this.penT ? Math.max(.001, Math.min(1, (t - this.penT - 5) / 2.5)) : 1; s.streets.visible = q > .01; s.streets.scale.y = ease(q); } }
+
   frame(t, dt) {
     this.now = t; shared.uTime.value = t; const g = this.g; this.sky.position.copy(this.cam.position);
     if (this.titling) { this.t0 ??= t + .3; const k = Math.max(0, (t - this.t0) / 7.5), v = this.calm || k >= 1 ? 99 : k * .7 + k * k * k * 15; for (const x of this.near) x.u.uReveal.value = v; }
@@ -161,9 +166,9 @@ export class World {
       for (const v of this.near) for (const l of v.leaves) { const to = g.d.open[l.e] ? 1 : 0; l.t += Math.sign(to - l.t) * Math.min(Math.abs(to - l.t), dt * 1.7); l.m.rotation.y = l.base + ease(l.t) * 1.62; }
       const v = this.here; if (v) { const s = v.sub;
         for (const n of ['great', 'little', 'middle']) if (s[n]) { const q = v['sw' + n]; s[n].rotation.x = q ? Math.sin((t - q) * 5) * .4 * Math.exp(-(t - q) * .7) : 0; }
-        if (s.lens && g.s.lit) s.lens.rotation.y = t * .42; if (s.under) s.under.rotation.y = g.s.lit ? -.9 : 0;
+        if (s.pen && g.s.pen) this.drawPen(s, t); if (s.under) s.under.rotation.y = g.s.pen ? -.9 : 0;
         if (s.hands) { const [h, m] = g.d.hands || (g.s.tallies.pugh ? [4, 10] : [9, 30]); s.hands.rotation.set(0, s.minute.rotation.y, 0, 'YXZ'); s.hands.rotation.z = -((h % 12 + m / 60) / 12) * 2 * PI; s.minute.rotation.order = 'YXZ'; s.minute.rotation.z = -(m / 60) * 2 * PI; } }
-      const p = t % 15, on = p < 6 && p % 1.5 < .7; if (g.s.lit) { const m = this.crown.u.uDir; m.value += ((on ? 1.5 : .8) - m.value) * Math.min(1, dt * 12); if (g.d.at.zone === 'lamp') this.lamp.u.uOn.value += ((on ? .9 : .1) - this.lamp.u.uOn.value) * Math.min(1, dt * 12); }
+      if (g.s.pen && this.crown.sub.vane) this.crown.sub.vane.rotation.y = -this.turn(t)[0];
       if (this.near.includes(this.grounds)) { const s = this.grounds.sub; STATUES.forEach(([, , ry], i) => { const m = s['statue' + i], to = ry + g.s.faces[i] * PI / 2; m.rotation.y = m._t === undefined ? to : m.rotation.y; m._t = to; let d = (to - m.rotation.y) % (2 * PI); if (d < -.01) d += 2 * PI; m.rotation.y += Math.min(d, dt * 1.3); });
         for (const id of ['W', 'E']) if (g.s.gates[id] && this['g' + id] < 1) this.gateTo(id, Math.min(1, this['g' + id] + dt)); this.lodgeT = Math.min(1, this.lodgeT + (g.s.lodge ? dt * .6 : 0)); s.lodgegate.rotation.y = this.lodgeT * 1.7;
         POSTS.forEach((k, i) => { const m = s['post' + i]; m._y ??= m.position.y; if (g.s.posts[k]) this.postT[i] = Math.min(1, this.postT[i] + dt * .22); const q = this.postT[i]; m.position.y = m._y - ease(q) * (2.4 + i * .42) + (q > 0 && q < 1 ? Math.sin(t * 60) * .008 : 0); m.visible = q < 1; }); // stone goes down slowly
@@ -172,7 +177,7 @@ export class World {
         for (const k in s) if (/^(apple|mound)/.test(k)) s[k].visible = !(k[0] === 'a' ? g.d.picked : g.d.dug)[+k.slice(5)]; }
       if (this.road) { this.greatT = Math.min(1, this.greatT + dt * .22); const a = ease(this.greatT) * 1.75; if (this.deep.sub.greatL) { this.deep.sub.greatL.rotation.y = a; this.deep.sub.greatR.rotation.y = -a; } }
     }
-    for (const v of this.near) if (v.sub.front && v.ft !== v.fd) { // fronts that swing, sink or roll up
+    for (const v of this.near) if (v.sub.front && v.fd !== 1) { // fronts that swing, sink or roll up. One opened on an earlier day starts out open
       v.ft = Math.min(1, (v.ft ?? 1) + dt * .5); v.fd = v.ft; const m = v.sub.front, q = ease(v.ft), k = MOVES[ROOMS[v.id].way]; m._b ??= [m.rotation.y, m.position.y]; if (v.ft < 1) v.fd = -1;
       if (k === 'swing') m.rotation.y = m._b[0] + q * SWING; else if (k === 'sink') { m.position.y = m._b[1] - q * 2.75; m.visible = v.ft < 1; } else m.scale.y = 1 - q * .93; }
     this.rubble(dt); this.r.render(this.scene, this.cam);
@@ -185,4 +190,4 @@ export class World {
     const cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d'), im = x.createImageData(n, n); for (let y = 0; y < n; y++) im.data.set(px.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); x.putImageData(im, 0, 0); return this.icons[t] = cv.toDataURL(); }
   dark(on) { const v = this.here; v.u.uOn.value = on ? .04 : 1; v.o.traverse(m => { if (m.name === 'glow') m.visible = on; }); }
 }
-const ONE = ['roof', 'turrets', 'tower', 'crown', 'grounds', 'lodge', 'lamp', 'deep', 'road'];
+const ONE = ['roof', 'turrets', 'tower', 'crown', 'grounds', 'lodge', 'pen', 'deep', 'road'];

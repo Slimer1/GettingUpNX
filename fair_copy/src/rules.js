@@ -11,9 +11,9 @@ const WEIGHT = [0, 10, 5, 2, .8];
 
 export class Game {
   constructor(saved) {
-    this.s = saved || { v: 2, seed: Math.floor(Math.random() * 1e9), day: 0, lit: false, great: false, home: false, named: false, stair: false, lodge: false, statues: false,
+    this.s = saved || { v: 2, seed: Math.floor(Math.random() * 1e9), day: 0, pen: false, great: false, home: false, named: false, stair: false, lodge: false, statues: false,
       tallies: {}, docs: {}, drawn: {}, fast: 0, cards: 0, up: {}, once: {}, gates: {}, faces: [0, 0, 0, 0], results: 0, purse: 0, posts: {}, drawer: 0, crossed: 0, fixed: [], mail: null, best: 0, endings: {}, name: '', d: null };
-    this.log = []; const s = this.s; s.posts ||= {}; s.grown ||= {}; if (s.d && !s.d.bag) Object.assign(s.d, { bag: ['spade', 'hammer'].filter(t => s.d[t]), far: 0, strides: 0, locks: 0 }); if (s.statues && s.plinth === undefined) { s.plinth = 0; s.paid = 1; } // older saves were given the cards on the spot
+    this.log = []; const s = this.s; s.posts ||= {}; s.grown ||= {}; if ('lit' in s) { s.pen = !!s.lit; delete s.lit; if (s.endings.lamp) { s.endings.pen = s.endings.lamp; delete s.endings.lamp; } if (s.d?.at?.zone === 'lamp') s.d.at = { zone: 'pen' }; } /* the room at the top used to hold a lamp */ if (s.d && !s.d.bag) Object.assign(s.d, { bag: ['spade', 'hammer'].filter(t => s.d[t]), far: 0, strides: 0, locks: 0 }); if (s.statues && s.plinth === undefined) { s.plinth = 0; s.paid = 1; } // older saves were given the cards on the spot
     if (!s.parted) { s.parted = 1; if (s.day > 1 || s.sawOut) s.gates = {}; } // the gardens used to join round the back: bolt the gates again, so each has to be reached
     if (!s.d) this.newDay();
   }
@@ -82,7 +82,7 @@ export class Game {
   deal(c, r, d, not = []) {
     const want = this.d.flags.narrow ? 2 : this.up('sheet') ? 4 : 3, got = [], onEdge = isEdge(c, r), tower = c === TOWER.c && r === TOWER.r;
     const pool = DECK.filter(x => !not.includes(x.id) && this.left(x.id) && this.turns(x.id, c, r, d).length);
-    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + r * .25 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (onEdge && this.fresh(x, c, r, d) ? 1.8 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (x.street && x.street === this.d.street ? 4 : 1) * (this.s.stair && !this.s.lit && !this.d.oil && x.items.some(i => i.t === 'oil') ? 2 : 1);
+    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + r * .25 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (onEdge && this.fresh(x, c, r, d) ? 1.8 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (x.street && x.street === this.d.street ? 4 : 1) * (this.s.stair && !this.s.pen && !this.d.oil && x.items.some(i => i.t === 'oil') ? 2 : 1);
     const pick = f => { const p = pool.filter(x => !got.includes(x.id) && f(x)); if (!p.length) return; let t = this.rnd() * p.reduce((n, x) => n + w(x), 0); for (const x of p) if ((t -= w(x)) <= 0) return got.push(x.id); got.push(p.at(-1).id); };
     if (tower && !not.includes('stair')) got.push('stair');
     const kind = r < 2 || this.rnd() < .45 - .05 * r;               // low down there's always a free way onward; higher up, sometimes
@@ -148,7 +148,7 @@ export class Game {
   pickApple(i) { if (this.d.picked[i]) return false; this.d.picked[i] = 1; this.gain('food', 1); return true; }
   dig(i) { if (!this.has('spade') || this.d.dug[i]) return null; this.d.dug[i] = 1; const first = !this.s.once['dig' + i]; this.s.once['dig' + i] = 1; const [t, n] = first && i % 2 ? ['card', 1] : [['coin', 4], ['key', 1], ['ink', 2], ['coin', 3], ['blot', 2]][i % 5]; this.gain(t, n); return t; }
   mail(to) { if (this.d.used.mail) return false; this.d.used.mail = 1; this.s.mail = { to, day: this.s.day }; return true; }
-  light(f, col, p) { if (this.s.lit) return 'lit'; if (this.d.oil < 1) return 'dry'; this.d.oil--; const L = SOL.lamp; if (f !== L.flashes || col !== L.colour || p !== L.period) return 'wrong'; this.s.lit = true; this.s.endings.lamp = this.s.day; return 'right'; }
+  start(n, col, p) { if (this.s.pen) return 'lit'; if (this.d.oil < 1) return 'dry'; this.d.oil--; const L = SOL.pen; if (n !== L.strokes || col !== L.colour || p !== L.period) return 'wrong'; this.s.pen = true; this.s.endings.pen = this.s.day; return 'right'; }
   nameFirst(t) { const w = t.toUpperCase().replace(/[^A-Z]/g, ''); if (w !== SOL.first && w !== 'H' + SOL.first) return false; this.s.named = true; return true; }
   tryGreat() { if (this.s.named && this.tallyCount === TALLIES.length) this.s.great = true; return this.s.great; }
   get allDrawn() { return NAMED.every(id => this.s.drawn[id]); }

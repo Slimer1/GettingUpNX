@@ -1,8 +1,8 @@
 // Everything the game says, and every room it can deal. No code that touches the screen. Spoilers throughout.
 export const COLS = 7, ROWS = 6;
-export const START = { c: 3, r: 0 }, TOWER = { c: 5, r: 4 };   // the lamp house stands over TOWER; its stair can only be drawn there
+export const START = { c: 3, r: 0 }, TOWER = { c: 5, r: 4 };   // the garret stands over TOWER; its stair can only be drawn there
 
-// Each street in the lost village painted its doors one colour. The lamp puzzle leans on this.
+// Each street in the lost village painted its doors one colour. The pen puzzle leans on this.
 export const STREETS = {
   market: { name: 'Market Street', door: 0x3f6f96 }, chapel: { name: 'Chapel Row', door: 0x3d7a55 },
   kiln: { name: 'Kiln Lane', door: 0xb4472f }, walk: { name: 'High Walk', door: 0xe4e4dc },
@@ -87,7 +87,7 @@ laundry|Laundry|NS|0|1|tile/5|+blot|washlines ironing basket|Someone else’s wa
 sewing|Sewing Room|SE|0|1|rose/3|+coin*2|sewing dummy bolts / sampler0|Half a wedding dress. The other half’s on the chair.
 loom|Weaving Room|SW|0|2|straw/5|+blot,+coin|loom spinning bolts|Forty threads to the inch.
 smithy|Smithy|S|0|2|brick/4|+crowbar,+key,d:steps-2|forge anvil pegboard|Everything in here started out as something else.
-coachhouse|Coach House|SE|0|2|barn/5|+oil,+crank|cart saddles lantern hay|A cart, and a flask of lamp oil under the seat.|market 1
+coachhouse|Coach House|SE|0|2|barn/5|+oil,+crank|cart saddles lantern hay|A cart, and a can of oil under the seat.|market 1
 woolloft|Wool Loft|SEN|1|2|barn/5|+key,+coin|fleeces hay scales|Fleeces stacked to the beams.|kiln 1
 kilnroom|Kiln Room|SW|0|2|brick/4|+ink,+coin*2|kiln pots crates|Still ticking as it cools.|kiln 4
 potting|Potting Shed|SE|0|1|barn/5|+spade|plantbench pots tools|A spade, and nobody watching the borders.
@@ -95,7 +95,7 @@ carpenter|Carpenter’s Shop|SEW|1|2|oak/5|+key,p:wide|workbench sawhorse planks
 printing|Print Room|SE|1|3|slate/5|+ink*2,+blot|press typecase poster0 / poster poster|Set solid, in ten point, backwards.
 boiler|Boiler Room|S|1|3|brick/4|+matches,p:nohall,d:steps-3|boiler coal pipes|It heats every passage in the house.
 cobbler|Cobbler’s|S|0|2|oak/5|e:steps+7|shoes workbench stool / poster|New heels while you wait.
-oil|Oil Store|S|0|1|clay/4|+oil|oildrums tins lamps|Lamp oil, by the flask.|kiln 2
+oil|Oil Store|S|0|1|clay/4|+oil|oildrums tins lamps|Oil for anything that turns, by the can.|kiln 2
 darkroom|Darkroom|S|0|2|dark/0|+blot|glowwall photobench|A red lamp, with a switch.|kiln 5
 #study
 study|Study|SE|1|1|green/6|+ink|cabinet carddesk shelf rug / landscape|A cabinet with four letter wheels.|chapel 4
@@ -256,12 +256,12 @@ export const ROOMS = Object.fromEntries([...EVERY, ...LODGES, ...PARSE(ANNEX),
 for (const id in WAYS) { const [grow, way, need, toll] = WAYS[id]; Object.assign(ROOMS[id], { grow, annex: 'x' + id, way, need, toll }); ROOMS['x' + id].way = way; }
 export const ANNEXED = Object.keys(WAYS);
 export const NAMED = DECK.filter(r => r.street).map(r => r.id);
-export const THING = { ink: ['ink', 'inks'], key: ['key', 'keys'], coin: ['coin', 'coins'], blot: ['blotter', 'blotters'], food: ['bite to eat', 'bites to eat'], meal: ['good meal', 'good meals'], oil: ['flask of lamp oil', 'flasks of lamp oil'], card: ['punch card', 'punch cards'],  fast: ['phial of fast ink', 'phials of fast ink'], steps: ['step', 'steps'] };
+export const THING = { ink: ['ink', 'inks'], key: ['key', 'keys'], coin: ['coin', 'coins'], blot: ['blotter', 'blotters'], food: ['bite to eat', 'bites to eat'], meal: ['good meal', 'good meals'], oil: ['can of oil', 'cans of oil'], card: ['punch card', 'punch cards'],  fast: ['phial of fast ink', 'phials of fast ink'], steps: ['step', 'steps'] };
 export const amt = (t, n) => ITEMS[t] ? ITEMS[t][1] : t === 'ink' ? `${n} ink` : `${n} ${THING[t][n === 1 ? 0 : 1]}`;
 export function effectText(r, out = () => false) { // written from the same data the rules use, so a card can't lie
   const o = [], c = {}; for (const i of r.items) c[i.t] = (c[i.t] || 0) + i.n; const has = Object.entries(c).map(([t, n]) => ITEMS[t] && out(t) ? 'something useful' : amt(t, n)); if (has.length) o.push(`Holds ${has.join(', ')}.`);
   for (const f of r.fx) { const g = `${f.n > 0 ? 'gain' : 'lose'} ${amt(f.t, Math.abs(f.n))}`; o.push(f.per ? `First visit: ${g} for each ${TYPES[f.per].toLowerCase()} room today.` : f.on === 'd' ? `When drawn, ${g}.` : f.on === 'e' ? `First visit: ${g}.` : `Every visit: ${g}.`); }
-  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); if (r.id === 'stair') o.push('Leads to the lamp house.'); return o.join(' '); }
+  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); if (r.id === 'stair') o.push('Leads to the garret.'); return o.join(' '); }
 
 // Permanent improvements, bought at a terminal with punch cards. [id, name, what it does, cost per level]
 export const UPGRADES = [
@@ -286,7 +286,7 @@ export const SURVEYORS = [
 export const TALLIES = SURVEYORS.slice(1).map(s => s.id);
 export const GROUNDS = { chimneys: 6, stones: 7, yews: 8, benches: 5 }; // the grounds are built from these, and the lodge gate asks for them
 export const SOL = {
-  lamp: { flashes: 4, colour: 'green', period: 15 }, bells: ['great', 'little', 'middle', 'great'], clock: { h: 4, m: 10 }, cabinet: 'WREN',
+  pen: { strokes: 4, colour: 'green', period: 15 }, bells: ['great', 'little', 'middle', 'great'], clock: { h: 4, m: 10 }, cabinet: 'WREN',
   buried: { c: 1, r: 5 }, neighbours: ['kitchen', 'nursery'], first: 'MARL', dove: { ...TOWER }, gate: [6, 7, 8, 5],
 };
 export const DOCS = {
@@ -296,15 +296,15 @@ export const DOCS = {
 
 To the Surveyor,
 
-The light at Carrow House went out five nights ago. It’s the only light on the pass and you’re there to relight it.
+The pen at Carrow House stopped five nights ago. It’s a drawing engine, a great brass one, and it keeps the map of the whole pass. You’re there to start it again.
 
 You’ll find the house blank past the first doors. This is usual. The outer walls are fixed, seven rooms across and six deep, but what’s inside them is whatever its surveyor draws. So draw it: open a door, choose what lies behind, and walk in. You carry ink for the finer rooms and a key for the stiffer locks.
 
 It’s tiring work. You’ve about fifty rooms’ walking in you before you must stop. Ink doesn’t hold overnight in this valley, and by morning the sheet will be white again.
 
-You’ll have seen the lamp house from the road, standing up out of the roof. We have no record of a stair to it. There must be one. It will want oil when you get there, and its proper character: how many flashes, what colour, and how long. We’ve mislaid the particulars.
+It’s kept in the garret. You’ll have seen that from the road, standing up out of the roof. We have no record of a stair to it. There must be one. The works will want oil when you get there, and the pen its proper setting: how many strokes, what ink, and how long a round. We’ve mislaid the particulars.
 
-Light the lamp. That is the whole of the job.
+Start the pen. That is the whole of the job.
 
 H. Marl` },
   seven: { title: 'Pencil, inside the front door', where: 'Entrance Hall', body:
@@ -314,21 +314,21 @@ He told all of us it was the whole of the job, too.` },
   chartnote: { title: 'Sheet 118, Carrow Pass', where: 'Map Room', body:
 `The newest of thirty maps. No two agree on the plan of the house. Beside the tower, in magenta:
 
-      Carrow Lt.   Fl( ▒ ) ▒▒▒   15s
+      Carrow Pen   ▒ str.  ▒▒▒  15s
 
 A thumb has taken out the middle.
 
-The key in the corner: “Fl(2) R 10s. Two flashes, red, the whole pattern repeating every ten seconds. W white, R red, G green, B blue.”` },
+The key in the corner: “2 str. R 10s. Two strokes, red ink, and the whole round again every ten seconds. K black, W white, R red, G green, B blue.”` },
   sampler: { title: 'Sampler over the bed', where: 'Keeper’s Bedroom', body:
 `ONE FOR THE MARKET
 ONE FOR THE ROW
 ONE FOR THE KILN
 ONE FOR THE WALK
-THEN DARK, AND ROUND AGAIN
+THEN LIFT, AND ROUND AGAIN
 
 E. Prowse, aged 9. The stitching underneath is newer: “Still four. Still counting.”` },
   notices: { title: 'Gazetteer, 1899', where: 'Library', body:
-`CARROW PASS. The white light is discontinued. The keeper, Miss Prowse, has glazed the lamp to match the doors in Chapel Row, and declines to say why.
+`CARROW PASS. The black ink is discontinued. The keeper, Miss Prowse, has filled the great pen to match the doors in Chapel Row, and declines to say why.
 
 ERRATUM. Travellers are advised there is no Chapel Row at Carrow.` },
   rhyme: { title: 'Rhyme on the nursery wall', where: 'Nursery', body:
@@ -340,7 +340,7 @@ Great bell, home we go.
 Pencil marks up the door frame, with names and dates. The last is June 1897. Eleven children.` },
   telegram: { title: 'Telegram, never delivered', where: 'Post Room', body:
 `TO OFFICE GENERAL SURVEY
-CARROW LIGHT OUT TEN PAST FOUR THIS MORNING STOP NO STORM NO FAULT STOP KEEPER PUT IT OUT HERSELF STOP CLOCK STOPPED WITH IT STOP SEND NOBODY STOP` },
+CARROW PEN STOPPED TEN PAST FOUR THIS MORNING STOP NO FROST NO FAULT STOP KEEPER STOPPED IT HERSELF STOP CLOCK STOPPED WITH IT STOP SEND NOBODY STOP` },
   clocknote: { title: 'Engraving on the clock', where: 'Clock Room', body:
 `I STOP WHEN SHE DOES.
 
@@ -376,31 +376,31 @@ Someone has gone down the list in pencil, writing a room beside each. Pell, kitc
   keeperlog: { title: 'Keeper’s log', where: 'Keeper’s Bedroom', body:
 `3 March 1931. Oil enough till summer. That’s not it.
 
-The Office will only come if the lamp’s out. They have never once come because it was lit.
+The Office will only come if the pen stops. They have never once come because it was running.
 
-I’m seventy-nine. I have drawn every room from memory every morning for thirty-three years, and one day soon I’ll forget somebody’s curtains. Better a surveyor learns them while I can still correct the work.
+I’m seventy-nine. I have sat up there and drawn every room from memory every morning for thirty-three years, and one day soon I’ll forget somebody’s curtains. Better a surveyor learns them while I can still correct the work.
 
-Out tomorrow, then. Early.` },
+I’ll stop it tomorrow, then. Early.` },
   scope: { title: 'Through the telescope', where: 'Lookout', body:
 `Empty valley. Grass, wall, mountain. You try lower down the pass. Grass.
 
 Then the light shifts, and for a moment there’s a straight line down there, with a second beside it. Grass doesn’t do straight lines.` },
-  scope2: { title: 'Through the telescope, lamp lit', where: 'Lookout', body:
+  scope2: { title: 'Through the telescope, pen running', where: 'Lookout', body:
 `There are chimneys at the bottom of the valley. Ridge tiles. A weathercock.
 
 Smoke from one of them.` },
   towernote: { title: '“On Finding One’s Way Up”', where: 'Reading Room', body:
 `A surveyor’s field book, shelved as if it were a novel.
 
-“The lamp house stands on the roof, so there’s a room underneath it, so there’s a stair in that room. The house won’t offer you the stair anywhere else.
+“The garret stands on the roof, so there’s a room underneath it, so there’s a stair in that room. The house won’t offer you the stair anywhere else.
 
 “Which room? Count. From the front court you can see which of the seven bays it stands over. From the side you can see which of the six. Two sums and a walk. I was here three weeks before I thought of going outside. D. P.”` },
   dovenote: { title: '“The Dovecote at Carrow”', where: 'Aviary', body:
 `“Forty-two holes, seven across and six up, the same as the house, and laid out the same way. Bottom middle is the front hall.
 
-“Every bird has a room. I’ve left my own tally with the pair that nest under the lamp. Put your hand in gently. A. L.”` },
+“Every bird has a room. I’ve left my own tally with the pair that nest under the garret. Put your hand in gently. A. L.”` },
   statuenote: { title: 'A page about the statues', where: 'Sculpture Court', body:
-`“There are four more in the grounds, one on each side of the house. They were set up to face the light. They turned their backs the morning it went out.
+`“There are four more in the grounds, one on each side of the house. They were set up to watch the garret window. They turned their backs the morning the pen stopped.
 
 “They’ll turn again if you put your shoulder to them.”` },
   plinthnote: { title: 'In the drawer of the plinth', where: 'The grounds', body:
@@ -456,7 +456,7 @@ You ask about the 1898 survey. It was my own. I was twenty-four, and it was the 
 
 I filed it. That is what a surveyor does. The seven after me lost their nerve.
 
-Light the lamp.
+Start the pen.
 
 H. Marl` },
   re_pell: { title: 'Reply from 4 Market Street', where: 'Post', body:
@@ -474,7 +474,7 @@ NO SUCH ROUTE. SEE MAP.` },
   re_keeper: { title: 'Reply from the keeper', where: 'Post', body:
 `You’re the first to write to me since Colm. He asked what he could do instead of filing, and I told him: put your name down with ours. He left his tally with me for whoever asked next. Here it is.
 
-Every one of them has a tally about the place somewhere, in or out. Light the lamp and you’ll see what they’re for.
+Every one of them has a tally about the place somewhere, in or out. Start the pen and you’ll see what they’re for.
 
 Mind the third stair.
 
@@ -496,7 +496,7 @@ It wants one more line. You can close the outline, so it reads as one house in a
 
 She takes a pencil off the shelf, worn to about an inch, and puts it in your hand.
 
-“I don’t need them drawn every day. Just now and then, by somebody who’s been in all the rooms. That’s the only thing that ever kept them here. The lamp’s so people can find their way home.”
+“I don’t need them drawn every day. Just now and then, by somebody who’s been in all the rooms. That’s the only thing that ever kept them here. The pen only holds the page still while you look.”
 
 Outside somebody is ringing the bells. Great, little, middle, great.` },
 };
@@ -507,18 +507,18 @@ export const MAIL = [
 // Open questions. `when` and `done` read the save, so the notebook never knows more than the player does.
 export const LOOSE = [
   { when: s => s.sawWeak || Object.keys(s.grown || {}).length, done: s => Object.keys(s.grown || {}).length === ANNEXED.length, text: 'Twelve rooms go on further than they should: behind brick, boards, books, and worse. Some want the right tool and some only want working out. What’s opened stays open.' },
-  { when: s => s.docs.letter, done: s => s.lit, text: 'Light the lamp. It needs oil, and its character: flashes, colour, period.' },
-  { when: s => s.docs.letter, done: s => s.stair, text: 'There’s a lamp house on the roof and no record of a stair to it. Where exactly does it stand?' },
-  { when: s => s.docs.chartnote, done: s => s.lit, text: 'The map has lost two of the lamp’s three particulars.' },
-  { when: s => s.docs.notices, done: s => s.lit, text: 'The lamp was glazed to match some doors. Which doors?' },
+  { when: s => s.docs.letter, done: s => s.pen, text: 'Start the pen. It needs oil, and its setting: strokes, ink, seconds.' },
+  { when: s => s.docs.letter, done: s => s.stair, text: 'There’s a garret up on the roof and no record of a stair to it. Where exactly does it stand?' },
+  { when: s => s.docs.chartnote, done: s => s.pen, text: 'The map has lost two of the pen’s three particulars.' },
+  { when: s => s.docs.notices, done: s => s.pen, text: 'The pen was filled to match some doors. Which doors?' },
   { when: s => s.docs.rhyme, done: s => s.tallies.abney, text: 'A rhyme about three bells.' },
   { when: s => s.docs.clocknote, done: s => s.tallies.pugh, text: 'The clock stopped when “she” did. When was that?' },
   { when: s => s.docs.cabinetnote, done: s => s.tallies.kadar, text: 'A cabinet that wants the hills read from low to high.' },
-  { when: s => s.docs.dovenote, done: s => s.tallies.lindqvist, text: 'Something is in the dovecote, with the pair that nest under the lamp.' },
+  { when: s => s.docs.dovenote, done: s => s.tallies.lindqvist, text: 'Something is in the dovecote, with the pair that nest under the garret.' },
   { when: s => s.docs.telegram, done: s => s.tallies.sayre, text: 'The Post Room still sends letters. Who would answer?' },
   { when: s => s.docs.glow, done: s => s.tallies.okafor, text: 'A cross on the plan: top row, second from the left.' },
   { when: s => s.docs.laundry, done: s => s.tallies.vell, text: 'Numbers four and five had a door between them.' },
-  { when: s => s.docs.statuenote || s.statueSeen, done: s => s.statues, text: 'Four statues in the grounds with their backs to the light.' },
+  { when: s => s.docs.statuenote || s.statueSeen, done: s => s.statues, text: 'Four statues in the grounds with their backs to the house.' },
   { when: s => s.statues && !s.docs.plinthnote, done: () => false, text: 'A drawer has come out of the plinth of a statue. What’s in it?' },
   { when: s => s.docs.plinthnote || s.sawPosts || Object.keys(s.posts || {}).length, done: s => Object.keys(s.posts).length === 4, text: 'Rows of coloured stone posts in a gap in the north wall of the east garden. As many doors of that colour in the house, on one day, sends a row down.' },
   { when: s => Object.keys(s.posts || {}).length === 4, done: s => s.crossed, text: 'All the stone posts are down. What were they keeping people out of?' },
@@ -527,7 +527,7 @@ export const LOOSE = [
   { when: s => s.great, done: s => s.home, text: 'Some windows in Carrow are lit and some are dark.' },
 ];
 export const ENDINGS = {
-  lamp: ['The lamp is lit', 'Four green flashes, then dark, and round again. It goes out over the roofs you drew, over the wall, and down the empty valley.', 'That was the whole of the job.'],
+  pen: ['The pen is running', 'Four green strokes, then it lifts, and round again. The walls you drew this morning stop fading. The house is on the map.', 'That was the whole of the job.'],
   file: ['Filed', 'You close the outline. One house, one valley. The Office writes back by return of post, delighted, and offers you a desk. When you look up from the letter there’s no road under the drawing board. Only grass.', 'It was only ink. In the morning the board will still be there.'],
   letter: ['Carrow, as it stands', 'You write the names in small, the way you’d letter any town. Market Street. Chapel Row. Kiln Lane. High Walk. Doors open all the way down the road.', 'You send no copy to the Office. You put your own name in the register, on the ninth line.'],
 };

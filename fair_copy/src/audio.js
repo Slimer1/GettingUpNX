@@ -27,7 +27,7 @@ const S = {
   smash: t => { hiss(t, .12, 160, 1, 1.6); hiss(t + .03, .5, 420, .6, .9); for (let i = 0; i < 11; i++) hiss(t + .18 + i * .07, .06, 500 + i * 73 % 600, 2.2, .45 - i * .03); },
   stone: t => { const f = hiss(t, 1.3, 170, 3, 1.3); f.frequency.linearRampToValueAtTime(240, t + 1.2); }, print: t => { for (let i = 0; i < 22; i++) hiss(t + i * .055, .03, 2900 + i % 3 * 400, 5, .28); tone(t + 1.3, 1175, .6, .06); }, ting: t => tone(t, 2093, 1.4, .09),
   tune: t => [392, 440, 494, 587, 494, 440, 392, 330, 294, 330, 392].forEach((f, i) => { tone(t + i * .3, f, 1.5, .09, 'triangle'); if (i % 4 === 0) tone(t + i * .3, f / 2, 2, .07); }), doves: t => [0, .5, .9].forEach(d => { const o = tone(t + d, 420, .38, .08); o.frequency.linearRampToValueAtTime(330, t + d + .34); }),
-  lamp: t => { hiss(t, 1.2, 1200, .5, .35); [196, 294, 392, 587].forEach((f, i) => tone(t + .5 + i * .5, f, 6 - i * .4, .1)); },
+  engine: t => { hiss(t, 1.2, 1200, .5, .35); [196, 294, 392, 587].forEach((f, i) => tone(t + .5 + i * .5, f, 6 - i * .4, .1)); },
   great_door: t => { hiss(t, 4.5, 110, 1.2, 1.4); const f = hiss(t + .5, 5, 260, 9, .5); f.frequency.linearRampToValueAtTime(130, t + 4); bell(t + 3, 146, .2, 6); },
 };
 export function play(n, a) { if (ac && vol > 0) try { S[n]?.(ac.currentTime + .005, a); } catch {} }
