@@ -33,7 +33,8 @@ To play in a desktop browser, open `app/src/main/assets/index.html`.
 |---|---|
 | `app/src/main/assets/js/core.js` | The rules, costs, worlds and upgrades. Balance changes go here |
 | `app/src/main/assets/js/skills.js` | The star tree: names, prices and effects |
-| `app/src/main/assets/js/planet.js` | The globe shader, terrain and plants |
+| `app/src/main/assets/js/planet.js` | The globe shader and terrain |
+| `app/src/main/assets/js/life.js` | The 3D plants, machines, moons and rings |
 | `app/src/main/assets/js/ui.js` | Buttons, touch, sheets, saving |
 | `app/src/main/java/app/firstgreen/MainActivity.java` | The Android shell (a WebView) |
 

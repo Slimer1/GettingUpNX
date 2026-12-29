@@ -271,7 +271,7 @@
   function needOf(s, i) { return PLANTS[i].need * gifts(s).need; }
   function unlocked(s, kind, i) {
     if (kind === 'plant') return s.own.plant[i] > 0 || habitable(s) >= needOf(s, i);
-    return i === 0 || s.own[kind][i - 1] > 0 || s.own[kind][i] > 0;
+    return true;          // machines only ever need the seeds
   }
   function buy(s, kind, i, n) {
     if (n < 1 || !unlocked(s, kind, i)) return false;
@@ -291,6 +291,7 @@
       for (var i = 0; i < SHOPS[kind].length; i++) {
         if (!unlocked(s, kind, i) || (picked && s.skip[kind][i])) continue;
         var own = s.own[kind][i], c = cost(s, kind, i, 1);
+        if (kind !== 'plant' && i && c > Math.max(s.seeds, r.seeds * 60)) continue;     // out of reach for now
         var gain = SHOPS[kind][i].rate * ((own + 1) * milestones(own + 1, every) - own * milestones(own, every)) * (one[SHOPS[kind][i].id] || 1);
         var v = c / gain;
         if (!best || v < best.v) best = { kind: kind, i: i, cost: c, v: v };

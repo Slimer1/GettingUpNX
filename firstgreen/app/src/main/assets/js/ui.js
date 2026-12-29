@@ -63,9 +63,9 @@
         html += '<div class="row" data-i="' + i + '">' + (keeper ? '<button class="ic auto" role="switch" aria-label="Let the groundskeeper buy ' + it.name + '">' + icon(it.id) + '<i>' + icon('check') + '</i></button>' : '<div class="ic">' + icon(it.id) + '</div>') + '<div><h3>' + it.name + ' <b></b></h3><p></p><div class="mile" title="Doubles every ' + C.milestoneAt(s, kind) + '"></div></div><button class="buy"></button></div>';
       } else if (!shownLock) {
         shownLock = true;
-        var n = kind === 'plant' ? C.needs(s, i) : null;
+        var n = C.needs(s, i);
         html += '<div class="row locked"><div class="ic">' + icon(it.id) + '</div><div><h3>' + it.name + '</h3><p>' +
-          (n ? 'Grows at ' + deg(n.c) + ' with ' + n.o.toFixed(1) + '% oxygen' : 'Buy a ' + list[i - 1].name.toLowerCase() + ' first') + '</p></div></div>';
+          'Grows at ' + deg(n.c) + ' with ' + n.o.toFixed(1) + '% oxygen</p></div></div>';
       }
     });
     $('shop').innerHTML = html;

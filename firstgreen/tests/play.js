@@ -48,7 +48,9 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   assert.deepEqual(await st(() => Object.values(Core.SHOPS).flat().filter(x => !document.getElementById('i-' + x.id)).map(x => x.id)), []);
   await st(() => { const s = firstgreen.state; s.perks.keeper = 1; s.keeper = true; Object.keys(s.own).forEach(k => s.own[k] = s.own[k].map(() => 3)); s.seeds = 0; firstgreen.state = s; });
   await p.waitForTimeout(500);
-  assert.equal(await st(() => new Set(firstgreen.scene.sites.map(x => x.kind).filter(Boolean)).size), 21);
+  // all 57 items show up, on the ground or in orbit
+  assert.deepEqual(await st(() => { const on = new Set(firstgreen.scene.garden.sites.filter(x => x.kind >= 0).map(x => Life.KINDS[x.kind].id).concat(Life.FLYERS.map(f => f.id))); return Object.values(Core.SHOPS).flat().map(x => x.id).filter(id => !on.has(id)); }), []);
+  assert.equal(await st(() => firstgreen.scene.globe.life.ok), true);
   await p.tap('#t-heat'); await p.tap('[data-all="1"]'); assert.equal(await st(() => firstgreen.state.skip.heat.every(Boolean)), true);
   await p.tap('.row[data-i="2"] .auto'); assert.deepEqual(await st(() => [firstgreen.state.skip.heat[2], firstgreen.state.skip.heat[1], firstgreen.state.skip.plant[0]]), [0, 1, 0]);
   await st(() => { const s = firstgreen.state; s.perks = {}; s.keeper = false; Object.keys(s.own).forEach(k => s.own[k] = s.own[k].map(() => 0)); s.own.plant[0] = 1; firstgreen.state = s; });

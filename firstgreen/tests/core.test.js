@@ -20,9 +20,9 @@ test('max buys all it can and never overspends', () => {
   }
   assert.equal(C.buy(on(0, { seeds: 5 }), 'heat', 0, 1), false);
 });
-test('locked things cannot be bought', () => {
+test('machines need only seeds; plants need the right climate', () => {
   const s = on(0, { seeds: 1e9 });
-  assert.equal(C.buy(s, 'heat', 1, 1), false); assert.equal(C.buy(s, 'plant', 3, 1), false);
+  assert.equal(C.buy(s, 'heat', 5, 1), true); assert.equal(C.buy(s, 'oxy', 4, 1), true); assert.equal(C.buy(s, 'oxy', 17, 1), false); assert.equal(C.buy(s, 'plant', 3, 1), false);
 });
 test('life is held back by the lower gauge', () => {
   const t = C.planetAt(0).target, s = on(0, { heat: t, oxy: t * .01 }); s.own.plant[0] = 1;
