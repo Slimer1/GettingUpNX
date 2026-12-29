@@ -6,7 +6,7 @@ var sim := BattleSim.new(); var sky := Sky3.new(); var cam := Camera3D.new(); va
 var A := {}                    # sim unit -> {n: Actor, p0, p1, lock, dead}
 var acc := 0.0; var speed := 1.0; var intro := 2.6; var outro := -1.0; var skipping := false; var done := false
 var noise_t := FastNoiseLite.new(); var region := "vale"; var kind := "field"; var names := ["",""]; var cols := [Color.BLUE, Color.RED]
-var base_yaw := 0.0; var focus := Vector3(); var dist := 27.0; var yaw := .0; var auto := true; var auto_t := 0.0; var shake := 0.0
+var wide := 1.0; var base_yaw := 0.0; var focus := Vector3(); var dist := 27.0; var yaw := .0; var auto := true; var auto_t := 0.0; var shake := 0.0
 var bolts: Array = []; var bars := MultiMesh.new(); var numbers: Array = []; var num_i := 0
 var ui := CanvasLayer.new(); var hud := {}; var feed: VBoxContainer
 var touches := {}; var pinch := 0.0; var watch = null; var drag := 0.0
@@ -16,7 +16,7 @@ var frame := 0; var last_sound := {}
 func setup(o: Dictionary):
 	region = o.region; kind = o.get("kind","field"); names = o.names; cols = o.cols
 	sim.setup(o.ours, o.get("allies",[]), o.theirs, o.get("seed", randi()), o.get("practice", false))
-	add_child(sky); sky.at(o.get("hour", 11.0), -50.0); sky.quality(Game.settings.quality, 62.0); sky.fog(52, 130)
+	add_child(sky); sky.at(o.get("hour", 11.0), -50.0); sky.quality(Game.settings.quality, 62.0); wide = 1.0 if sim.start_n[0] <= 50 else lerpf(1.28, 1.5, clampf((sim.start_n[0] - 50)/40.0, 0, 1)); sky.fog(52*wide, 130*wide)   # pull back so a big army fits
 	cam.fov = 36; cam.near = .3; cam.far = 220; add_child(cam); add_child(fx)
 	noise_t.seed = randi()%99; noise_t.frequency = .035
 	_ground(); _scenery(); _bars()
@@ -102,7 +102,7 @@ void fragment(){ ALBEDO=pow(c,vec3(2.2))*(.55+.75*k); ROUGHNESS=1.0; NORMAL=norm
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func _bars():
-	var q := QuadMesh.new(); q.size = Vector2(1,.13); bars.transform_format = MultiMesh.TRANSFORM_3D; bars.use_custom_data = true; bars.mesh = q; bars.instance_count = 100; bars.visible_instance_count = 0; bars.custom_aabb = AABB(Vector3(-60,-5,-60),Vector3(120,40,120))
+	var q := QuadMesh.new(); q.size = Vector2(1,.13); bars.transform_format = MultiMesh.TRANSFORM_3D; bars.use_custom_data = true; bars.mesh = q; bars.instance_count = 260; bars.visible_instance_count = 0; bars.custom_aabb = AABB(Vector3(-60,-5,-60),Vector3(120,40,120))
 	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, shadows_disabled, depth_test_disabled; varying vec4 c; void vertex(){ c=INSTANCE_CUSTOM; MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]); }
 void fragment(){ float e=step(.05,UV.x)*step(UV.x,.95)*step(.2,UV.y)*step(UV.y,.8); float f=step((UV.x-.05)/.9,c.a); ALBEDO=mix(vec3(.02),mix(vec3(.05),pow(c.rgb,vec3(2.2)),f),e); ALPHA=.9; }"
 	var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = 3; var mi := MultiMeshInstance3D.new(); mi.multimesh = bars; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = bars.custom_aabb; add_child(mi)
@@ -140,7 +140,7 @@ func _finish():
 	done = true; Sfx.play("win" if sim.winner == 0 else "lose", 1.0); finished.emit(sim.result())
 
 func _actors(d: float):
-	var k := clampf(acc/sim.DT, 0, 1); var i := 0; var many := A.size() > 44
+	var k := clampf(acc/sim.DT, 0, 1); var i := 0; var share := 1 if A.size() <= 44 else 2 if A.size() <= 100 else 3
 	for u in A.keys():
 		var a: Dictionary = A[u]; var n: Actor = a.n
 		if a.dead:
@@ -158,13 +158,13 @@ func _actors(d: float):
 			elif u.moving and v > .5: n.play("Running_A" if v > 2.7 else "Walking_A", clampf(v/(3.9 if v > 2.7 else 1.9), .6, 1.6))
 			elif u.block > 0 and u.target and not u.w.ranged and u.target.pos.distance_to(u.pos) < 4: n.play("Blocking")
 			else: n.play(Actor.idle_for(u.h))
-		# half-rate skinning when the field is crowded
+		# fewer animation updates per soldier when the field is crowded
 		a.adt += d
-		if not many or (frame + u.id) % 2 == 0: n.ap.advance(a.adt); a.adt = 0
+		if (frame + u.id) % share == 0: n.ap.advance(a.adt); a.adt = 0
 		if u.burn > 0 and randf() < d*9: fx.puff(n.position + Vector3(0,1,0), 1, Color(1,.45,.1)*1.6, .5, .5, 1.6, .5)
 		if u.slow > 0 and randf() < d*4: fx.puff(n.position + Vector3(0,.8,0), 1, Color(.5,.85,1), .3, .5, .4, .7)
 		if u.moving and u.vel.length() > 3 and randf() < d*1.6: fx.puff(n.position + Vector3(0,.1,0), 1, {"sand":Color(.8,.7,.5),"ash":Color(.92,.95,1)}.get(region, Color(.55,.48,.36)), .5, .4, .3, .8, false, 0.0)
-		if i < 100 and (u.hp < u.maxhp*.995 or watch == u):
+		if i < 260 and (u.hp < u.maxhp*.995 or watch == u):
 			bars.set_instance_transform(i, Transform3D(Basis(), n.position + Vector3(0,2.95,0))); var c: Color = Color(.42,.82,.40) if u.side == 0 and not u.ally else Color(.45,.70,.95) if u.side == 0 else Color(.90,.34,.28); c.a = u.hp/u.maxhp; bars.set_instance_custom_data(i, c); i += 1
 	bars.visible_instance_count = i
 
@@ -261,7 +261,7 @@ func _nums(d: float):
 # ------------------------------------------------------------ camera
 func _cam(dt: float):
 	if intro > 0 and auto:
-		var k := 1.0 - intro/2.6; k = k*k*(3-2*k); focus = Vector3(-10,1,0).lerp(Vector3(0,.6,0), k); dist = lerpf(15, 31, k); yaw = base_yaw + lerpf(.75, 0, k)
+		var k := 1.0 - intro/2.6; k = k*k*(3-2*k); focus = Vector3(-10,1,0).lerp(Vector3(0,.6,(wide-1.0)*7.0), k); dist = lerpf(15, 31*wide, k); yaw = base_yaw + lerpf(.75, 0, k)
 	elif watch and A.has(watch): focus = focus.lerp(A[watch].n.position + Vector3(0,1,0), minf(1, dt*5)); 
 	elif auto:
 		auto_t += dt; var c := Vector2(); var w := 0.0; var sp := 0.0
@@ -271,7 +271,7 @@ func _cam(dt: float):
 		if w > 0:
 			c /= w
 			for s in 2: for u in sim.live[s]: sp += u.pos.distance_to(c)
-			sp /= maxf(1, sim.live[0].size()+sim.live[1].size()); focus = focus.lerp(Vector3(c.x,.8,c.y), 1.0-exp(-dt*1.3)); dist = lerpf(dist, clampf(11.5 + sp*1.75, 15, 32) if not sim.over else 15.0, 1.0-exp(-dt*.8)); yaw = lerpf(yaw, base_yaw + sin(auto_t*.13)*.4, 1.0-exp(-dt))
+			sp /= maxf(1, sim.live[0].size()+sim.live[1].size()); focus = focus.lerp(Vector3(c.x,.8,c.y), 1.0-exp(-dt*1.3)); dist = lerpf(dist, clampf((11.5 + sp*1.75)*wide, 15, 32*wide) if not sim.over else 15.0, 1.0-exp(-dt*.8)); yaw = lerpf(yaw, base_yaw + sin(auto_t*.13)*.4, 1.0-exp(-dt))
 	var pitch := .27 + dist*.0058; shake = maxf(0, shake - dt*.6)
 	var o := Vector3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch))
 	cam.position = focus + o*dist + Vector3(randf()-.5, randf()-.5, 0)*shake; cam.look_at(focus + Vector3(0,.4 + dist*.05,0))
@@ -293,10 +293,10 @@ func _unhandled_input(e: InputEvent):
 		if touches.size() == 1:
 			var k := dist*.00085; var r := Vector3(cos(yaw),0,-sin(yaw)); var f := Vector3(sin(yaw),0,cos(yaw)); focus -= r*e.relative.x*k + f*e.relative.y*k*1.3; focus.x = clampf(focus.x,-28,28); focus.z = clampf(focus.z,-18,18)
 		else:
-			yaw -= e.relative.x*.003; var s := _span(); if pinch > 1: dist = clampf(dist*pinch/s, 8, 38)
+			yaw -= e.relative.x*.003; var s := _span(); if pinch > 1: dist = clampf(dist*pinch/s, 8, 38*wide)
 			pinch = s
 		hud.auto.visible = true
-	elif e is InputEventMouseButton and e.pressed and e.button_index in [4,5]: auto = false; hud.auto.visible = true; dist = clampf(dist*(.9 if e.button_index == 4 else 1.1), 8, 38)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [4,5]: auto = false; hud.auto.visible = true; dist = clampf(dist*(.9 if e.button_index == 4 else 1.1), 8, 38*wide)
 func _span() -> float: var v := touches.values(); return maxf(1, v[0].distance_to(v[1]))
 func _pick(p: Vector2):
 	var b = null; var bd := 80.0

@@ -38,6 +38,14 @@ func _ready():
 	if part == "c":
 		for a in ["sword","great","spear","xbow","rogue","fire","frost","storm"]: run("15 "+a+" v 15 sword t3", arch("vale",a,3,15), arch("vale","sword",3,15), 6)
 		run("10sw+5heal v 15 sword", func(): return arch("vale","sword",3,11).call() + arch("vale","heal",3,4).call(), arch("vale","sword",3,15), 6)
+	if part == "g":
+		run("mirror 90", band("vale",90,2.5), band("vale",90,2.5), 14)
+	if part == "h":
+		run("hollow90 v vale90", band("hollow",90,3.0), band("vale",90,3.0), 6); run("korr90 v vale90", band("korr",90,3.0), band("vale",90,3.0), 6)
+	if part == "f":
+		run("vale90 v hollow90", band("vale",90,3.0), band("hollow",90,3.0), 6)
+		run("vale90 v korr60", band("vale",90,2.8), band("korr",60,3.2), 6)
+		run("vale55 v bandit42", band("vale",55,2.6), band("bandit",42,2.8), 6)
 	if part == "e":
 		for z in ["sword","great","spear"]: run("mirror "+z, arch("vale",z,3,12), arch("vale",z,3,12), 60)
 		run("mirror band", band("vale",16,2.0), band("vale",16,2.0), 60)

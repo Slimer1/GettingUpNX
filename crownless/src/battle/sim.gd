@@ -5,7 +5,7 @@ extends RefCounted
 
 const DT := 1.0/15.0
 const HX := 27.0; const HZ := 17.0
-const FIELD := 40              # most soldiers per side on the field at once; the rest reinforce
+const FIELD := 130             # a full company of 90 plus every ally starts on the field; more would reinforce
 const RESIST := {"cut":1.0,"pierce":.75,"blunt":.55,"fire":.5,"frost":.5,"storm":.25,"shadow":.6,"heal":0.0}
 
 class U:
@@ -70,7 +70,7 @@ func _line(list: Array, s: int):
 	var front := list.filter(func(u): return not u.w.ranged); var back := list.filter(func(u): return u.w.ranged)
 	var row := 0
 	for grp in [front, back]:
-		var i := 0; var per := clampi(int(sqrt(grp.size()*5.0)), 5, 15)
+		var i := 0; var per := clampi(int(sqrt(grp.size()*5.0)), 5, 15 if grp.size() <= 60 else 17)
 		while i < grp.size():
 			var n := mini(per, grp.size()-i)
 			for k in n:
