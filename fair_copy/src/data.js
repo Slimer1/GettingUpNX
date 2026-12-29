@@ -1,6 +1,7 @@
 // Everything the game says, and every room it can deal. No code that touches the screen. Spoilers throughout.
-export const COLS = 7, ROWS = 6;
-export const START = { c: 3, r: 0 }, TOWER = { c: 5, r: 4 };   // the garret stands over TOWER; its stair can only be drawn there
+export const WEST = -1, COLS = 9, ROWS = 10; // columns run from WEST; the front door has always been in column 3, and saves know it by that
+export const EAST = WEST + COLS - 1, HX = COLS * 5.5, BACK = 5.5 - ROWS * 11; // the outside walls, in metres: east and west, and north
+export const START = { c: 3, r: 0 }, TOWER = { c: 5, r: 6 };   // the garret stands over TOWER; its stair can only be drawn there
 
 // Each street in the lost village painted its doors one colour. The pen puzzle leans on this.
 export const STREETS = {
@@ -287,7 +288,7 @@ export const TALLIES = SURVEYORS.slice(1).map(s => s.id);
 export const GROUNDS = { chimneys: 6, stones: 7, yews: 8, benches: 5 }; // the grounds are built from these, and the lodge gate asks for them
 export const SOL = {
   pen: { strokes: 4, colour: 'green', period: 15 }, bells: ['great', 'little', 'middle', 'great'], clock: { h: 4, m: 10 }, cabinet: 'WREN',
-  buried: { c: 1, r: 5 }, neighbours: ['kitchen', 'nursery'], first: 'MARL', dove: { ...TOWER }, gate: [6, 7, 8, 5],
+  buried: { c: 0, r: 9 }, neighbours: ['kitchen', 'nursery'], first: 'MARL', dove: { ...TOWER }, gate: [6, 7, 8, 5],
 };
 export const DOCS = {
   letter: { title: 'Letter of instruction', where: 'Entrance Hall', body:
@@ -298,9 +299,9 @@ To the Surveyor,
 
 The pen at Carrow House stopped five nights ago. It’s a drawing engine, a great brass one, and it keeps the map of the whole pass. You’re there to start it again.
 
-You’ll find the house blank past the first doors. This is usual. The outer walls are fixed, seven rooms across and six deep, but what’s inside them is whatever its surveyor draws. So draw it: open a door, choose what lies behind, and walk in. You carry ink for the finer rooms and a key for the stiffer locks.
+You’ll find the house blank past the first doors. This is usual. The outer walls are fixed, nine rooms across and ten deep, but what’s inside them is whatever its surveyor draws. So draw it: open a door, choose what lies behind, and walk in. You carry ink for the finer rooms and a key for the stiffer locks.
 
-It’s tiring work. You’ve about fifty rooms’ walking in you before you must stop. Ink doesn’t hold overnight in this valley, and by morning the sheet will be white again.
+It’s tiring work. You’ve about eighty rooms’ walking in you before you must stop. Ink doesn’t hold overnight in this valley, and by morning the sheet will be white again.
 
 It’s kept in the garret. You’ll have seen that from the road, standing up out of the roof. We have no record of a stair to it. There must be one. The works will want oil when you get there, and the pen its proper setting: how many strokes, what ink, and how long a round. We’ve mislaid the particulars.
 
@@ -358,7 +359,7 @@ A. at number five
 
 (Under it, in a surveyor’s hand: “Some rooms have a brass plate by the door. Look at the plates. T. V.”)` },
   glow: { title: 'Writing that shows in the dark', where: 'Darkroom', body:
-`With the lamp off, the wall glows. Someone has drawn the house as a grid, seven across and six up, with the Entrance Hall marked at the bottom.
+`With the lamp off, the wall glows. Someone has drawn the house as a grid, nine across and ten up, with the Entrance Hall marked at the bottom.
 
 There’s a cross in the top row, second from the left.
 
@@ -394,9 +395,9 @@ Smoke from one of them.` },
 
 “The garret stands on the roof, so there’s a room underneath it, so there’s a stair in that room. The house won’t offer you the stair anywhere else.
 
-“Which room? Count. From the front court you can see which of the seven bays it stands over. From the side you can see which of the six. Two sums and a walk. I was here three weeks before I thought of going outside. D. P.”` },
+“Which room? Count. From the front court you can see which of the nine bays it stands over. From the side you can see which of the ten. Two sums and a walk. I was here three weeks before I thought of going outside. D. P.”` },
   dovenote: { title: '“The Dovecote at Carrow”', where: 'Aviary', body:
-`“Forty-two holes, seven across and six up, the same as the house, and laid out the same way. Bottom middle is the front hall.
+`“Ninety holes, nine across and ten up, the same as the house, and laid out the same way. Bottom middle is the front hall.
 
 “Every bird has a room. I’ve left my own tally with the pair that nest under the garret. Put your hand in gently. A. L.”` },
   statuenote: { title: 'A page about the statues', where: 'Sculpture Court', body:

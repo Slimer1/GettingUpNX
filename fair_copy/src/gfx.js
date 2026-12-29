@@ -132,6 +132,13 @@ export class Build {
     return this.add(shape(`cyl${t}/${seg}/${o.open ? 1 : 0}`, () => new THREE.CylinderGeometry(t, 1, 1, seg, 1, !!o.open), seg > 8 ? 40 : 28), x, y + (o.mid ? 0 : h / 2), z, r, h, r, col, o); }
   ball(x, y, z, r, col, o = {}) { return this.add(shape('ball', () => new THREE.IcosahedronGeometry(1, 2), 50), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), col, o); }
   blob(x, y, z, r, col, o = {}) { return this.add(shape('blob', () => new THREE.IcosahedronGeometry(1, 1), 60), x, y, z, r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1), col, o); } // a rougher ball, for leaves and rocks
+  pin(x, z) { (this.pins ||= []).push([this.P.length, this.A.length, this.SP.length, this.solids.length, this.pics.length, this.acts.length, this.subs?.length || 0, x === undefined ? null : [x, z]]); return this; } // from here on is one thing, standing at x, z, and moves as one
+  warp(f) { // carry everything built so far to where f says: things pinned to a spot go with it, and the rest follows point by point
+    const L = [[0, 0, 0, 0, 0, 0, 0, null], ...this.pins || []]; this.pin(); L.push(this.pins.at(-1));
+    for (let n = 0; n + 1 < L.length; n++) { const p = L[n][7], o = p && f(...p), g = p ? (x, z) => [x + o[0] - p[0], z + o[1] - p[1]] : f, to = (l, a, w) => { for (let i = L[n][w]; i < L[n + 1][w]; i++) l(a[i]); };
+      for (const [a, w] of [[this.P, 0], [this.A, 1], [this.B, 1], [this.SP, 2]]) for (let i = L[n][w]; i < L[n + 1][w]; i += 3) [a[i], a[i + 2]] = g(a[i], a[i + 2]);
+      to(s => { [s[0], s[1]] = g(s[0], s[1]); [s[2], s[3]] = g(s[2], s[3]); }, this.solids, 3); to(q => { [q.x, q.z] = g(q.x, q.z); }, this.pics, 4); to(a => { [a.p.x, a.p.z] = g(a.p.x, a.p.z); }, this.acts, 5); to(q => { [q.x, q.z] = g(q.x, q.z); }, this.subs || [], 6); } return this; }
+  ramp(x0, z0, x1, z1, y0, y1, along = 'x') { (this.ramps ||= []).push([[x0, y0, z0], [x1, along === 'x' ? y1 : y0, z0], [x0, along === 'x' ? y0 : y1, z1]].map(p => { this.p3(...p); return [V.x, V.y, V.z]; })); return this; } // a slope you can walk on: y0 at the first corner's side, y1 at the other
   lift(f) { // set everything built so far on ground that rolls
     for (const a of [this.P, this.A, this.B, this.SP]) for (let i = 0; i < a.length; i += 3) a[i + 1] += f(a[i], a[i + 2]);
     for (const p of [...this.pics, ...this.subs || []]) p.y += f(p.x, p.z); for (const a of this.acts) a.p.y += f(a.p.x, a.p.z); return this; }
@@ -157,7 +164,7 @@ export class Build {
 
   settle(far = this.far) { if (!this.set) { this.set = 1; far ? settle(this, .009, .014) : settle(this, .0013, .003); } return this; } // things seen from across the garden need more room between them
   mesh(u, o = {}) { if (o.chunk) this.far = 1; this.settle(); // o.chunk: metres across a tile, so that whatever is behind you isn't drawn
-    const g = new THREE.Group(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n), q = o.chunk, key = (x, z) => { if (!q) return ''; const far = Math.abs(x) > 95 || Math.abs(z + 27) > 105, w = far ? q * 5 : q; return (far ? 'f' : '') + Math.floor(x / w) + ',' + Math.floor(z / w); }, tiles = new Map(), tile = k => { let t = tiles.get(k); if (!t) tiles.set(k, t = { T: [], L: [] }); return t; };
+    const g = new THREE.Group(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n), q = o.chunk, key = (x, z) => { if (!q) return ''; const far = Math.abs(x) > 106 || Math.abs(z + 49) > 127, w = far ? q * 5 : q; return (far ? 'f' : '') + Math.floor(x / w) + ',' + Math.floor(z / w); }, tiles = new Map(), tile = k => { let t = tiles.get(k); if (!t) tiles.set(k, t = { T: [], L: [] }); return t; };
     if (q) { const P = this.P; for (let i = 0; i < P.length; i += 9) tile(key((P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3)).T.push(i / 9); for (let i = 0; i < this.W.length; i++) tile(key((this.A[i * 3] + this.B[i * 3]) / 2, (this.A[i * 3 + 2] + this.B[i * 3 + 2]) / 2)).L.push(i); } else tile('');
     const part = (a, l, n) => { if (!q) return new Float32Array(a); const r = new Float32Array(l.length * n); for (let i = 0; i < l.length; i++) for (let j = 0; j < n; j++) r[i * n + j] = a[l[i] * n + j]; return r; }, mat = matCache(u), lm = this.W.length ? lineMat(u, o.lineW, o.lineCol) : null; if (lm) lm.side = THREE.DoubleSide;
     for (const { T, L } of tiles.values()) {

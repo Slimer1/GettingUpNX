@@ -1,6 +1,6 @@
 // Ties it together: what happens when you touch something, and how a day begins and ends.
 import { Game, DC, DR } from './rules.js';
-import { ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, ITEMS, UPGRADES, effectText, amt } from './data.js';
+import { TOWER, ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, ITEMS, UPGRADES, effectText, amt } from './data.js';
 import { World, place, DEEP_X } from './world.js';
 import { TX } from './rooms.js'; import { PLOT } from './outside.js';
 import { Player } from './player.js';
@@ -69,7 +69,7 @@ const api = {
   terminal() { A.play('print'); open(() => U.terminal(g, { begun() { A.play('print'); save(); }, done(id) { A.play('tally'); g.log.length = 0; U.hud(g); save(); say(UPGRADES.find(u => u[0] === id)[1] + ': installed.'); } })); },
   scratch() { if (playing || busy) A.play('pen'); },
   climb() { travel({ zone: 'pen' }, () => { world.addPen(); world.refresh(); player.put(TX[0] - 2.1, TX[1] + 3.5, -.5, -.12); }, () => { if (!g.s.sawPen) { g.s.sawPen = 1; title('The Garret', 'So this is where the house gets drawn.'); } }); },
-  descend() { const [c, r] = [5, 4]; travel({ zone: 'house', c, r }, () => spawn()); },
+  descend() { const { c, r } = TOWER; travel({ zone: 'house', c, r }, () => spawn()); },
   down() { if (!g.s.pen) { A.play('no'); say('Locked. There’s a draught under it, and it smells of coal smoke and baking.'); return; } travel({ zone: 'deep' }, () => player.put(DEEP_X - .3, 2.2, 0), () => { if (!g.s.docs.register) say('The stair goes on further than the house does.'); }); },
   up() { travel({ zone: 'house', c: 3, r: 0 }, () => player.put(-2.4, -1.6, -Math.PI / 2 - .6)); },
   post() { const id = g.d.post; if (!id) return; g.d.post = null; const m = world.here.sub.post; if (m) m.visible = false; A.play('paper'); g.read(id); open(() => U.doc(id, id === 're_keeper' ? () => { if (g.tally('sayre')) setTimeout(() => gain('sayre'), 60); } : null)); },
@@ -114,7 +114,7 @@ async function endDay(tired) { if (busy) return; busy = true; player.on = false;
   g.newDay(); save(); await p; begin(); }
 function begin() { U.hud.last = null; g.log.length = 0; world.load(g, api); spawn(); world.refresh();
   $('title').hidden = true; $('hud').hidden = false; $('veil').classList.remove('on'); playing = true; busy = false; player.on = true; U.hud(g); air();
-  if (g.d.at.zone === 'out' && !g.d.crossed) { if (g.s.day === 1) title('Carrow House', 'Seven rooms across, six deep, and nothing in any of them.', 4600); else title(`Day ${g.s.day}`, '', 2200); if (g.d.post) setTimeout(() => say('There’s post on the mat inside.'), 1200); } }
+  if (g.d.at.zone === 'out' && !g.d.crossed) { if (g.s.day === 1) title('Carrow House', 'Nine rooms across, ten deep, and nothing in any of them.', 4600); else title(`Day ${g.s.day}`, '', 2200); if (g.d.post) setTimeout(() => say('There’s post on the mat inside.'), 1200); } }
 function spawn() { const z = g.d.at.zone; if (z === 'out') { player.put(g.d.crossed ? 0 : 1.4, g.d.crossed ? 11 : 30.5, g.d.crossed ? 0 : .04, .06); return; } if (z === 'deep' || z === 'road') { g.d.at = { zone: 'deep' }; player.put(DEEP_X - .3, 2.2, 0); return; } if (z === 'pen') { player.put(TX[0] - 2.1, TX[1] + 3.5, -.5); return; } if (z === 'lodge') { player.put(PLOT[0], PLOT[1] + 3.6, 0); return; }
   const v = world.here, D = [[0, -1], [1, 0], [0, 1], [-1, 0]], l = v.leaves.find(l => g.d.open[l.e]) || v.leaves[0], q = D[l.d]; player.put(v.pos[0] + q[0] * 3.6, v.pos[2] + q[1] * 3.6, Math.atan2(q[0], q[1])); }
 
@@ -128,7 +128,7 @@ async function ending(k) { await wait(40); busy = true; player.on = false; playe
   await veil([el('h2', { textContent: E[0] }), el('p', { textContent: E[1] }), el('p', { textContent: E[2] }), k === 'letter' && !g.s.home ? el('p', { textContent: g.allDrawn ? 'At the end of the road, somebody has put a light in the last window.' : 'A few of the windows are still dark. You know how to fix that.' }) : null, b].filter(Boolean)); b.focus(); await p;
   if (k === 'file') { g.newDay(); save(); begin(); } else { world.rebuildRoad(); world.refresh(); busy = false; player.on = true; $('veil').classList.remove('on'); U.hud(g); } }
 
-const HOW = () => el('div', {}, el('p', { textContent: 'The house is seven rooms across and six deep, and every door in it opens on nothing until you choose what’s there. You’ll be dealt three rooms. Pick one, turn it to suit, and walk in. Somewhere over the roof is a pen that needs starting.' }), el('p', { textContent: 'You have 50 steps a day. Every doorway takes one, and nothing else does, so take your time over a puzzle. Beds and food give steps back. When they run out the day is over, the plan fades, and you start again with your notebook.' }), el('p', { textContent: 'Tools and other useful things turn up in rooms and shops. There’s one of each, and you keep it until the day ends. Items (I) shows what you’re carrying and what it’s for.' }),
+const HOW = () => el('div', {}, el('p', { textContent: 'The house is nine rooms across and ten deep, and every door in it opens on nothing until you choose what’s there. You’ll be dealt three rooms. Pick one, turn it to suit, and walk in. Somewhere over the roof is a pen that needs starting.' }), el('p', { textContent: 'You have 80 steps a day. Every doorway takes one, and nothing else does, so take your time over a puzzle. Beds and food give steps back. When they run out the day is over, the plan fades, and you start again with your notebook.' }), el('p', { textContent: 'Tools and other useful things turn up in rooms and shops. There’s one of each, and you keep it until the day ends. Items (I) shows what you’re carrying and what it’s for.' }),
   el('p', { textContent: 'Each room can be drawn once a day unless it says otherwise. Rooms with windows or a door to the grounds only fit along the outside walls. Ink pays for the better rooms, keys open locked doors, coins buy things in shops, and blotters swap the rooms you’re dealt. Puzzle answers never change, so write things down.' }),
   el('p', {}, el('b', { textContent: 'What can I read? ' }), 'Anything with a ', el('span', { textContent: 'magenta', style: 'color:var(--mag);font-weight:700' }), ' ribbon, seal or tab. Books and papers without one are only furniture.'),
   el('p', { className: 'small', textContent: player.touch ? 'Left thumb walks, right thumb looks. Tap to use whatever the dot is on.' : 'WASD to walk, mouse to look, click or E to use, Shift to hurry. M for the plan, N for the notebook, P for the menu. If the mouse isn’t captured, hold and drag to look.' }));
@@ -147,7 +147,7 @@ addEventListener('resize', () => world.size()); world.size(); world.calm = cfg.c
 let last = 0, slow = 0, T = 0;
 function frame(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; T += dt;
   if (world.titling) { const c = world.cam, a = world.calm ? 0 : Math.sin(T * .1), tall = innerWidth < innerHeight; c.position.set((tall ? 12 : -10) + a * 4, tall ? 13 : 15, tall ? 58 : 46); c.lookAt((tall ? 14 : -4) + a * 2, tall ? 1 : -3, -8); }
-  else if (g) { player.step(dt); if (playing && !busy && !U.isOpen()) { const at = world.where(player.x, player.z), now = g.d.at;
+  else if (g) { player.step(dt); if (playing && !busy && !U.isOpen()) { const top = world.atTop(player); if (top) api[top](); const at = top ? null : world.where(player.x, player.z), now = g.d.at;
       if (at && at.zone !== 'pen' && (at.zone !== now.zone || at.c !== now.c || at.r !== now.r)) { if (at.zone === 'deep' || at.zone === 'road') { g.d.at = at; world.refresh(); air(); if (at.zone === 'road' && !g.s.sawRoad) { g.s.sawRoad = 1; title('Carrow', 'Not on any map since 1898.', 5000); } } else arrive(at); } }
     target = !playing || busy || U.isOpen() ? null : world.pick(); const p = $('prompt'); if (target && p._t !== target.text) { p._t = target.text; p.replaceChildren(target.text, el('small', { textContent: player.touch ? 'tap' : 'E' })); } p.classList.toggle('on', !!target); $('dot').classList.toggle('on', !!target); }
   if (raw > 34 && raw < 400) slow++; else slow = Math.max(0, slow - .4); if (slow > 50 && world.ratio > .7) { world.ratio = Math.max(.7, world.ratio * .8); world.size(); slow = 0; } // keep it smooth on slow machines
