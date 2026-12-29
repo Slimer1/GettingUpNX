@@ -48,3 +48,7 @@ input[type=text],textarea{font:inherit;width:100%;padding:10px 12px;border:1px s
 @media(max-width:620px){.draft{grid-template-columns:minmax(0,1fr);gap:12px}.draft>div:last-child canvas{max-width:340px;margin:0 auto}}
 @media(max-height:520px){.draft{grid-template-columns:minmax(0,1fr) 34%;gap:14px}.sheet h2{font-size:26px}.cards{margin:8px 0}.card canvas{aspect-ratio:1.5}.card span{display:none}#title h1{white-space:nowrap;font-size:58px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.pins{display:block;width:100%;background:#f7f5ea;border:1px solid var(--rule)}.pins .seg{stroke:var(--mag);stroke-width:5;stroke-linecap:round}.pins .pin{fill:#8a7a55}.pins .hit{fill:transparent;cursor:pointer;outline:none}.pins .hit:hover,.pins .hit:focus-visible{fill:rgba(168,36,107,.16)}.pins.live .seg{stroke:#2f7a4a}.pins .first{fill:#2f7a4a;r:7px}.pins .now{fill:var(--mag);r:8px}
+.sheetfig{max-width:330px;margin:12px 0}.tracing{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,34%);gap:22px;align-items:start}.tracing>div:first-child .pins{max-height:calc(100dvh - 330px);width:auto;max-width:100%;margin:0 auto}.sheets{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sheets figure{margin:0}.sheets figcaption{font-size:13px;text-align:center;margin-top:3px}
+@media(max-width:620px){.tracing{grid-template-columns:minmax(0,1fr);gap:12px}.sheets{grid-template-columns:repeat(4,1fr)}.sheets figcaption{font-size:11px}}

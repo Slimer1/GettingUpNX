@@ -22,12 +22,12 @@ export class Player {
   up(e, cancel) { if (this.move?.id === e.pointerId) { const m = this.move; this.move = null; this.h.stick(null); if (!cancel && Math.hypot(m.dx, m.dy) < .12 && performance.now() - m.t < 260) this.h.use(e); }
     else if (this.look?.id === e.pointerId) { const l = this.look; this.look = null; if (!cancel && this.on && l.d < 9 && performance.now() - l.t < 350) { if (e.pointerType !== 'touch' && !this.noLock && !this.locked) this.lock(); this.h.use(e); } } }
   turn(dx, dy, k) { if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return; this.yaw -= dx * k * this.sens; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * k * this.sens)); }
-  put(x, z, yaw = 0, pitch = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = pitch; this.vx = this.vz = 0; this.y = this.w.floorAt(x, z); this.cam(); }
+  put(x, z, yaw = 0, pitch = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = pitch; this.vx = this.vz = 0; this.y = this.w.floorAt(x, z, this.w.base); this.cam(); }
   step(dt) {
     const k = this.keys; let f = 0, s = 0;
     if (this.on) { f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (this.move) { f = -this.move.dy; s = this.move.dx; } const r = (k.ArrowRight || k.KeyL ? 1 : 0) - (k.ArrowLeft ? 1 : 0); this.yaw -= r * dt * 2; }
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-    const sp = (k.ShiftLeft || k.ShiftRight ? 5.8 : 3.8) * SPEED * (this.w.g?.d.at.zone === 'out' ? 1.45 : 1) * (this.w.g?.d.at.zone !== 'out' && this.w.g?.d.at.zone !== 'pen' && this.y > .02 ? .42 : 1), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
+    const sp = (k.ShiftLeft || k.ShiftRight ? 5.8 : 3.8) * SPEED * (this.w.g?.d.at.zone === 'out' ? 1.45 : 1) * (this.w.g?.d.at.zone !== 'out' && this.w.g?.d.at.zone !== 'pen' && Math.abs(this.y - this.w.base) > .02 ? .42 : 1), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
     const tx = (s * c - f * n) * sp, tz = (-s * n - f * c) * sp, a = Math.min(1, dt * 11); this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a;
     const N = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vz) * dt / .12)), R = .3, walls = this.w.solids();
     for (let i = 0; i < N; i++) { this.x += this.vx * dt / N; this.z += this.vz * dt / N;
