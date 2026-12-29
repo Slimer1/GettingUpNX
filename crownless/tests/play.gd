@@ -13,11 +13,14 @@ func settle_ui():
 	var n := 0
 	while not over():
 		await w(); n += 1
-		if n > 60000: say("STUCK in ui"); return
+		if n > 3000:
+			var c0 = m.modal.get_child(-1) if m.modal.get_child_count() else null
+			say("STUCK in ui: modal %s over %s queue %s playing '%s' fade %.2f met %s inparties %s hunt %s texts %s" % [c0, m.over.get_children(), m.queue, m.playing, m.fade.color.a, met, met in Game.parties, hunt, c0.find_children("*","Button",true,false).map(func(b): return b.text) if c0 else []]); return
 		if m.battle: if not m.battle.skipping: m.battle._skip()
 		if m.battle: continue
 		if m.modal.get_child_count() == 0:
 			if m.queue.is_empty() and m.fade.color.a < .5: return
+			if m.over.get_child_count(): click(m.over, "Leave")   # scenes wait until you step out of town
 			continue
 		var c = m.modal.get_child(-1)
 		if c is Dialogue:

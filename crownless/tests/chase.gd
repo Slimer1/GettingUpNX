@@ -21,4 +21,11 @@ func _ready():
 		while met == null and n < 1500 and m.world.chase == p: m.world._advance(.05); n += 1; if n % 30 == 0: await w(1)
 		print("start %.1f  chasing after tap: %s  caught: %s after %.0fs at 1x, gap %.1f" % [near, ok, met == p, n*.05, p.pos.distance_to(Game.pos)])
 		if not ok or met != p: bad += 1
-	print("chase failures ", bad); get_tree().quit()
+	print("chase failures ", bad)
+	# a story scene that triggers in town must play on leaving
+	UI.clear(m.modal); UI.clear(m.over); m.queue.clear(); m.enter_town("crossmere"); await w(3)
+	Game.stage = "company"; Game.renown = 60
+	while Game.army.size() < 15: Game.join(Db.make_unit("player","sword",1))
+	Game.check_story(); await w(5); var waits: bool = m.queue == ["letter"] and m.modal.get_child_count() == 0
+	for x in m.over.find_children("*","Button",true,false): if x.text == "Leave": x.pressed.emit(); break
+	await w(5); print("scene waits in town: %s  plays on leaving: %s" % [waits, m.modal.get_child_count() == 1 and m.modal.get_child(0) is Dialogue]); get_tree().quit()
