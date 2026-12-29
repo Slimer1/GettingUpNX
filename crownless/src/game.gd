@@ -54,9 +54,9 @@ func new_game(h: Hero, col: Color, back: String):
 	towns = {}
 	for t in Db.TOWNS: towns[t] = {"fac":Db.TOWNS[t].fac,"stock":[],"recruits":[],"garr":[],"board":[]}
 	for t in Db.TOWNS: restock(t)
-	for i in 9: spawn_bandits()
+	for i in 13: spawn_bandits()
 	for f in ["vale","sun","sylv","korr"]: for i in 2: spawn_patrol(f)
-	for i in 2: spawn_hollow()
+	for i in 3: spawn_hollow()
 	active = true
 	note("Your father has sent you out of Highcrown with three soldiers and two hundred crowns.")
 
@@ -226,8 +226,8 @@ func new_day():
 			if p.fac == "bandit": nb += 1
 			elif p.fac == "hollow": nh += 1
 			else: np[p.fac] = np.get(p.fac, 0) + 1
-	if nb < 10: spawn_bandits()
-	if nh < (2 if not Story.past("risen") else 4): spawn_hollow()
+	for i in clampi(14 - nb, 0, 3): spawn_bandits()   # replace losses over a few days
+	if nh < (3 if not Story.past("risen") else 5): spawn_hollow()
 	for f in ["vale","sun","sylv","korr"]:
 		if np.get(f, 0) < 2 and holds(f) > 0: spawn_patrol(f)
 	if me: me.train("leadership", 1.0 + army.size()*.12)
@@ -271,6 +271,10 @@ func spawn_hollow():
 func story_party(tag: String) -> Party:
 	for p: Party in parties: if p.tag == tag: return p
 	return null
+## A beaten story army must never linger: fighting it again would rewind the story.
+func drop_old_story_parties():
+	var at: String = Story.stage().at
+	parties = parties.filter(func(p): return p.tag == "" or "#" + p.tag == at or (p.tag == "prince" and stage == "prince"))
 func ensure_story_party(tag: String):
 	if story_party(tag): return
 	var p: Party
@@ -287,6 +291,7 @@ func ensure_story_party(tag: String):
 # ---------------------------------------------------------------- story
 func set_stage(id: String):
 	stage = id; var s := Story.stage(); note(s.title + ": " + s.goal)
+	drop_old_story_parties()
 	if s.at.begins_with("#"): ensure_story_party(s.at.substr(1))
 	say(s.goal, "scroll-unfurled"); check_story.call_deferred(); changed.emit()
 
@@ -427,5 +432,5 @@ func load_game(slot: String) -> bool:
 	parties = d.parties.map(func(p): return Party.from_dict(p)); towns = {}
 	for t in d.towns:
 		towns[t] = d.towns[t]; towns[t].recruits = towns[t].recruits.map(func(h): return Hero.from_dict(h)); towns[t].garr = towns[t].garr.map(func(h): return Hero.from_dict(h))
-	active = true; changed.emit()
+	drop_old_story_parties(); active = true; changed.emit()
 	return true

@@ -206,9 +206,11 @@ func refresh():
 func go_to(p: Vector2, town := "", who: Party = null):
 	var q := gate(town) if town != "" else p
 	if town != "" and Game.pos.distance_to(Db.TOWNS[town].pos) < radius(town) + 1.7: halt(); arrived.emit(town); return
+	var again := who != null and chase == who
 	path = route(Game.pos, q); target_town = town; chase = who; waiting = false
+	if who and path.size() < 2 and Game.pos.distance_to(q) < 3.0: path = PackedVector2Array([Game.pos, q])
 	if path.size() < 2: moving = false; Game.say("No way through on foot.", "boot-prints"); return
-	path[0] = Game.pos; path.remove_at(0); moving = true; follow = true; marker.visible = true; marker.position = ground(path[-1]) + Vector3(0,.12,0); _draw_trail()
+	path[0] = Game.pos; path.remove_at(0); moving = true; follow = follow or not again; marker.visible = true; marker.position = ground(path[-1]) + Vector3(0,.12,0); _draw_trail()
 func halt(): moving = false; waiting = false; path.clear(); marker.visible = false; trail.multimesh.visible_instance_count = 0; chase = null; target_town = ""
 func _draw_trail():
 	var mm := trail.multimesh; var n := 0; var acc := 0.0; var last := Game.pos
@@ -263,7 +265,7 @@ func _advance(dt: float):
 			if not chase in Game.parties: halt()
 			else:
 				look_ahead -= dt
-				if look_ahead <= 0: look_ahead = .8; var c := chase; go_to(c.pos, "", c)
+				if look_ahead <= 0 or path.is_empty(): look_ahead = .4; var c := chase; go_to(c.pos, "", c)
 		var step := Game.march_speed()*1.5*hrs*_terrain_k(Game.pos)
 		while step > 0 and not path.is_empty():
 			var d := Game.pos.distance_to(path[0])
@@ -286,7 +288,7 @@ func _face(n: Node3D, d: Vector2, dt: float):
 func _think(p: Party, dt: float, hrs: float):
 	p.think -= hrs; p.cool -= hrs
 	var d := p.pos.distance_to(Game.pos)
-	if d < 1.25 and p.cool <= 0 and (Game.hostile(p.fac) or chase == p):
+	if d < 1.25 and (chase == p or (p.cool <= 0 and Game.hostile(p.fac))):
 		p.cool = 5.0; halt(); met.emit(p); return
 	if p.mode == "camp": return
 	if p.think <= 0:
@@ -305,7 +307,7 @@ func _think(p: Party, dt: float, hrs: float):
 					p.path = route(p.pos, o.pos)
 					if o.pos.distance_to(p.pos) < 1.4: _clash(p, o)
 					break
-	var step := p.speed*1.5*hrs*_terrain_k(p.pos)*(.6 if p.mode == "roam" else 1.0)
+	var step := p.speed*1.5*hrs*_terrain_k(p.pos)*(.6 if p.mode == "roam" else .84 if p.mode == "flee" else 1.0)
 	var n: Node3D = tokens.get(p)
 	while step > 0 and not p.path.is_empty():
 		var e := p.pos.distance_to(p.path[0])
@@ -332,7 +334,7 @@ func _unhandled_input(e: InputEvent):
 		if e.pressed:
 			touches[e.index] = e.position; drag = 0.0; press_pos = e.position
 			if touches.size() == 2: pinched = true; pinch = _span()
-		else:
+		elif touches.has(e.index):   # a lift whose press landed on a button is not ours
 			touches.erase(e.index)
 			if touches.is_empty():
 				if not pinched and drag < 16.0: _tap(e.position)

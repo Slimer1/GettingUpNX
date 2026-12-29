@@ -283,7 +283,7 @@ func _unhandled_input(e: InputEvent):
 		if e.pressed:
 			touches[e.index] = e.position; drag = 0
 			if touches.size() == 2: pinch = _span()
-		else:
+		elif touches.has(e.index):
 			touches.erase(e.index)
 			if touches.is_empty() and drag < 14: _pick(e.position)
 	elif e is InputEventScreenDrag and touches.has(e.index):
