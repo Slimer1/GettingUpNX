@@ -1,0 +1,47 @@
+extends Node
+func fight(a: Array, b: Array, sd := 1) -> Array:
+	var s := BattleSim.new(); s.setup(a, [], b, sd); var t0 := Time.get_ticks_usec()
+	while not s.over: s.step(); s.ev.clear()
+	return [s.winner, s.t, (Time.get_ticks_usec()-t0)/1000.0, s.live[0].size()+s.reserve[0].size(), s.live[1].size()+s.reserve[1].size(), s]
+func run(nm: String, fa: Callable, fb: Callable, n := 8):
+	var w := 0; var tt := 0.0; var ms := 0.0; var la := 0.0; var lb := 0.0; var pa := 0.0; var pb := 0.0; var up := 0
+	for i in n:
+		var a: Array = fa.call(); var b: Array = fb.call()
+		for h in a: pa += h.power()
+		for h in b: pb += h.power()
+		var r := fight(a, b, i); w += 1 if r[0] == 0 else 0; tt += r[1]; ms += r[2]; la += r[3]; lb += r[4]
+		for h in a: for k in h.gains: up += h.gains[k]
+	print("%-34s win %d/%d  %.0fs  cpu %.0fms  left %.1f v %.1f  power %.0f v %.0f  levels/soldier %.1f" % [nm, w, n, tt/n, ms/n, la/n, lb/n, pa/n, pb/n, float(up)/n/fa.call().size()])
+func many(f, a, t, n) -> Array:
+	var o := []
+	for i in n: o.append(Db.make_unit(f, a, t))
+	return o
+func arch(f, a, t, n): return func(): return many(f, a, t, n)
+func band(f, n, t): return func(): return Db.make_band(f, n, t)
+func _ready():
+	seed(3); Game.active = false
+	var part := OS.get_cmdline_user_args()[0]
+	if part == "a":
+		run("vale10 v bandit10 t1", band("vale",10,1.0), band("bandit",10,1.0))
+		run("vale8 t1 v crows7", band("vale",8,1.0), band("bandit",7,1.0))
+		run("vale20 t2 v bandit20 t2", band("vale",20,2.0), band("bandit",20,2.0))
+		run("10 t2 v 14 t1", band("vale",10,2.0), band("bandit",14,1.0))
+	if part == "b":
+		run("vale30 t3 v korr30 t3", band("vale",30,3.0), band("korr",30,3.0))
+		run("sun30 v sylv30", band("sun",30,2.5), band("sylv",30,2.5))
+		run("vale40 v hollow48 t2.8", band("vale",40,2.8), band("hollow",48,2.8), 4)
+	if part == "d":
+		run("korr v vale", band("korr",30,3.0), band("vale",30,3.0))
+		run("vale v korr nofire", band("vale",30,3.0), func(): return many("korr","great",3,10)+many("korr","sword",3,10)+many("korr","xbow",3,5)+many("korr","spear",3,5))
+		run("vale v bandit t3", band("vale",30,3.0), band("bandit",30,3.0))
+		run("sun v korr", band("sun",30,3.0), band("korr",30,3.0))
+	if part == "c":
+		for a in ["sword","great","spear","xbow","rogue","fire","frost","storm"]: run("15 "+a+" v 15 sword t3", arch("vale",a,3,15), arch("vale","sword",3,15), 6)
+		run("10sw+5heal v 15 sword", func(): return arch("vale","sword",3,11).call() + arch("vale","heal",3,4).call(), arch("vale","sword",3,15), 6)
+	if part != "a": get_tree().quit(); return
+	# skipping equals watching
+	seed(9); var a := Db.make_band("vale",12,2); var b := Db.make_band("korr",12,2)
+	var c := a.map(func(h): return h.copy()); var d := b.map(func(h): return h.copy())
+	var x := fight(a,b,5); var s := BattleSim.new(); s.setup(c,[],d,5); while not s.fast(20): pass
+	assert(x[0] == s.winner and is_equal_approx(x[1], s.t)); print("deterministic: ", x[0] == s.winner and is_equal_approx(x[1], s.t))
+	get_tree().quit()

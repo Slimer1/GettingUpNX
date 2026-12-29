@@ -1,0 +1,77 @@
+class_name CompanyScreen
+extends Control
+## Everyone you lead: their gear, and every one of their skills.
+signal closed
+var sel: Hero; var tab := "gear"; var slot := ""; var root: VBoxContainer; var list: VBoxContainer; var mid: VBoxContainer; var right: VBoxContainer; var head: HBoxContainer; var pick := -1; var ls: ScrollContainer; var flt := ""
+func _ready():
+	UI.full(self); theme = UI.theme(); mouse_filter = MOUSE_FILTER_STOP; sel = Game.me
+	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.97); UI.full(bg); add_child(bg)
+	root = UI.v([], 14); UI.full(root); root.offset_left = 36; root.offset_right = -36; root.offset_top = 22; root.offset_bottom = -22; add_child(root)
+	head = UI.h([], 14); root.add_child(head)
+	list = UI.v([], 6); ls = UI.scroll(list); ls.custom_minimum_size.x = 340; ls.size_flags_horizontal = SIZE_FILL; mid = UI.v([], 8); mid.custom_minimum_size.x = 390; right = UI.v([], 10); UI.grow(right)
+	root.add_child(UI.tall(UI.h([ls, mid, right], 24))); draw_all()
+func draw_all(): _head(); _list(); _mid(); _right()
+func _head():
+	UI.clear(head); head.add_child(UI.label("Company", 40, UI.GOLD, "serif")); head.add_child(UI.label("%d of %d soldiers   Wages %d a day" % [Game.army.size(), Game.capacity(), Game.wages()], 25, UI.DIM)); head.add_child(UI.fill())
+	head.add_child(UI.button("Auto-equip everyone", func(): Game.auto_equip(); Sfx.ui("equip"); pick = -1; draw_all(), "armor-upgrade", true)); head.add_child(UI.iconbtn("cancel", func(): closed.emit()))
+func _list():
+	UI.clear(list)
+	for h: Hero in Game.army:
+		var hurt := h.hp < h.max_hp()*.98; var nm := UI.label(h.name, 24, UI.GOLD if h.special != "" else UI.TEXT, "bold"); nm.clip_text = true; UI.grow(nm)
+		var c := UI.v([UI.h([nm, UI.label("Lv %d" % h.level(), 22, UI.DIM)]), UI.h([UI.grow(UI.label(h.title, 20, UI.DIM)), UI.icon({"onehand":"broadsword","twohand":"battle-axe","polearm":"spears","marksman":"crossbow","fire":"fire-ray","frost":"ice-bolt","storm":"lightning-arc","restoration":"healing"}[h.weapon().skill], 26, UI.DIM)]), UI.bar(h.hp/h.max_hp(), UI.GOOD if not hurt else Color(.85,.62,.3) if h.hp > h.max_hp()*.4 else UI.BAD, 6)], 3)
+		list.add_child(UI.card(c, func(): sel = h; pick = -1; _list(); _mid(); _right(), h == sel, 10))
+func _mid():
+	UI.clear(mid); mid.add_child(UI.label(sel.name, 30, UI.TEXT, "serif")); mid.add_child(UI.label("%s, level %d" % [sel.title, sel.level()], 23, UI.DIM))
+	var f := UI.figure(sel, Vector2(390, 410)); mid.add_child(f)
+	var st := GridContainer.new(); st.columns = 2; st.add_theme_constant_override("h_separation", 18); st.add_theme_constant_override("v_separation", 0)
+	for x in [["Health","%d / %d" % [int(sel.hp), int(sel.max_hp())]],["Armour",str(int(sel.armour()))],["Damage",str(int(sel.damage()))],["Every","%.1f s" % sel.interval()],["Speed","%.1f m/s" % sel.speed()],["Block, dodge","%d%%, %d%%" % [int(sel.block_chance()*100), int(sel.dodge_chance()*100)]],["Kills",str(sel.kills)],["Battles",str(sel.battles)]]:
+		st.add_child(UI.grow(UI.h([UI.label(x[0], 21, UI.DIM), UI.fill(), UI.label(x[1], 22, UI.TEXT, "bold")], 4)))
+	mid.add_child(st)
+	if sel.special == "": mid.add_child(UI.button("Dismiss from service", _dismiss))
+	elif Story.COMPANIONS.has(sel.special): mid.add_child(UI.para(Story.COMPANIONS[sel.special].bio, 20, UI.DIM))
+func _dismiss():
+	for s in sel.equip: Game.inv.append(sel.equip[s])
+	Game.army.erase(sel); sel = Game.me; Game.changed.emit(); draw_all()
+func _right():
+	UI.clear(right); var tabs := UI.h([], 8)
+	for t in [["gear","Gear"],["skills","Skills"]]:
+		var b := UI.button(t[1], func(): tab = t[0]; _right()); UI.grow(b); if tab == t[0]: b.add_theme_stylebox_override("normal", UI.box(Color(.24,.21,.14), UI.GOLD, 1, 8, 12))
+		tabs.add_child(b)
+	right.add_child(tabs)
+	if tab == "skills": _skills()
+	else: _gear()
+func _skills():
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 28); g.add_theme_constant_override("v_separation", 7)
+	var last := ""
+	for s in Db.SKILLS:
+		var d: Array = Db.SKILLS[s]
+		if d[1] != last:
+			last = d[1]
+			if g.get_child_count() % 2: g.add_child(UI.gap())
+			g.add_child(UI.label(last, 24, UI.GOLD, "serif")); g.add_child(UI.gap())
+		var v: float = sel.skills.get(s, 1.0)
+		var row := UI.h([UI.icon(d[2], 34, Color(.80,.76,.66)), UI.grow(UI.v([UI.h([UI.grow(UI.label(d[0], 23)), UI.label(str(int(v)), 24, UI.TEXT, "bold")]), UI.bar(v - floorf(v), UI.GOLD, 6)], 2))], 10); var c := UI.card(row, func(): Game.say(d[3], d[2]), false, 7); UI.grow(c); g.add_child(c)
+	right.add_child(UI.scroll(g)); right.add_child(UI.para("Skills only rise by being used. The thin bar is progress to the next level.", 20, UI.DIM))
+func _gear():
+	var row := GridContainer.new(); row.columns = 7; row.add_theme_constant_override("h_separation", 6)
+	for s in Db.SLOTS:
+		var inner: Control
+		if sel.equip.has(s): inner = UI.item_icon(sel.equip[s].id, 70)
+		else: inner = UI.icon({"head":"visored-helm","body":"breastplate","arms":"gauntlet","legs":"leg-armor","cape":"cape","main":"broadsword","off":"round-shield"}[s], 70, Color(1,1,1,.13))
+		inner.size_flags_horizontal = SIZE_SHRINK_CENTER
+		var nm := UI.label(Db.SLOT_NAMES[s], 17, UI.DIM); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var c := UI.card(UI.v([inner, nm], 0), func(): slot = "" if slot == s else s; pick = -1; _right(), slot == s, 6); UI.grow(c); row.add_child(c)
+	right.add_child(row)
+	var items := []
+	for i in Game.inv.size(): if slot == "" or Db.item(Game.inv[i].id).slot == slot: items.append(i)
+	items.sort_custom(func(a, b): return Db.item_price(Game.inv[a]) > Db.item_price(Game.inv[b]))
+	var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8)
+	for i in items.slice(0, 90): var c: Button = Bag.card(Game.inv[i], func(): pick = i; _right(), pick == i, -1, 136); UI.grow(c); g.add_child(c)
+	var side := UI.v([], 8); side.custom_minimum_size.x = 222
+	if pick >= 0 and pick < Game.inv.size():
+		var it: Dictionary = Game.inv[pick]; var sl: String = Db.item(it.id).slot
+		var dd := Bag.detail(it, sel.equip.get(sl)); side.add_child(UI.scroll(dd)); side.add_child(UI.button("Equip", func(): Game.inv.remove_at(pick); Game.inv.append_array(sel.put(it)); Game.flags.equipped = true; Game.changed.emit(); Game.check_story(); pick = -1; Sfx.ui("equip"); draw_all(), "", true))
+	elif slot != "" and sel.equip.has(slot):
+		side.add_child(UI.scroll(Bag.detail(sel.equip[slot]))); side.add_child(UI.button("Remove", func(): Game.inv.append(sel.equip[slot]); sel.equip.erase(slot); Game.changed.emit(); Sfx.ui("equip"); draw_all()))
+	else: side.add_child(UI.para("Tap a slot to see what fits it, or an item to look it over.", 22, UI.DIM))
+	if items.is_empty(): g.columns = 1; g.add_child(UI.para("Nothing in the baggage for this slot. Markets and battlefields both supply.", 23, UI.DIM))
+	right.add_child(UI.tall(UI.h([UI.scroll(g), side], 14)))

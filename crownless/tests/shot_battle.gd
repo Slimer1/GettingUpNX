@@ -1,0 +1,14 @@
+extends Node
+func _ready():
+	var ar := OS.get_cmdline_user_args(); seed(6); var h := Db.make_unit("vale","sword",3); Game.new_game(h, Color(.16,.36,.78), "soldier")
+	var o: String = ar[0]; var reg: String = ar[1]; var kind: String = ar[2]; var f: String = ar[3]; var n := int(ar[4])
+	var b := Battle.new(); add_child(b); var us := Db.make_band("vale", n, 2.6); for x in us: x.fac = "player"
+	b.setup({"ours":us,"theirs":Db.make_band(f, n, 2.6),"region":reg,"kind":kind,"names":["Your company", Db.FACTIONS[f].name],"cols":[Game.banner, Db.FACTIONS[f].color],"hour":float(ar[5]),"seed":3})
+	var marks := [0.8, 5.5, 9.0, 16.0]; var t := 0.0; var i := 0
+	b.set_process(false)
+	while i < marks.size():
+		b._process(.0667); t += .0667
+		if t >= marks[i]:
+			for k in 2: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s_%d.png" % [o, i]); i += 1
+	get_tree().quit()
