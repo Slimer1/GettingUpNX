@@ -18,9 +18,11 @@ export class Game {
       tallies: {}, docs: {}, drawn: {}, fast: 0, cards: 0, up: {}, once: {}, gates: {}, faces: [0, 0, 0, 0], results: 0, purse: 0, posts: {}, drawer: 0, crossed: 0, fixed: [], mail: null, best: 0, endings: {}, name: '', d: null };
     this.log = []; const s = this.s; s.posts ||= {}; s.grown ||= {}; if ('lit' in s) { s.pen = !!s.lit; delete s.lit; if (s.endings.lamp) { s.endings.pen = s.endings.lamp; delete s.endings.lamp; } if (s.d?.at?.zone === 'lamp') s.d.at = { zone: 'pen' }; } /* the room at the top used to hold a lamp */ if (s.d && !s.d.bag) Object.assign(s.d, { bag: ['spade', 'hammer'].filter(t => s.d[t]), far: 0, strides: 0, locks: 0 }); if (s.statues && s.plinth === undefined) { s.plinth = 0; s.paid = 1; } // older saves were given the cards on the spot
     if (!s.parted) { s.parted = 1; if (s.day > 1 || s.sawOut) s.gates = {}; } // the gardens used to join round the back: bolt the gates again, so each has to be reached
-    if (!s.wide || !s.tall) { // the house was seven rooms by six until it was rebuilt, and then it had no upstairs: rooms set for good keep to their side of it, any that can't stand where they were give back their ink, and the day starts over
-      if (!s.wide) for (const f of s.fixed) { const R = ROOMS[f.id]; if (R.out.length) { if (f.r === 5) f.r = ROWS - 1; if (f.c === 0) f.c = WEST; if (f.c === 6) f.c = WEST + COLS - 1; } }
-      for (const f of s.fixed) if (f.id === 'stair') Object.assign(f, TOWER); const n = s.fixed.length; s.fixed = s.fixed.filter(f => !(ROOMS[f.id].open && under(f.c, f.r)) && !(STAIRS[f.id] && !under(f.c, f.r))); s.fast += n - s.fixed.length; s.wide = s.tall = 1;
+    if (!s.seven) { // the house has been seven by six, and then nine by ten with two ground-floor rows more to the north and south of the upstairs. Rooms set for good keep to their side of it, any that can't stand where they were give back their ink, and the day starts over
+      const at = new Set([key(START.c, START.r)]), n = s.fixed.length;
+      s.fixed = s.fixed.filter(f => { const R = ROOMS[f.id]; if (f.id === 'stair') Object.assign(f, TOWER); else if (!s.wide) { if (R.out.length && f.r === 5) f.r = ROWS - 1; } else if (isUp(f.r)) f.r -= 2; else { f.c = Math.max(0, Math.min(6, f.c)); f.r = f.r === 0 ? 0 : f.r === 9 ? ROWS - 1 : Math.max(1, Math.min(5, f.r - 2)); }
+        const { c, r } = f, k = key(c, r), up = key(c, r + UP); if (!inside(c, r) || at.has(k) || R.open && under(c, r) || R.out.some(o => { const w = (o.d + f.k) % 4; return inside(c + DC[w], r + DR[w]); }) || STAIRS[f.id] && (!under(c, r) || at.has(up))) return false; at.add(k); if (STAIRS[f.id]) at.add(up); return true; });
+      s.fast += n - s.fixed.length; s.best = Math.min(s.best, ROWS); s.wide = s.tall = s.seven = 1;
       if (s.d) { const { post, coin } = s.d; s.day--; this.newDay(); s.d.post ||= post; s.d.coin = Math.max(s.d.coin, coin); } }
     if (!s.d) this.newDay(); this.joinAll();
   }
@@ -30,7 +32,7 @@ export class Game {
   newDay() {
     const s = this.s, kept = this.up('box') && s.d ? Math.min(6, s.d.coin) : 0; s.day++;
     s.d = { rng: (s.seed + s.day * 7919) | 0, grid: {}, open: {}, unlocked: {}, offers: {}, used: {}, flags: {}, sold: {}, dug: {}, picked: {}, back: {}, crossed: 0, doves: 3,
-      steps: 80 + 6 * this.up('boots'), ink: 3 + this.up('well'), keys: 1 + this.up('ring'), coin: 3 * this.up('purse') + kept, blots: 1 + this.up('pad'), oil: 0, bag: [], far: 0, strides: 0, locks: 0, at: { zone: 'out' }, exp: null, lodge: null };
+      steps: 70 + 6 * this.up('boots'), ink: 3 + this.up('well'), keys: 1 + this.up('ring'), coin: 3 * this.up('purse') + kept, blots: 1 + this.up('pad'), oil: 0, bag: [], far: 0, strides: 0, locks: 0, at: { zone: 'out' }, exp: null, lodge: null };
     this.d.grid[key(START.c, START.r)] = { id: 'hall', k: 0, items: [], seen: 1 };
     for (const f of s.fixed) { this.d.grid[key(f.c, f.r)] = { id: f.id, k: f.k, fixed: true, items: [] }; this.stock(this.cell(f.c, f.r)); for (const p of ROOMS[f.id].flags) if (p !== 'again') this.d.flags[p] = 1; this.raise(f.c, f.r); }
     this.joinAll();
@@ -96,10 +98,10 @@ export class Game {
   deal(c, r, d, not = []) {
     const want = this.d.flags.narrow ? 2 : (this.up('sheet') ? 4 : 3) + (this.has('tracing') && (this.d.traced || 0) < 5 ? 1 : 0), row = rowOf(r), climb = !isUp(r) && !this.upstairs, late = x => x.open || x.out.length ? [.12, .3, .55, .8][this.s.day - (this.s.last?.[x.id] ?? -9)] ?? 1 : 1, got = [], onEdge = isEdge(c, r), tower = c === TOWER.c && r === TOWER.r;
     const pool = DECK.filter(x => !not.includes(x.id) && this.left(x.id) && this.turns(x.id, c, r, d).length);
-    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + row * .15 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (onEdge && this.fresh(x, c, r, d) ? 1.8 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (x.street && x.street === this.d.street ? 4 : 1) * late(x) * (x.open && !this.s.drawn[x.id] ? 1.5 : 1) * (x.well ? climb ? 9 : .5 : 1) * (isUp(r) && x.type === 'bed' ? 1.8 : 1) * (SKETCHES[x.id] && !this.s.pen && !this.s.docs[SKETCHES[x.id]] ? 1.7 : 1);
+    const w = x => WEIGHT[x.rar] * (x.rar > 2 ? 1 + row * .2 + (this.d.flags.rare ? 1.5 : 0) : x.rar === 2 && this.d.flags.rare ? 1.3 : 1) * (onEdge && x.out.length ? 2.2 : 1) * (onEdge && this.fresh(x, c, r, d) ? 1.8 : 1) * (!this.s.drawn[x.id] ? 1.35 : 1) * (x.street && !this.s.drawn[x.id] ? 1.7 : 1) * (x.street && x.street === this.d.street ? 4 : 1) * late(x) * (x.open && !this.s.drawn[x.id] ? 1.5 : 1) * (x.well ? climb ? 9 : .5 : 1) * (isUp(r) && x.type === 'bed' ? 1.8 : 1) * (SKETCHES[x.id] && !this.s.pen && !this.s.docs[SKETCHES[x.id]] ? 1.7 : 1);
     const pick = f => { const p = pool.filter(x => !got.includes(x.id) && f(x)); if (!p.length) return; let t = this.rnd() * p.reduce((n, x) => n + w(x), 0); for (const x of p) if ((t -= w(x)) <= 0) return got.push(x.id); got.push(p.at(-1).id); };
     if (tower && !not.includes('stair')) got.push('stair'); if (climb && under(c, r) && !not.length && this.rnd() < .6) pick(x => x.well);
-    const kind = r < 2 || this.rnd() < .45 - .03 * row;               // low down there's always a free way onward; higher up, sometimes
+    const kind = r < 2 || this.rnd() < .45 - .045 * row;               // low down there's always a free way onward; higher up, sometimes
     pick(x => !this.cost(x.id) && (!kind || x.doors.length > 1)); if (!kind) pick(x => x.doors.length === 1);
     if (this.d.flags.wide) pick(x => x.doors.length > 2);
     pick(x => x.type !== 'hall'); while (got.length < want) { const n = got.length; pick(() => true); if (got.length === n) break; }

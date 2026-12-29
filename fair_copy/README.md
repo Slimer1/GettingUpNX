@@ -1,6 +1,6 @@
 # Fair Copy
 
-A first-person house you draw as you walk through it. Open a door, pick one of three rooms, and it inks itself in around you. Nine rooms across, ten deep, with a second floor over the middle, 135 rooms to find, and somewhere on the roof there's a great brass pen that needs starting.
+A first-person house you draw as you walk through it. Open a door, pick one of three rooms, and it inks itself in around you. Seven rooms across, seven deep, with a second floor over the middle, 135 rooms to find, and somewhere on the roof there's a great brass pen that needs starting.
 
 It's a browser game with no build step. three.js is included in `vendor/`.
 

@@ -1,7 +1,7 @@
 // Everything the game says, and every room it can deal. No code that touches the screen. Spoilers throughout.
-export const WEST = -1, COLS = 9, ROWS = 10; // columns run from WEST; the front door has always been in column 3, and saves know it by that
+export const WEST = 0, COLS = 7, ROWS = 7; // columns run from WEST; the front door has always been in column 3, and saves know it by that
 export const EAST = WEST + COLS - 1, HX = COLS * 5.5, BACK = 5.5 - ROWS * 11; // the outside walls, in metres: east and west, and north
-export const START = { c: 3, r: 0 }, UP = 20, BLOCK = { c0: 1, c1: 5, r0: 3, r1: 7 }, TOWER = { c: 5, r: UP + 6 }; // Upstairs is a smaller plan over the middle of the big one. Its squares are written with UP added to the row, so 3,24 stands on 3,4. The garret stands over TOWER; its stair can only be drawn there
+export const START = { c: 3, r: 0 }, UP = 20, BLOCK = { c0: 1, c1: 5, r0: 1, r1: 5 }, TOWER = { c: 5, r: UP + 4 }; // Upstairs is a smaller plan over the middle of the big one. Its squares are written with UP added to the row, so 3,24 stands on 3,4. There’s one square of ground floor left all the way round it. The garret stands over TOWER; its stair can only be drawn there
 export const FL = 7; // how far up the upper floor is
 export const rowOf = r => r % UP, isUp = r => r >= UP, under = (c, r) => c >= BLOCK.c0 && c <= BLOCK.c1 && r >= BLOCK.r0 && r <= BLOCK.r1;
 
@@ -314,7 +314,7 @@ export const TALLIES = SURVEYORS.slice(1).map(s => s.id);
 export const GROUNDS = { chimneys: 6, stones: 7, yews: 8, benches: 5 }; // the grounds are built from these, and the lodge gate asks for them
 export const SOL = {
   bells: ['great', 'little', 'middle', 'great'], clock: { h: 4, m: 10 }, cabinet: 'WREN',
-  buried: { c: 0, r: 9 }, neighbours: ['kitchen', 'nursery'], first: 'MARL', dove: { c: TOWER.c, r: TOWER.r - UP }, gate: [6, 7, 8, 5],
+  buried: { c: 1, r: 6 }, neighbours: ['kitchen', 'nursery'], first: 'MARL', dove: { c: TOWER.c, r: TOWER.r - UP }, gate: [6, 7, 8, 5],
 };
 // The house in one line, on a sheet of pins seven across and six up. Four drawings of it are about the place, a part of it on each.
 export const PINS = [7, 6], FIGURE = {
@@ -330,7 +330,7 @@ To the Surveyor,
 
 The pen at Carrow House stopped five nights ago. It’s a drawing engine, a great brass one, and it keeps the map of the whole pass. You’re there to start it again.
 
-You’ll find the house blank past the first doors. This is usual. The outer walls are fixed, nine rooms across and ten deep, with a smaller floor on top in the middle, but what’s inside them is whatever its surveyor draws. So draw it: open a door, choose what lies behind, and walk in. You carry ink for the finer rooms and a key for the stiffer locks.
+You’ll find the house blank past the first doors. This is usual. The outer walls are fixed, seven rooms across and seven deep, with a smaller floor on top in the middle, but what’s inside them is whatever its surveyor draws. So draw it: open a door, choose what lies behind, and walk in. You carry ink for the finer rooms and a key for the stiffer locks.
 
 It’s tiring work. You’ve about eighty rooms’ walking in you before you must stop. Ink doesn’t hold overnight in this valley, and by morning the sheet will be white again.
 
@@ -397,7 +397,7 @@ A. at number five
 
 (Under it, in a surveyor’s hand: “Some rooms have a brass plate by the door. Look at the plates. T. V.”)` },
   glow: { title: 'Writing that shows in the dark', where: 'Darkroom', body:
-`With the lamp off, the wall glows. Someone has drawn the house as a grid, nine across and ten up, with the Entrance Hall marked at the bottom.
+`With the lamp off, the wall glows. Someone has drawn the house as a grid, seven across and seven up, with the Entrance Hall marked at the bottom.
 
 There’s a cross in the top row, second from the left.
 
@@ -435,9 +435,9 @@ Smoke from one of them.` },
 
 “There are two floors, and it’s the upper one. The big staircases only go up as far as that.
 
-“Which room? Count. From the front court you can see which of the nine bays below it stands over. From the side you can see which of the ten. Two sums and a walk. I was here three weeks before I thought of going outside. D. P.”` },
+“Which room? Count. From the front court you can see which of the seven bays below it stands over. From the side you can see which of the seven. Two sums and a walk. I was here three weeks before I thought of going outside. D. P.”` },
   dovenote: { title: '“The Dovecote at Carrow”', where: 'Aviary', body:
-`“Ninety holes, nine across and ten up, the same as the house, and laid out the same way. Bottom middle is the front hall.
+`“Forty-nine holes, seven across and seven up, the same as the house, and laid out the same way. Bottom middle is the front hall.
 
 “Every bird has a room. I’ve left my own tally with the pair that nest under the garret. Put your hand in gently. A. L.”` },
   statuenote: { title: 'A page about the statues', where: 'Sculpture Court', body:
