@@ -44,11 +44,10 @@ func new_game(h: Hero, col: Color, back: String):
 	banner = col; me = h; h.fac = "player"; h.special = "heir"; h.title = "Crownless Heir"
 	for s in Db.SKILLS: h.skills[s] = maxf(h.skills.get(s, 1.0), 3.0)
 	for s in BACKGROUNDS[back]: h.skills[s] = float(BACKGROUNDS[back][s])
-	h.equip = {"body":{"id":"leather_body","q":2},"legs":{"id":"leather_legs","q":1},"cape":{"id":"cape","q":1}}
-	for g in {"soldier":["sword","buckler"],"hunter":["xbow_light"],"scholar":["wand_ember"],"courtier":["sword"]}[back]: h.equip[Db.item(g).slot] = {"id":g,"q":2}
+	h.arch = Db.HEIR_CLASS[back]; h.equip = Db.best_kit(h.arch)
 	h.hp = h.max_hp()
 	army = [h]; inv = []; goods = {}; gold = 200 if back != "courtier" else 320; food = 36; renown = 0; morale = 70; time = 8; pos = Vector2(-45, 49)
-	rel = {"vale":30,"sun":0,"sylv":0,"korr":-20}; wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back}; quests = []; journal = []
+	rel = {"vale":30,"sun":0,"sylv":0,"korr":-20}; wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []
 	stats = {"won":0,"lost":0,"slain":0,"fallen":0}
 	for a in ["sword","spear","xbow"]: join(Db.make_unit("vale", a, 1))
 	towns = {}
@@ -58,6 +57,7 @@ func new_game(h: Hero, col: Color, back: String):
 	for f in ["vale","sun","sylv","korr"]: for i in 2: spawn_patrol(f)
 	for i in 3: spawn_hollow()
 	active = true
+	note("You ride out in the finest %s's arms the royal armoury holds." % Db.CLASSES[h.arch].name)
 	note("Your father has sent you out of Highcrown with three soldiers and two hundred crowns.")
 
 func join(h: Hero):
@@ -91,7 +91,7 @@ func sight() -> float: return 26.0 + best("scouting")*.25
 
 # ---------------------------------------------------------------- economy
 func price_buy(it: Dictionary) -> int: return maxi(1, int(Db.item_price(it) * (1.15 - best("barter")*.0025)))
-func price_sell(it: Dictionary) -> int: return maxi(1, int(Db.item_price(it) * (.42 + best("barter")*.0022)))
+func price_sell(it: Dictionary) -> int: return 0 if it.get("royal", false) else maxi(1, int(Db.item_price(it) * (.42 + best("barter")*.0022)))
 func good_price(t: String, g: String) -> int:
 	var d: Dictionary = Db.TOWNS[t]; var p: float = Db.GOODS[g][2]
 	if d.get("makes","") == g: p *= .55
@@ -161,12 +161,12 @@ func heal_cost() -> int:
 
 func auto_equip():
 	## Best kit to the people who can use it, strongest first.
-	var order := army.duplicate(); order.sort_custom(func(a, b): return (a.special != "" and b.special == "") or (a.special == b.special and a.level() > b.level()))
+	var order := army.duplicate(); order.sort_custom(func(a, b): return a == me or b != me and ((a.special != "" and b.special == "") or ((a.special != "") == (b.special != "") and a.level() > b.level())))
 	for h: Hero in order:
 		for sl in Db.SLOTS:
 			var bi := -1; var bs := (gear_value(h, h.equip[sl]) if h.equip.has(sl) else 0.0) + .01
 			for i in inv.size():
-				if Db.items[inv[i].id].slot != sl: continue
+				if Db.items[inv[i].id].slot != sl or not Db.can_use(h.arch, inv[i].id): continue
 				var s := gear_value(h, inv[i])
 				if s > bs*1.02: bs = s; bi = i
 			if bi >= 0:
@@ -179,9 +179,6 @@ func gear_value(h: Hero, it: Dictionary) -> float:
 	match d.kind:
 		"weapon":
 			s *= .35 + h.sk(d.skill)/45.0
-			var top := "onehand"
-			for k in ["onehand","twohand","polearm","marksman","fire","frost","storm","restoration"]: if h.sk(k) > h.sk(top): top = k
-			if d.skill != top: s *= .35
 			if d.hands == 2 and h.equip.has("off"): s *= .8
 		"shield":
 			if h.weapon().hands == 2: return 0.0
@@ -317,7 +314,7 @@ func run_do(cmd: String):
 		"give_recruits":
 			for x in ["sword","spear","xbow","great"]:
 				var h := Db.make_unit("vale", x, 1); h.equip = {}; join(h)
-			for x in ["sword","spear","xbow_light","axe","buckler","roundshield","leather_body","leather_body","cloth_body","iron_head","leather_head","leather_legs","leather_legs","iron_body"]: inv.append({"id":x,"q":1})
+			for x in ["sword","spear","xbow_light","woodaxe","buckler","roundshield","leather_body","leather_body","cloth_body","iron_head","leather_head","leather_legs","leather_legs","iron_body"]: inv.append({"id":x,"q":1})
 			say("Four recruits join you", "rally-the-troops")
 	changed.emit()
 
@@ -424,6 +421,20 @@ func peek(slot: String) -> Dictionary:
 	if f == null: return {}
 	var d = f.get_var()
 	return d if d is Dictionary and d.has("army") else {}
+## Brings older saves in line with the class rules: misfit gear goes to the baggage.
+func fit_classes():
+	if not flags.has("royal_kit"):
+		flags.royal_kit = true; me.arch = Db.HEIR_CLASS[flags.get("back","soldier")]
+		for s in me.equip: inv.append(me.equip[s])
+		me.equip = Db.best_kit(me.arch); say("The royal armoury has sent you the finest arms of your class.", "crown")
+	for h: Hero in army: _strip(h, true)
+	for t in towns: for h: Hero in towns[t].recruits: _strip(h, false)
+func _strip(h: Hero, keep: bool):
+	for s in h.equip.keys():
+		if Db.can_use(h.arch, h.equip[s].id) or (h == me and h.equip[s].id == "crown_head"): continue
+		if keep: inv.append(h.equip[s])
+		h.equip.erase(s)
+	if not h.equip.has("main"): h.equip.main = {"id":Db.ARCH_WPN[h.arch][0][0],"q":1}
 func load_game(slot: String) -> bool:
 	var d := peek(slot)
 	if d.is_empty(): return false
@@ -432,5 +443,5 @@ func load_game(slot: String) -> bool:
 	parties = d.parties.map(func(p): return Party.from_dict(p)); towns = {}
 	for t in d.towns:
 		towns[t] = d.towns[t]; towns[t].recruits = towns[t].recruits.map(func(h): return Hero.from_dict(h)); towns[t].garr = towns[t].garr.map(func(h): return Hero.from_dict(h))
-	drop_old_story_parties(); active = true; changed.emit()
+	drop_old_story_parties(); fit_classes(); active = true; changed.emit()
 	return true

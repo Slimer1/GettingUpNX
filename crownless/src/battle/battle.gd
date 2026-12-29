@@ -311,11 +311,11 @@ func _hud():
 	add_child(ui); var root := UI.full(Control.new()); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(root); UI.safe(root); hud.root = root
 	var top := UI.h([], 18); top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.offset_left = 40; top.offset_right = -40; top.offset_top = 22; top.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(top)
 	for s in 2:
-		var n := UI.shadowed(UI.label(names[s], 27, UI.TEXT, "serif")); var c := UI.shadowed(UI.label("", 27, UI.TEXT, "bold")); var br: ProgressBar = UI.bar(1.0, cols[s].lightened(.12), 16); br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var n := UI.shadowed(UI.label(names[s], 27, UI.TEXT, "serif")); var c := UI.shadowed(UI.label("", 27, UI.TEXT, "bold")); var br: ProgressBar = UI.bar(1.0, cols[s].lightened(.12) if cols[s].s > .5 or s == 0 else Color(.80,.24,.18), 24); br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if s == 0: br.fill_mode = ProgressBar.FILL_END_TO_BEGIN
 		hud["n%d" % s] = c; hud["b%d" % s] = br
 		var line := UI.h([n, UI.fill(), c] if s == 0 else [c, UI.fill(), n]); var col: Control = UI.grow(UI.v([line, br], 4)); col.mouse_filter = Control.MOUSE_FILTER_IGNORE; line.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(col)
-		if s == 0: top.add_child(UI.icon("crossed-swords", 52))
+		if s == 0: top.add_child(UI.icon("crossed-swords", 78))
 	feed = UI.v([], 2); feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); feed.offset_left = 40; feed.offset_bottom = -34; feed.grow_vertical = Control.GROW_DIRECTION_BEGIN; feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(feed)
 	hud.auto = UI.button("Follow the fight", func(): auto = true; watch = null; hud.auto.visible = false, "eye-target"); hud.auto.visible = false
 	hud.sp = UI.button("1×", func(): speed = {1.0:2.0,2.0:4.0,4.0:1.0}[speed]; hud.sp.text = "%d×" % int(speed), "fast-forward-button")
@@ -323,7 +323,7 @@ func _hud():
 	var row := UI.h([hud.auto, hud.sp, hud.skip], 14); row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); row.offset_right = -40; row.offset_bottom = -30; row.grow_horizontal = Control.GROW_DIRECTION_BEGIN; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; root.add_child(row)
 	hud.watch = UI.shadowed(UI.label("", 24)); hud.watch.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hud.watch.offset_bottom = -110; hud.watch.grow_horizontal = Control.GROW_DIRECTION_BOTH; hud.watch.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.watch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(hud.watch)
 	if sim.practice:
-		var tl := UI.para("", 27); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var tp := UI.panel(tl, 16, Color(.05,.055,.08,.92)); tp.set_anchors_preset(Control.PRESET_CENTER_TOP); tp.custom_minimum_size.x = 860; tp.offset_top = 96; tp.grow_horizontal = Control.GROW_DIRECTION_BOTH; tp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(tp); hud.tip = tl; hud.tipbox = tp
+		var tl := UI.para("", 27); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var tp := UI.panel(tl, 16, "plate"); tp.set_anchors_preset(Control.PRESET_CENTER_TOP); tp.custom_minimum_size.x = 860; tp.offset_top = 96; tp.grow_horizontal = Control.GROW_DIRECTION_BOTH; tp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(tp); hud.tip = tl; hud.tipbox = tp
 const TIPS := [[0.0,"You give no orders here. What your soldiers do was decided by how you armed and trained them."],[6.0,"Shields and heavy armour hold the line. Crossbows and mages stand behind it and need it to hold."],[13.0,"Every blow teaches. Swinging a sword raises One-Handed, being hit raises Toughness, blocking raises Shield."],[20.0,"Drag to look around, pinch to zoom, tap a soldier to follow them. Use 2x and 4x to hurry things along."],[27.0,"Skip jumps straight to the end. The outcome is the same whether you watch or not."],[36.0,""]]
 var tip_t := 0.0
 func _hud_tick():

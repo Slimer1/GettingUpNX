@@ -1,6 +1,7 @@
 extends Node
 func fight(a: Array, b: Array, sd := 1) -> Array:
-	var s := BattleSim.new(); s.setup(a, [], b, sd); var t0 := Time.get_ticks_usec()
+	var s := BattleSim.new(); s.setup(a, [], b, sd); if Game.me == null: s.tac[0] = s.tac[1]; s.lead[0] = s.lead[1]   # no heir here: give both sides the same command
+	var t0 := Time.get_ticks_usec()
 	while not s.over: s.step(); s.ev.clear()
 	return [s.winner, s.t, (Time.get_ticks_usec()-t0)/1000.0, s.live[0].size()+s.reserve[0].size(), s.live[1].size()+s.reserve[1].size(), s]
 func run(nm: String, fa: Callable, fb: Callable, n := 8):
@@ -46,6 +47,8 @@ func _ready():
 		run("vale90 v hollow90", band("vale",90,3.0), band("hollow",90,3.0), 6)
 		run("vale90 v korr60", band("vale",90,2.8), band("korr",60,3.2), 6)
 		run("vale55 v bandit42", band("vale",55,2.6), band("bandit",42,2.8), 6)
+	if part.begins_with("m"): seed(77 + part.length()); run("mirror sword", arch("vale","sword",3,10), arch("vale","sword",3,10), 700)
+	if part == "n": seed(78); run("mirror band", band("vale",14,2.0), band("vale",14,2.0), 400)
 	if part == "e":
 		for z in ["sword","great","spear"]: run("mirror "+z, arch("vale",z,3,12), arch("vale",z,3,12), 60)
 		run("mirror band", band("vale",16,2.0), band("vale",16,2.0), 60)
@@ -53,6 +56,7 @@ func _ready():
 	# skipping equals watching
 	seed(9); var a := Db.make_band("vale",12,2); var b := Db.make_band("korr",12,2)
 	var c := a.map(func(h): return h.copy()); var d := b.map(func(h): return h.copy())
-	var x := fight(a,b,5); var s := BattleSim.new(); s.setup(c,[],d,5); while not s.fast(20): pass
+	var x := fight(a,b,5); var s := BattleSim.new(); s.setup(c,[],d,5); s.tac[0] = s.tac[1]; s.lead[0] = s.lead[1]
+	while not s.fast(20): pass
 	assert(x[0] == s.winner and is_equal_approx(x[1], s.t)); print("deterministic: ", x[0] == s.winner and is_equal_approx(x[1], s.t))
 	get_tree().quit()

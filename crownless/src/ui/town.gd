@@ -8,7 +8,7 @@ signal market(town: String)
 var t := ""; var d: Dictionary; var s: Dictionary; var body: VBoxContainer; var page := "main"
 func _ready():
 	UI.full(self); theme = UI.theme(); mouse_filter = MOUSE_FILTER_STOP; d = Db.TOWNS[t]; s = Game.towns[t]
-	body = UI.v([], 10); var p := UI.panel(body, 26, Color(.06,.068,.095,.94)); p.set_anchors_preset(PRESET_RIGHT_WIDE); p.offset_left = -690; p.offset_top = 24; p.offset_bottom = -24; p.offset_right = -30; add_child(p)
+	body = UI.v([], 10); var p := UI.panel(body, 18); p.set_anchors_preset(PRESET_RIGHT_WIDE); p.offset_left = -690; p.offset_top = 24; p.offset_bottom = -24; p.offset_right = -30; add_child(p)
 	p.modulate.a = 0; create_tween().tween_property(p, "modulate:a", 1.0, .3); draw_page()
 func go(p: String): page = p; draw_page()
 func _leave():
@@ -19,15 +19,15 @@ func _visit_keep(sc: String):
 	else: go("keep")
 func draw_page():
 	UI.clear(body); var fc: Color = Game.banner if s.fac == "player" else Db.FACTIONS[s.fac].color
-	var dot := ColorRect.new(); dot.color = fc; dot.custom_minimum_size = Vector2(10, 44)
-	body.add_child(UI.h([dot, UI.label(d.name, 42, UI.GOLD, "serif"), UI.fill(), UI.h([UI.icon("two-coins", 26), UI.label(str(Game.gold), 27, UI.TEXT, "bold")], 6)]))
+	var dot := ColorRect.new(); dot.color = fc; dot.custom_minimum_size = Vector2(12, 44)
+	body.add_child(UI.h([dot, UI.label(d.name, 42, UI.GOLD, "serif"), UI.fill(), UI.h([UI.icon("two-coins", 38), UI.label(str(Game.gold), 27, UI.TEXT, "bold")], 6)]))
 	var fr := Db.FACTIONS[s.fac].name as String if s.fac != "player" else "Held by you"
 	if page == "main": body.add_child(UI.label(fr + ("   Standing %+d" % Game.rel[s.fac] if Game.rel.has(s.fac) else ""), 23, UI.DIM)); body.add_child(UI.para(d.desc, 25)); body.add_child(UI.rule())
 	call("_" + page)
 	if page in ["main","healer"]: body.add_child(UI.tall(UI.gap()))
 	body.add_child(UI.button("Leave" if page == "main" else "Back", _leave, "exit-door" if page == "main" else "return-arrow"))
 func _row(ic: String, a: String, b: String, cb: Callable, hot := false):
-	body.add_child(UI.card(UI.h([UI.icon(ic, 46, UI.GOLD if hot else Color(.80,.77,.70)), UI.grow(UI.v([UI.label(a, 27, UI.GOLD if hot else UI.TEXT, "bold"), UI.label(b, 21, UI.DIM)], 0))], 18), cb, hot, 13))
+	body.add_child(UI.card(UI.h([UI.icon(ic, 58, UI.GOLD if hot else UI.DIM), UI.grow(UI.v([UI.label(a, 27, UI.GOLD if hot else UI.TEXT, "bold"), UI.label(b, 21, UI.DIM)], 0))], 18), cb, hot, 7))
 func _main():
 	if d.type == "ruin":
 		if Game.stage == "prince": _row("crossed-swords", "Enter the barrow", "Your brother is waiting. So are his.", func(): assault.emit(t), true)
@@ -39,12 +39,12 @@ func _main():
 		return
 	var sc := Story.scene_at(t)
 	if d.type == "city": _row("castle", "The Keep", Story.CAST[d.lord].name if d.get("lord","") != "" and s.fac == d.fac else "The castellan", _visit_keep.bind(sc), sc != "")
-	if d.type == "city": _row("anvil", "Market", "Arms, armour, food and trade goods", func(): market.emit(t))
+	if d.type == "city": _row("market", "Market", "Arms, armour, food and trade goods", func(): market.emit(t))
 	else: _row("wheat", "Buy provisions", "20 days' food for one soldier: %d crowns" % _food_price(), func(): _buy_food())
-	_row("rally-the-troops", "Recruit", "%d willing to follow you" % s.recruits.size(), func(): go("recruit"))
-	var cid := _companion(); _row("beer-stein", "Tavern", "Someone here is asking about you" if cid != "" else "Rumours and warm benches", func(): go("tavern"), cid != "")
+	_row("barracks3", "Recruit", "%d willing to follow you" % s.recruits.size(), func(): go("recruit"))
+	var cid := _companion(); _row("tavern", "Tavern", "Someone here is asking about you" if cid != "" else "Rumours and warm benches", func(): go("tavern"), cid != "")
 	_row("scroll-unfurled", "Notice board", ["Nothing posted","One job posted"][s.board.size()] if s.board.size() < 2 else "%d jobs posted" % s.board.size(), func(): go("board"))
-	_row("medical-pack", "Healer and yard", "Mend the wounded, drill the able", func(): go("healer"))
+	_row("church", "Healer and yard", "Mend the wounded, drill the able", func(): go("healer"))
 func _food_price() -> int: return 12 if d.get("makes","") == "grain" or d.type == "village" else 17
 func _buy_food():
 	var c := _food_price()
@@ -69,7 +69,7 @@ func _recruit():
 			if Game.army.size() >= Game.capacity(): Game.say("You can lead no more yet. Raise Leadership or renown.", "rally-the-troops"); return
 			if Game.gold < c: Game.say("Not enough coin.", "two-coins"); return
 			Game.gold -= c; s.recruits.erase(h); Game.join(h); Sfx.ui("equip"); Game.check_story(); draw_page(), "two-coins", true); b.custom_minimum_size.x = 130
-		l.add_child(UI.panel(UI.h([UI.icon({"sword":"broadsword","great":"battle-axe","spear":"spears","xbow":"crossbow","rogue":"dodging","fire":"fire-ray","frost":"ice-bolt","storm":"lightning-arc","heal":"healing"}[h.arch], 44), UI.grow(UI.v([UI.label("%s, %s" % [h.name, h.title], 24, UI.TEXT, "bold"), UI.label("Level %d   %s" % [h.level(), ", ".join(top)], 20, UI.DIM)], 0)), b], 14), 10, Color(.115,.128,.168), Color(1,1,1,.05)))
+		l.add_child(UI.panel(UI.h([UI.class_badge(h.arch, 52), UI.grow(UI.v([UI.label(h.name, 24, UI.TEXT, "bold"), UI.label("%s, level %d   %s" % [Db.CLASSES[h.arch].name, h.level(), top[0]], 20, UI.DIM)], 0)), b], 14), 10, "card"))
 	if s.recruits.is_empty(): l.add_child(UI.para("No one left to ask. Come back in a few days.", 24, UI.DIM))
 	body.add_child(UI.scroll(l))
 func _companion() -> String:
@@ -84,7 +84,7 @@ func _tavern():
 	var id := _companion()
 	if id != "":
 		var c: Dictionary = Story.COMPANIONS[id]; var h := companion_hero(id)
-		body.add_child(UI.figure(h, Vector2(600, 300), true, "Idle")); body.add_child(UI.label("%s, %s" % [c.name, c.title], 27, UI.GOLD, "serif")); body.add_child(UI.para("\"%s\"" % c.say, 24)); body.add_child(UI.para(c.bio + " Companions never die in battle and take no wage.", 21, UI.DIM))
+		body.add_child(UI.figure(h, Vector2(600, 220), true, "Idle")); body.add_child(UI.label("%s, %s" % [c.name, c.title], 27, UI.GOLD, "serif")); body.add_child(UI.para("\"%s\"" % c.say, 24)); body.add_child(UI.para(c.bio + " Companions never die in battle and take no wage.", 21, UI.DIM))
 		body.add_child(UI.button("Take into service for %d crowns" % c.cost, func():
 			if Game.army.size() >= Game.capacity(): Game.say("You can lead no more yet.", "rally-the-troops"); return
 			if Game.gold < c.cost: Game.say("Not enough coin.", "two-coins"); return
@@ -99,7 +99,7 @@ func _tavern():
 		Game.gold -= c; Game.morale = minf(100, Game.morale + 12); Sfx.ui("shout"); Game.changed.emit(); draw_page()))
 func _board():
 	var l := UI.v([], 10)
-	for q in s.board: l.add_child(UI.panel(UI.v([UI.label(q.title, 26, UI.TEXT, "bold"), UI.para(q.text, 23, UI.DIM), UI.h([UI.icon("two-coins", 24), UI.label("%d crowns, %d renown" % [q.gold, q.renown], 23, UI.GOLD, "bold"), UI.fill(), UI.button("Accept", func(): Game.accept_quest(q); Sfx.ui("open"); draw_page())])], 6), 16, Color(.115,.128,.168), Color(1,1,1,.05)))
+	for q in s.board: l.add_child(UI.panel(UI.v([UI.label(q.title, 26, UI.TEXT, "bold"), UI.para(q.text, 23, UI.DIM), UI.h([UI.icon("two-coins", 24), UI.label("%d crowns, %d renown" % [q.gold, q.renown], 23, UI.GOLD, "bold"), UI.fill(), UI.button("Accept", func(): Game.accept_quest(q); Sfx.ui("open"); draw_page())])], 6), 16, "card"))
 	for q in Game.quests:
 		if q.kind == "levy" and q.from == t:
 			var c := Game.army.filter(func(h): return h.special == "" and h.level() >= q.lvl); c.sort_custom(func(a, b): return a.level() < b.level())

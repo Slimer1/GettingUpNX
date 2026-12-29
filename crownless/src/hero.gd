@@ -40,7 +40,7 @@ func weapon_mult() -> float: return Db.item_mult(equip.main) if equip.has("main"
 
 func weight() -> float:
 	var w := 0.0
-	for s in equip: w += Db.item(equip[s].id).weight
+	for s in equip: w += Db.item_weight(equip[s])
 	return w * (1.0 - sk("heavy")*.004)
 
 func armour_split() -> Array:   # [light, heavy] raw armour

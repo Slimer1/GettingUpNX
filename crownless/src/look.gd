@@ -95,7 +95,7 @@ static func mesh(h: Hero) -> ArrayMesh:
 			if e[2].has(c): k = e[2][c].srgb_to_linear(); k.a = .5 if c == 4 else 1.0 if c == 6 else .25
 			lut[c] = k
 		# enchanted blades: the metal itself glows a little
-		if e[2].has("glow") and not e[0] in ["w_staff","w_wand","w_skeleton_staff"]: lut[4] = e[2].glow.lerp(Color.WHITE, .25).srgb_to_linear(); lut[4].a = 1.0
+		if e[2].has("glow") and not e[0] in ["w_staff","w_wand","w_skeleton_staff"]: lut[4] = e[2].glow.lerp(Color.WHITE, .12).srgb_to_linear()*.6; lut[4].a = 1.0
 		var cc := PackedColorArray(); cc.resize(cnt); var pc: PackedByteArray = p.c
 		for i in cnt: cc[i] = lut[pc[i]]
 		if e[0] == "w_wand" or e[0] == "w_skeleton_staff":   # light the tip
@@ -132,7 +132,7 @@ static func item_mesh(id: String) -> ArrayMesh:
 		for i in p.i:
 			var c: int = p.c[i]; var k := Color(1,1,1,0)
 			if e[2].has(c): k = e[2][c].srgb_to_linear(); k.a = .5 if c == 4 else 1.0 if c == 6 else .25
-			if c == 4 and e[2].has("glow"): k = e[2].glow.lerp(Color.WHITE,.25).srgb_to_linear(); k.a = 1.0
+			if c == 4 and e[2].has("glow"): k = e[2].glow.lerp(Color.WHITE, .12).srgb_to_linear()*.6; k.a = 1.0
 			if (e[0] == "w_wand" and p.v[i].y > .52) or (e[0] == "w_skeleton_staff" and p.v[i].y > .98): k = e[2].glow.srgb_to_linear(); k.a = 1.0
 			if d.slot == "head" and names[0] == "Rogue_Head_Hooded" and c in [1,2]: continue
 			st.set_normal(p.n[i]); st.set_uv(p.uv[i]); st.set_color(k); st.add_vertex(p.v[i])

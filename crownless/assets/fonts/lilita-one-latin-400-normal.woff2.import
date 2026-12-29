@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://duvqqpbbk2jk4"
-path="res://.godot/imported/alegreya-sans-latin-700-normal.woff2-e6f75ac842b1b61192a61540e15394f8.fontdata"
+uid="uid://tutswgqup16l"
+path="res://.godot/imported/lilita-one-latin-400-normal.woff2-0593bb2ffb285bb40724d7495d7461db.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/alegreya-sans-latin-700-normal.woff2"
-dest_files=["res://.godot/imported/alegreya-sans-latin-700-normal.woff2-e6f75ac842b1b61192a61540e15394f8.fontdata"]
+source_file="res://assets/fonts/lilita-one-latin-400-normal.woff2"
+dest_files=["res://.godot/imported/lilita-one-latin-400-normal.woff2-0593bb2ffb285bb40724d7495d7461db.fontdata"]
 
 [params]
 

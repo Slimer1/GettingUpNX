@@ -81,6 +81,7 @@ const WEAPONS := {
 	"greatsword": {"name":"Greatsword","part":"w_sword_2handed","skill":"twohand","dmg":28,"spd":1.75,"reach":2.2,"type":"cut","tier":2,"price":140,"metal":M_IRON,"hands":2,"sweep":2},
 	"greataxe": {"name":"Greataxe","part":"w_axe_2handed","skill":"twohand","dmg":32,"spd":1.95,"reach":2.0,"type":"cut","tier":2,"price":150,"metal":M_IRON,"hands":2,"sweep":2},
 	"maul": {"name":"Warden's Maul","part":"w_maul","skill":"twohand","dmg":36,"spd":2.1,"reach":2.0,"type":"blunt","tier":2,"price":165,"metal":M_IRON,"hands":2},
+	"woodaxe": {"name":"Woodcutter's Axe","part":"w_axe_2handed","skill":"twohand","dmg":21,"spd":1.95,"reach":1.9,"type":"cut","tier":1,"price":24,"metal":M_RUST,"hands":2},
 	"steelgreat": {"name":"Steel Greatsword","part":"w_sword_2handed","skill":"twohand","dmg":40,"spd":1.7,"reach":2.2,"type":"cut","tier":3,"price":420,"metal":M_STEEL,"hands":2,"sweep":2},
 	"blackaxe": {"name":"Blacksteel Greataxe","part":"w_axe_2handed","skill":"twohand","dmg":53,"spd":1.85,"reach":2.0,"type":"cut","tier":4,"price":980,"metal":M_BLACK,"hands":2,"sweep":3},
 	# polearms
@@ -131,7 +132,7 @@ const CAPES := {
 	"magecape": {"name":"Starwoven Mantle","part":"Mage_Cape","armour":2,"tier":4,"price":520,"spell":.12},
 }
 const QUALITY := [["Battered",.8,.5],["",1.0,1.0],["Fine",1.12,1.6],["Masterwork",1.27,2.8],["Legendary",1.45,6.0]]
-const QUALITY_COL := [Color(.62,.58,.54),Color(.93,.90,.82),Color(.50,.82,.52),Color(.42,.66,1.0),Color(1.0,.70,.25)]
+const QUALITY_COL := [Color(.47,.41,.36),Color(.24,.15,.11),Color(.16,.45,.13),Color(.10,.34,.72),Color(.78,.34,.02)]
 
 const GOODS := {
 	"grain": ["Grain","wheat",8,"Feeds the company."], "ale": ["Ale","beer-stein",14,"Lifts spirits when the march is long."],
@@ -195,6 +196,8 @@ func item_name(it: Dictionary) -> String:
 	return (q + " " if q != "" else "") + items[it.id].name
 
 func item_price(it: Dictionary) -> int: return maxi(1, roundi(items[it.id].price * QUALITY[it.q][2]))
+## Better smithing weighs less.
+func item_weight(it: Dictionary) -> float: return items[it.id].weight * [1.1,1.0,.95,.75,.5][it.q]
 func item_mult(it: Dictionary) -> float: return QUALITY[it.q][1]
 
 ## One number for "is this better", used by auto-equip.
@@ -230,6 +233,7 @@ func item_lines(it: Dictionary) -> Array:
 			o.append("Armour %d" % roundi(d.armour*m))
 			if d.has("cls"): o.append(("Heavy" if d.cls == "heavy" else "Light") + " armour")
 			if d.get("spell",0.0) > 0: o.append("Spell power +%d%%" % roundi(d.spell*100))
+	if it.q >= 3 and d.weight > 0: o.append("Light for its kind")
 	return o
 
 func roll_quality(luck := 0.0) -> int:
@@ -243,7 +247,7 @@ func random_item(tier: int, luck := 0.0) -> Dictionary:
 	var pool := []
 	for id in items:
 		var d: Dictionary = items[id]
-		if d.tier <= tier and d.tier >= tier - 1 and not id in ["oathkeeper","kingsbane","crown_head","staff_bone"]: pool.append(id)
+		if d.tier <= tier and d.tier >= tier - 1 and not id in STORY_ITEMS and id != "staff_bone": pool.append(id)
 	return {"id":pool.pick_random(), "q":roll_quality(luck)}
 
 func rand_name(female: bool) -> String: return (FIRST_F if female else FIRST_M).pick_random() + " " + BY.pick_random()
@@ -259,9 +263,49 @@ const ARCH := {
 	"storm": {"skills":["storm"],"title":["Hedge Mage","Storm Adept","Battlemage","Stormcaller","Archmage"]},
 	"heal": {"skills":["restoration"],"title":["Acolyte","Mender","Chaplain","Lifebinder","Saint"]},
 }
+## What each class may wear. Weapons go by skill, armour by weight: robe, light or heavy.
+const CLASSES := {
+	"sword": {"name":"Knight","icon":"broadsword","col":Color(.20,.45,.80),"wpn":"onehand","armour":["light","heavy"],"desc":"One-handed weapons, shields, any mail or plate"},
+	"great": {"name":"Reaver","icon":"battle-axe","col":Color(.76,.24,.18),"wpn":"twohand","armour":["light","heavy"],"desc":"Two-handed weapons, any mail or plate"},
+	"spear": {"name":"Lancer","icon":"spears","col":Color(.20,.56,.52),"wpn":"polearm","armour":["light","heavy"],"desc":"Spears and halberds, any mail or plate"},
+	"xbow": {"name":"Ranger","icon":"crossbow","col":Color(.26,.55,.24),"wpn":"marksman","armour":["light"],"desc":"Crossbows and light armour"},
+	"rogue": {"name":"Duelist","icon":"daggers","col":Color(.45,.36,.50),"wpn":"onehand","armour":["light"],"desc":"Swords and daggers, light armour, no shield"},
+	"fire": {"name":"Pyromancer","icon":"fire-ray","col":Color(.88,.42,.12),"wpn":"fire","armour":["robe"],"desc":"Fire wands and staves, tomes and robes"},
+	"frost": {"name":"Cryomancer","icon":"ice-bolt","col":Color(.22,.60,.82),"wpn":"frost","armour":["robe"],"desc":"Frost wands and staves, tomes and robes"},
+	"storm": {"name":"Stormcaller","icon":"lightning-arc","col":Color(.52,.36,.78),"wpn":"storm","armour":["robe"],"desc":"Storm wands and staves, tomes and robes"},
+	"heal": {"name":"Healer","icon":"healing","col":Color(.78,.60,.16),"wpn":"restoration","armour":["robe"],"desc":"Healing wands and staves, tomes and robes"},
+}
+const HEIR_CLASS := {"soldier":"sword","hunter":"xbow","scholar":"fire","courtier":"rogue"}
+const STORY_ITEMS := ["oathkeeper","kingsbane","crown_head"]
+
+func can_use(arch: String, id: String) -> bool:
+	var d: Dictionary = items[id]; var c: Dictionary = CLASSES[arch]; var caster: bool = "robe" in c.armour
+	match d.kind:
+		"weapon":
+			if arch == "rogue": return d.skill == "onehand" and d.part in ["w_dagger","w_sword_1handed","w_skeleton_blade"]
+			return d.skill == c.wpn
+		"shield": return caster if id == "tome" else arch == "sword"
+		"cape":
+			if id == "magecape": return caster
+			return "heavy" in c.armour if id == "warcape" else true
+	return ("robe" if d.mat in ["robe","arch"] else d.cls) in c.armour or (caster and d.mat == "cloth")
+func users(id: String) -> Array: return CLASSES.keys().filter(func(a): return can_use(a, id))
+func users_text(id: String) -> String:
+	var u := users(id)
+	return "Any class" if u.size() == CLASSES.size() else ", ".join(u.map(func(a): return CLASSES[a].name))
+
+## The finest things made for a class, all Legendary. Story relics are not for sale or issue.
+func best_kit(arch: String) -> Dictionary:
+	var o := {}
+	for id in items:
+		var d: Dictionary = items[id]; var it := {"id":id,"q":4,"royal":true}
+		if id in STORY_ITEMS or not can_use(arch, id): continue
+		if not o.has(d.slot) or d.tier*1e5 + d.price > items[o[d.slot].id].tier*1e5 + items[o[d.slot].id].price: o[d.slot] = it
+	if items[o.main.id].hands == 2: o.erase("off")
+	return o
 const ARCH_WPN := {
 	"sword": [["club","sword","axe"],["sword","axe","mace"],["steelsword","waraxe","cutlass"],["steelsword","blackblade"],["blackblade","flamebrand","frostfang"]],
-	"great": [["club","axe"],["greatsword","greataxe","maul"],["steelgreat","greataxe","maul"],["steelgreat","blackaxe"],["blackaxe"]],
+	"great": [["woodaxe"],["greatsword","greataxe","maul"],["steelgreat","greataxe","maul"],["steelgreat","blackaxe"],["blackaxe"]],
 	"spear": [["spear"],["spear"],["pike","halberd"],["pike","halberd"],["stormpike"]],
 	"xbow": [["xbow_light"],["xbow_light","xbow"],["xbow","arbalest"],["arbalest"],["arbalest"]],
 	"rogue": [["dagger"],["dagger","sword"],["cutlass"],["steelsword"],["blackblade"]],
@@ -309,7 +353,7 @@ func _dress(h: Hero, fac: String, arch: String, tier: int):
 	for s in ["legs","arms","head"]:
 		if randf() < full: h.equip[s] = {"id":mats.pick_random()+"_"+s,"q":_q(tier)}
 	if fac == "korr" and tier >= 3 and arch == "great": h.equip["head"] = {"id":"horned_head","q":1}
-	if tier >= 3 and randf() < .5: h.equip["cape"] = {"id":"magecape" if caster and tier >= 4 else "furcape" if fac == "korr" else "warcape","q":1}
+	if tier >= 3 and randf() < .5: h.equip["cape"] = {"id":"magecape" if caster and tier >= 4 else "furcape" if fac == "korr" else "warcape" if arch in ["sword","great","spear"] else "cape","q":1}
 
 func _dress_hollow(h: Hero, arch: String, tier: int):
 	h.kind = ["minion","rogue","warrior","warrior","warrior"][tier-1] if not arch in ["fire","frost","storm","heal"] else "mage"

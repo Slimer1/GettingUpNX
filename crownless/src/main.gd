@@ -10,7 +10,7 @@ func _ready():
 	hud = UI.full(Control.new()); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud)
 	over = UI.full(Control.new()); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(over)
 	modal = UI.full(Control.new()); modal.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(modal)
-	toasts = UI.v([], 6); toasts.set_anchors_preset(Control.PRESET_CENTER_TOP); toasts.offset_top = 14; toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; root.add_child(toasts)
+	toasts = UI.v([], 6); toasts.position = Vector2(30, 112); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; root.add_child(toasts)
 	fade = ColorRect.new(); fade.color = Color(.02,.02,.03,0); UI.bleed(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(fade)
 	Game.toast.connect(_toast); Game.changed.connect(_hud_refresh); Game.story_scene.connect(func(id): _queue_scene(id))
 	_quality(); title()
@@ -39,7 +39,7 @@ func transition(cb: Callable):
 func _toast(t: String, ic: String):
 	if toasts.get_child_count() > 3: toasts.get_child(0).free()
 	var l := UI.label(t, 25); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if t.length() > 60 else TextServer.AUTOWRAP_OFF; if t.length() > 60: l.custom_minimum_size.x = 680
-	var p := UI.panel(UI.h([UI.icon(ic, 34), l] if ic != "" else [l], 12), 12, Color(.05,.055,.08,.94)); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.add_child(p)
+	var p := UI.panel(UI.h([UI.icon(ic, 40), l] if ic != "" else [l], 12), 12, "plate"); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.add_child(p)
 	var tw := p.create_tween(); tw.tween_interval(2.6 + t.length()*.03); tw.tween_property(p, "modulate:a", 0.0, .5); tw.tween_callback(p.queue_free)
 
 func _music():
@@ -54,7 +54,7 @@ func close_over(): UI.clear(over); cur_town = ""; if world: world.town_view = ""
 	
 func dialog_box(c: Control, w := 760):
 	var dim := ColorRect.new(); dim.color = Color(.02,.02,.04,.62); UI.bleed(dim); dim.mouse_filter = Control.MOUSE_FILTER_STOP; modal.add_child(dim)
-	var cc := CenterContainer.new(); UI.full(cc); dim.add_child(cc); var p := UI.panel(c, 32, Color(.07,.078,.108,.98)); p.custom_minimum_size.x = w; cc.add_child(p); if world: world.busy = true; hud.visible = false; Sfx.ui("open")
+	var cc := CenterContainer.new(); UI.full(cc); dim.add_child(cc); var p := UI.panel(c, 32); p.custom_minimum_size.x = w; cc.add_child(p); if world: world.busy = true; hud.visible = false; Sfx.ui("open")
 func close_modal(): UI.clear(modal); _idle()
 
 # ---------------------------------------------------------------- title and creation
@@ -62,9 +62,10 @@ func title():
 	Game.active = false; UI.clear(over); UI.clear(modal); UI.clear(hud); queue.clear(); playing = ""; cur_town = ""
 	if world: world.queue_free()
 	world = World.new(); world.busy = true; add_child(world); world.town_view = "highcrown"; Game.time = 18.2; _music()
-	var sh := TextureRect.new(); var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(.03,.035,.055,0)); gr.set_color(1, Color(.03,.035,.055,.93)); gr.set_offset(0, .35); gr.set_offset(1, .85); g.gradient = gr; sh.texture = g; UI.bleed(sh); sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(sh)
-	var col := UI.v([], 14); col.set_anchors_preset(Control.PRESET_CENTER_RIGHT); col.offset_left = -560; col.offset_right = -90; col.grow_vertical = Control.GROW_DIRECTION_BOTH; over.add_child(col)
-	col.add_child(UI.label("Crownless", 86, UI.GOLD, "serif")); col.add_child(UI.para("A king's child, three soldiers, and a long road to being worth following.", 27)); col.add_child(UI.gap(0, 18))
+	var sh := TextureRect.new(); var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(.1,.06,.05,0)); gr.set_color(1, Color(.1,.06,.05,.45)); gr.set_offset(0, .35); gr.set_offset(1, .85); g.gradient = gr; sh.texture = g; UI.bleed(sh); sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(sh)
+	var logo := UI.shadowed(UI.label("Crownless", 124, UI.GOLD, "serif")); logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; logo.add_theme_constant_override("outline_size", 34)
+	var col := UI.v([], 10); var tag := UI.para("A king's child, three soldiers, and a long road to being worth following.", 25); tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; col.add_child(tag); col.add_child(UI.gap(0, 4))
+	var all := UI.v([logo, UI.panel(col, 22)], 8); all.set_anchors_preset(Control.PRESET_CENTER_RIGHT); all.offset_left = -700; all.offset_right = -70; all.grow_vertical = Control.GROW_DIRECTION_BOTH; over.add_child(all)
 	var d := Game.peek("auto"); var m := Game.peek("manual")
 	if not d.is_empty(): col.add_child(UI.button("Continue: day %d, %d soldiers" % [int(d.time/24)+1, d.army.size()], func(): transition(func(): _load("auto")), "", true))
 	if not m.is_empty(): col.add_child(UI.button("Load saved game: day %d" % (int(m.time/24)+1), func(): transition(func(): _load("manual"))))
@@ -81,18 +82,20 @@ func start_world():
 
 var cr := {}
 func create():
-	UI.clear(over); var h := Hero.new(); h.name = "Rowan Aldermere"; h.head = "Knight_Head"; h.hair = 1; h.skin = 0; h.fac = "player"; h.equip = {"body":{"id":"leather_body","q":2},"legs":{"id":"leather_legs","q":1},"cape":{"id":"cape","q":1},"main":{"id":"sword","q":2}}
+	UI.clear(over); var h := Hero.new(); h.name = "Rowan Aldermere"; h.head = "Knight_Head"; h.hair = 1; h.skin = 0; h.fac = "player"; _class_kit(h, "soldier")
 	cr = {"h":h,"col":0,"back":"soldier"}; Game.banner = COLS[0]
-	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.90); UI.bleed(bg); over.add_child(bg)
-	var row := UI.h([], 40); UI.full(row); row.offset_left = 60; row.offset_right = -60; row.offset_top = 34; row.offset_bottom = -30; over.add_child(row)
-	var left := UI.v([], 4); left.custom_minimum_size.x = 520; row.add_child(left); var form := UI.v([], 9); UI.grow(form); row.add_child(form); _create_fig(left); _create_form(form, left)
+	var bg := UI.backdrop(); over.add_child(bg)
+	var row := UI.h([], 16); UI.full(row); row.offset_left = 36; row.offset_right = -36; row.offset_top = 24; row.offset_bottom = -26; over.add_child(row)
+	var left := UI.v([], 4); left.custom_minimum_size.x = 440; row.add_child(left); var form := UI.v([], 9); var fp := UI.panel(form, 14); UI.grow(fp); row.add_child(fp); _create_fig(left); _create_form(form, left)
 const COLS := [Color(.16,.36,.78),Color(.72,.13,.17),Color(.11,.50,.33),Color(.86,.60,.14),Color(.42,.22,.62),Color(.12,.14,.19),Color(.80,.78,.72),Color(.10,.55,.62)]
-func _create_fig(left): UI.clear(left); left.add_child(UI.figure(cr.h, Vector2(520, 720), false, "Idle")); var l := UI.label("The last child of House Aldermere", 24, UI.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; left.add_child(l)
+func _class_kit(h: Hero, back: String):
+	h.arch = Db.HEIR_CLASS[back]; h.equip = Db.best_kit(h.arch); h.equip.erase("head")   # bare-headed here, so the face shows
+func _create_fig(left): UI.clear(left); left.add_child(UI.figure(cr.h, Vector2(440, 720), false, "Idle")); var l := UI.shadowed(UI.label(Db.CLASSES[cr.h.arch].name, 40, UI.GOLD, "serif")); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; left.add_child(l)
 func _sw(cols: Array, sel: int, cb: Callable) -> HBoxContainer:
 	var r := UI.h([], 10)
 	for i in cols.size():
-		var b := Button.new(); b.custom_minimum_size = Vector2(62,54); b.focus_mode = Control.FOCUS_NONE
-		for s in ["normal","hover","pressed"]: b.add_theme_stylebox_override(s, UI.box(cols[i], UI.TEXT if i == sel else Color(1,1,1,.12), 4 if i == sel else 1, 8, 4))
+		var b := Button.new(); b.custom_minimum_size = Vector2(62,52); b.focus_mode = Control.FOCUS_NONE
+		for s in ["normal","hover","pressed"]: b.add_theme_stylebox_override(s, UI.box(cols[i], UI.BAR if i == sel else UI.INK, 6 if i == sel else 2, 13, 4))
 		b.pressed.connect(func(): Sfx.ui("tap"); cb.call(i)); r.add_child(b)
 	return r
 func _create_form(f: VBoxContainer, left):
@@ -105,21 +108,21 @@ func _create_form(f: VBoxContainer, left):
 			h.female = x[1]
 			if x[1] and h.head == "Knight_Head": h.head = "Rogue_Head"
 			re.call()
-		var b := UI.button(x[0], pick); UI.grow(b); if h.female == x[1]: b.add_theme_stylebox_override("normal", UI.box(Color(.24,.21,.14), UI.GOLD, 1, 8, 12))
+		var b := UI.button(x[0], pick); UI.grow(b); if h.female == x[1]: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
 		kids.add_child(b)
 	f.add_child(UI.h([le, UI.label("Aldermere", 30, UI.DIM, "serif"), UI.grow(kids)], 14))
 	var faces := UI.h([UI.label("Face", 24, UI.DIM)], 8); (faces.get_child(0) as Label).custom_minimum_size.x = 100
 	for x in [["Short","Knight_Head"],["Long","Rogue_Head"],["Swept","Mage_Head"],["Bearded","Barbarian_Head"]]:
-		var b := UI.button(x[0], func(): h.head = x[1]; re.call()); UI.grow(b); if h.head == x[1]: b.add_theme_stylebox_override("normal", UI.box(Color(.24,.21,.14), UI.GOLD, 1, 8, 12))
+		var b := UI.button(x[0], func(): h.head = x[1]; re.call()); UI.grow(b); if h.head == x[1]: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
 		faces.add_child(b)
 	f.add_child(faces)
 	for x in [["Skin", Db.SKIN, h.skin, func(i): h.skin = i; re.call()],["Hair", Db.HAIR, h.hair, func(i): h.hair = i; re.call()],["Banner", COLS, cr.col, func(i): cr.col = i; Game.banner = COLS[i]; re.call()]]:
 		var l := UI.label(x[0], 24, UI.DIM); l.custom_minimum_size.x = 100; f.add_child(UI.h([l, _sw(x[1], x[2], x[3])], 8))
-	f.add_child(UI.label("How did you spend the years behind the walls?", 26, UI.TEXT, "bold"))
+	f.add_child(UI.label("How did you spend the years behind the walls?", 27, UI.GOLD, "serif"))
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
-	for x in [["soldier","In the training yard","One-Handed, Shield, Toughness, Tactics","broadsword"],["hunter","In the deer park","Marksman, Agility, Scouting, Light Armour","crossbow"],["scholar","In the locked library","Fire, Restoration, Medicine, Tactics","fire-ray"],["courtier","At other people's tables","Leadership, Barter, and 120 extra crowns","trade"]]:
-		var d := UI.label(x[2], 20, UI.DIM); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var c := UI.card(UI.h([UI.icon(x[3], 46), UI.grow(UI.v([UI.label(x[1], 25, UI.TEXT, "bold"), d], 0))], 14), func(): cr.back = x[0]; h.equip.main = {"id":{"soldier":"sword","hunter":"xbow_light","scholar":"wand_ember","courtier":"sword"}[x[0]],"q":2}; re.call(), cr.back == x[0], 12); UI.grow(c); g.add_child(c)
+	for x in [["soldier","In the training yard","One-Handed, Shield, Toughness, Tactics","broadsword"],["hunter","In the deer park","Marksman, Agility, Scouting, Light Armour","crossbow"],["scholar","In the locked library","Fire, Restoration, Medicine, Tactics","fire-ray"],["courtier","At other people's tables","Leadership and Barter, with 120 extra crowns","trade"]]:
+		var d := UI.label(Db.CLASSES[Db.HEIR_CLASS[x[0]]].desc + ". Skilled in " + x[2] + ".", 19, UI.DIM); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var c := UI.card(UI.h([UI.class_badge(Db.HEIR_CLASS[x[0]], 58), UI.grow(UI.v([UI.label(Db.CLASSES[Db.HEIR_CLASS[x[0]]].name + ": " + x[1].to_lower(), 24, UI.TEXT, "bold"), d], 0))], 12), func(): cr.back = x[0]; _class_kit(h, x[0]); re.call(), cr.back == x[0], 12); UI.grow(c); g.add_child(c)
 	f.add_child(g); f.add_child(UI.tall(UI.gap()))
 	f.add_child(UI.h([UI.button("Back", func(): title(), "return-arrow"), UI.fill(), UI.button("Go before the king", func(): transition(_begin), "crown", true)], 12))
 func _begin():
@@ -128,12 +131,12 @@ func _begin():
 # ---------------------------------------------------------------- hud
 func build_hud():
 	UI.clear(hud); H = {}
-	var stat := func(ic: String, key: String) -> Control: var l := UI.label("", 26, UI.TEXT, "bold"); H[key] = l; return UI.h([UI.icon(ic, 28), l], 7)
-	var bar := UI.panel(UI.h([stat.call("two-coins","gold"), stat.call("wheat","food"), stat.call("rally-the-troops","army"), stat.call("laurels","renown"), stat.call("hearts","morale")], 26), 13, Color(.05,.056,.08,.88)); bar.position = Vector2(30, 22); hud.add_child(bar)
-	H.day = UI.label("", 26, UI.TEXT, "bold"); var dayp := UI.panel(UI.h([UI.icon("hourglass", 26), H.day], 8), 13, Color(.05,.056,.08,.88)); dayp.set_anchors_preset(Control.PRESET_TOP_RIGHT); dayp.offset_top = 22; dayp.offset_right = -120; dayp.grow_horizontal = Control.GROW_DIRECTION_BEGIN; hud.add_child(dayp)
+	var stat := func(ic: String, key: String) -> Control: var l := UI.label("", 26, UI.TEXT, "bold"); H[key] = l; return UI.h([UI.icon(ic, 40), l], 6)
+	var bar := UI.panel(UI.h([stat.call("two-coins","gold"), stat.call("wheat","food"), stat.call("rally-the-troops","army"), stat.call("laurels","renown"), stat.call("hearts","morale")], 20), 8, "plate"); bar.position = Vector2(30, 22); hud.add_child(bar)
+	H.day = UI.label("", 26, UI.TEXT, "bold"); var dayp := UI.panel(UI.h([UI.icon("hourglass", 40), H.day], 8), 8, "plate"); dayp.set_anchors_preset(Control.PRESET_TOP_RIGHT); dayp.offset_top = 22; dayp.offset_right = -120; dayp.grow_horizontal = Control.GROW_DIRECTION_BEGIN; hud.add_child(dayp)
 	var mb := UI.iconbtn("cog", menu, 62); mb.set_anchors_preset(Control.PRESET_TOP_RIGHT); mb.offset_left = -96; mb.offset_right = -30; mb.offset_top = 20; hud.add_child(mb)
-	H.qt = UI.label("", 25, UI.GOLD, "bold"); H.qg = UI.para("", 22); var qc := UI.v([H.qt, H.qg], 2); qc.custom_minimum_size.x = 440
-	var q := UI.card(qc, _go_quest, false, 14); q.add_theme_stylebox_override("normal", UI.box(Color(.05,.056,.08,.88), UI.LINE, 1, 10, 0)); q.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); q.offset_left = 30; q.offset_bottom = -28; q.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(q)
+	H.qt = UI.label("", 28, UI.GOLD, "serif"); H.qg = UI.para("", 22); var qc := UI.v([H.qt, H.qg], 2); qc.custom_minimum_size.x = 440
+	var q := UI.card(qc, _go_quest, false, 20); UI.paint(q, "plate", 0); q.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); q.offset_left = 30; q.offset_bottom = -28; q.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(q)
 	H.wait = UI.button("Rest", func(): world.halt(); world.waiting = not world.waiting if not world.waiting else false, "campfire"); H.wait.pressed.connect(_hud_refresh)
 	H.sp = UI.button("%d×" % int(Game.settings.speed), func(): Game.settings.speed = {1.0:2.0,2.0:3.0,3.0:1.0}.get(Game.settings.speed, 1.0); H.sp.text = "%d×" % int(Game.settings.speed); Game.save_settings(), "fast-forward-button")
 	var row := UI.h([UI.iconbtn("position-marker", func(): world.follow = true), H.wait, H.sp, UI.button("Journal", journal, "scroll-unfurled"), UI.button("Company", company, "rally-the-troops", true)], 12); row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); row.offset_right = -30; row.offset_bottom = -28; row.grow_horizontal = Control.GROW_DIRECTION_BEGIN; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(row)
@@ -196,7 +199,7 @@ func _picked(p: Party):
 	else: _party_box(p, false)
 func _odds(p: Party) -> Array:
 	var r := Game.army_power()/maxf(.1, p.power())
-	return ["You should walk through them", UI.GOOD] if r > 2.0 else ["The odds favour you", UI.GOOD] if r > 1.25 else ["An even fight", UI.GOLD] if r > .85 else ["They have the better of you", Color(.95,.6,.3)] if r > .55 else ["This would be a slaughter, and not theirs", UI.BAD]
+	return ["You should walk through them", UI.GOOD] if r > 2.0 else ["The odds favour you", UI.GOOD] if r > 1.25 else ["An even fight", UI.GOLD] if r > .85 else ["They have the better of you", Color(.80,.36,.05)] if r > .55 else ["This would be a slaughter, and not theirs", UI.BAD]
 func _party_box(p: Party, near: bool):
 	if p.units.is_empty(): return
 	var top: Hero = p.units[0]
@@ -262,7 +265,7 @@ func _practice():
 func _report(r: Dictionary, p: Party, ctx: Dictionary):
 	var rep := Game.settle(r, p, ctx); world.town_view = ""; cur_town = ""; world.follow = true; world.refresh(); world.focus = world.ground(Game.pos); world.busy = true
 	var col := UI.v([], 14); var h := UI.label("Victory" if rep.won else "Defeat", 60, UI.GOLD if rep.won else UI.BAD, "serif"); col.add_child(h)
-	if rep.won: col.add_child(UI.h([UI.icon("two-coins", 30), UI.label("+%d" % rep.gold, 28, UI.TEXT, "bold"), UI.gap(12), UI.icon("laurels", 30), UI.label("+%d renown" % rep.renown, 28, UI.TEXT, "bold"), UI.gap(12), UI.icon("death-skull", 30), UI.label("%d of %d slain" % [r.dead_enemy.size(), r.enemy.size()], 28, UI.TEXT, "bold")], 8))
+	if rep.won: col.add_child(UI.h([UI.icon("two-coins", 44), UI.label("+%d" % rep.gold, 28, UI.TEXT, "bold"), UI.gap(12), UI.icon("laurels", 44), UI.label("+%d renown" % rep.renown, 28, UI.TEXT, "bold"), UI.gap(12), UI.icon("death-skull", 44), UI.label("%d of %d slain" % [r.dead_enemy.size(), r.enemy.size()], 28, UI.TEXT, "bold")], 8))
 	else: col.add_child(UI.para("You wake on a cart%s, with %d crowns fewer and a great deal to think about." % [" outside " + Db.TOWNS[rep.town].name if rep.has("town") else "", -rep.gold], 26))
 	var L := UI.v([], 6); var R := UI.v([], 6); UI.grow(L); UI.grow(R)
 	if r.top: L.add_child(UI.label("Finest on the field", 23, UI.GOLD, "serif")); L.add_child(UI.label("%s: %d felled, %d damage" % [r.top[0].name, r.top[1], r.top[2]], 23))
@@ -289,7 +292,7 @@ func journal():
 func _journal(v: VBoxContainer, tab: String):
 	UI.clear(v); var hd := UI.h([], 8); v.add_child(hd)
 	for t in ["Quests","Realm","Chronicle"]:
-		var b := UI.button(t, func(): _journal(v, t)); if t == tab: b.add_theme_stylebox_override("normal", UI.box(Color(.24,.21,.14), UI.GOLD, 1, 8, 14))
+		var b := UI.button(t, func(): _journal(v, t)); if t == tab: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 14))
 		UI.grow(b); hd.add_child(b)
 	hd.add_child(UI.iconbtn("cancel", close_modal)); var l := UI.v([], 12)
 	match tab:
@@ -307,7 +310,7 @@ func _journal(v: VBoxContainer, tab: String):
 				if war and Game.stage != "vashka": row.add_child(UI.button("Sue for peace: %d" % c, func():
 					if Game.gold < c: Game.say("Not enough coin.", "two-coins"); return
 					Game.gold -= c; Game.wars.erase(f); Game.rel[f] = -10; Game.changed.emit(); _journal(v, tab)))
-				l.add_child(UI.panel(row, 14, Color(.115,.128,.168), Color(1,1,1,.05)))
+				l.add_child(UI.panel(row, 14, "card"))
 			l.add_child(UI.label("Battles won %d, lost %d. Enemies slain %d. Your own dead: %d." % [Game.stats.won, Game.stats.lost, Game.stats.slain, Game.stats.fallen], 24, UI.DIM))
 		_: for e in Game.journal: l.add_child(UI.h([UI.label("Day %d" % e[0], 22, UI.GOLD), UI.para(e[1], 23)], 14))
 	v.add_child(UI.scroll(l))
@@ -318,10 +321,10 @@ func settings():
 	for x in [["Music","music"],["Sounds","sfx"]]:
 		var s := HSlider.new(); s.max_value = 1; s.step = .05; s.value = Game.settings[x[1]]; s.custom_minimum_size = Vector2(380, 50); UI.grow(s); s.value_changed.connect(func(k): Game.settings[x[1]] = k; Sfx.volume()); var l := UI.label(x[0], 26); l.custom_minimum_size.x = 150; v.add_child(UI.h([l, s]))
 	var l := UI.label("Graphics", 26); l.custom_minimum_size.x = 150; var r := UI.h([l], 8); v.add_child(r)
-	for i in 3: var b := UI.button(["Battery saver","Balanced","Beautiful"][i], func(): Game.settings.quality = i; _quality(); Game.save_settings(); UI.clear(modal); settings()); UI.grow(b); r.add_child(b); if Game.settings.quality == i: b.add_theme_stylebox_override("normal", UI.box(Color(.24,.21,.14), UI.GOLD, 1, 8, 12))
+	for i in 3: var b := UI.button(["Battery saver","Balanced","Beautiful"][i], func(): Game.settings.quality = i; _quality(); Game.save_settings(); UI.clear(modal); settings()); UI.grow(b); r.add_child(b); if Game.settings.quality == i: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
 	v.add_child(UI.button("Done", func(): Game.save_settings(); UI.clear(modal); _idle(), "", true)); dialog_box(v, 820)
 func credits():
-	dialog_box(UI.v([UI.label("Credits", 40, UI.GOLD, "serif"), UI.para("Characters, weapons and buildings: KayKit packs by Kay Lousberg (kaylousberg.com), CC0.\nIcons: game-icons.net by Lorc, Delapouite and contributors, CC BY 3.0.\nType: Cinzel and Alegreya Sans, SIL Open Font License.\nEngine: Godot, MIT licence.\nMusic, sound, world, story and code made for Crownless.", 25), UI.button("Close", close_modal, "", true)], 16), 900)
+	dialog_box(UI.v([UI.label("Credits", 40, UI.GOLD, "serif"), UI.para("Characters, weapons and buildings: KayKit packs by Kay Lousberg (kaylousberg.com), CC0.\nIcons: game-icons.net by Lorc, Delapouite and contributors, CC BY 3.0.\nType: Lilita One and Nunito, SIL Open Font License.\nEngine: Godot, MIT licence.\nMusic, sound, world, story and code made for Crownless.", 25), UI.button("Close", close_modal, "", true)], 16), 900)
 func _ending():
 	var e: String = Game.flags.get("ending","crownless"); var t: String = {"crowned":"%s Aldermere wore the crown for thirty-one years and complained about the weight of it for every one.","crownless":"%s Aldermere never sat on the throne. On cold nights the old king would leave a lamp in the north window anyway.","brother":"They called %s Aldermere many things afterwards. Nobody in the Red Pass ever called for a gate to be shut again."}[e] % Game.me.name.get_slice(" ",0)
 	cur_town = ""; world.town_view = "highcrown"
