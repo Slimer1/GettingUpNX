@@ -11,6 +11,12 @@ func _ready():
 	body = UI.v([], 10); var p := UI.panel(body, 26, Color(.06,.068,.095,.94)); p.set_anchors_preset(PRESET_RIGHT_WIDE); p.offset_left = -690; p.offset_top = 24; p.offset_bottom = -24; p.offset_right = -30; add_child(p)
 	p.modulate.a = 0; create_tween().tween_property(p, "modulate:a", 1.0, .3); draw_page()
 func go(p: String): page = p; draw_page()
+func _leave():
+	if page == "main": closed.emit()
+	else: go("main")
+func _visit_keep(sc: String):
+	if sc != "": talk.emit(sc)
+	else: go("keep")
 func draw_page():
 	UI.clear(body); var fc: Color = Game.banner if s.fac == "player" else Db.FACTIONS[s.fac].color
 	var dot := ColorRect.new(); dot.color = fc; dot.custom_minimum_size = Vector2(10, 44)
@@ -19,7 +25,7 @@ func draw_page():
 	if page == "main": body.add_child(UI.label(fr + ("   Standing %+d" % Game.rel[s.fac] if Game.rel.has(s.fac) else ""), 23, UI.DIM)); body.add_child(UI.para(d.desc, 25)); body.add_child(UI.rule())
 	call("_" + page)
 	if page in ["main","healer"]: body.add_child(UI.tall(UI.gap()))
-	body.add_child(UI.button("Leave" if page == "main" else "Back", func(): closed.emit() if page == "main" else go("main"), "exit-door" if page == "main" else "return-arrow"))
+	body.add_child(UI.button("Leave" if page == "main" else "Back", _leave, "exit-door" if page == "main" else "return-arrow"))
 func _row(ic: String, a: String, b: String, cb: Callable, hot := false):
 	body.add_child(UI.card(UI.h([UI.icon(ic, 46, UI.GOLD if hot else Color(.80,.77,.70)), UI.grow(UI.v([UI.label(a, 27, UI.GOLD if hot else UI.TEXT, "bold"), UI.label(b, 21, UI.DIM)], 0))], 18), cb, hot, 13))
 func _main():
@@ -32,7 +38,7 @@ func _main():
 		if d.type == "city": _row("crossed-swords", "Storm the walls", "Take the city, if your company is strong enough", func(): assault.emit(t), true)
 		return
 	var sc := Story.scene_at(t)
-	if d.type == "city": _row("castle", "The Keep", Story.CAST[d.lord].name if d.get("lord","") != "" and s.fac == d.fac else "The castellan", func(): talk.emit(sc) if sc != "" else go("keep"), sc != "")
+	if d.type == "city": _row("castle", "The Keep", Story.CAST[d.lord].name if d.get("lord","") != "" and s.fac == d.fac else "The castellan", _visit_keep.bind(sc), sc != "")
 	if d.type == "city": _row("anvil", "Market", "Arms, armour, food and trade goods", func(): market.emit(t))
 	else: _row("wheat", "Buy provisions", "20 days' food for one soldier: %d crowns" % _food_price(), func(): _buy_food())
 	_row("rally-the-troops", "Recruit", "%d willing to follow you" % s.recruits.size(), func(): go("recruit"))
