@@ -22,6 +22,7 @@ soldier at a time, and watch it fight. Battles take no input: watch them, speed 
 - `godot --headless --path . tests/map.tscn` proves every town can be reached.
 - `godot --headless --fixed-fps 30 --path . tests/chase.tscn` taps "Give chase" with touch events and hunts fleeing parties.
 - `godot --headless --path . tests/classes.tscn` checks that everyone only holds gear their class may use, and that older saves are put right.
+- `godot --headless --path . tests/scroll.tscn` drags every list by its tiles with touch events, then checks taps still work.
 - `godot --headless --path . tests/sim_test.tscn -- a` balance and determinism (parts a to e).
 - `godot --headless --fixed-fps 20 --path . tests/play.tscn -- 1 50` a bot plays the campaign (seed, seconds). It writes to the
   user save folder, so set `XDG_DATA_HOME` somewhere else first.

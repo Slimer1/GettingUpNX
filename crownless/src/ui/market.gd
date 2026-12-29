@@ -39,8 +39,7 @@ func draw_all(keep := false):
 		if v > 0: side.add_child(UI.button("Sell worn and basic gear: %d" % v, func(): Game.gold += v; Game.inv = Game.inv.filter(func(x): return not x in junk); sel = -1; Sfx.ui("coin"); Game.changed.emit(); draw_all())); (side.get_child(-1) as Button).add_theme_font_size_override("font_size", 21)
 	var s := UI.scroll(g); root.add_child(UI.tall(UI.h([s, sp], 18))); root.set_meta("sc", s)
 	if sc:
-		await get_tree().process_frame
-		if is_instance_valid(s): s.scroll_vertical = sc
+		UI.scroll_to(s, sc)
 func _goods():
 	var l := UI.v([], 10); var fp := 17 if Db.TOWNS[t].get("makes","") != "grain" else 12
 	l.add_child(UI.panel(UI.h([UI.icon("wheat", 52), UI.grow(UI.v([UI.label("Rations", 27, UI.TEXT, "bold"), UI.label("You carry %d, enough for %.1f days." % [int(Game.food), Game.food/maxf(1, Game.army.size())], 22, UI.DIM)], 0)), UI.button("20 for %d" % fp, _food.bind(1, fp), "", true), UI.button("100 for %d" % (fp*5), _food.bind(5, fp), "", true)], 16), 12, "card"))

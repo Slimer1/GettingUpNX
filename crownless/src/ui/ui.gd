@@ -89,7 +89,18 @@ static func fill() -> Control: return grow(gap())
 static func panel(c: Control, pad := 20, kind := "panel") -> PanelContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", style(kind, pad)); p.add_child(c); return p
 static func scroll(c: Control) -> ScrollContainer:
-	var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.size_flags_vertical = Control.SIZE_EXPAND_FILL; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.scroll_deadzone = 12; s.add_child(c); return s
+	var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.size_flags_vertical = Control.SIZE_EXPAND_FILL; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.scroll_deadzone = 16; s.add_child(c); _draggable(c); return s
+static func scroll_to(s: ScrollContainer, at: int):
+	for i in 6:   # a fresh list needs a few frames to reach its full height
+		if not is_instance_valid(s) or not s.is_inside_tree(): return
+		s.scroll_vertical = at
+		if i > 0 and s.scroll_vertical == at and s.get_v_scroll_bar().max_value - s.size.y >= at: return
+		await s.get_tree().process_frame
+## Lets a drag that starts on a tile or button reach the list around it. Godot cancels the press once scrolling begins.
+static func _draggable(n: Node):
+	if n is Control and n.mouse_filter == Control.MOUSE_FILTER_STOP: n.mouse_filter = Control.MOUSE_FILTER_PASS
+	if not n.child_entered_tree.is_connected(_draggable): n.child_entered_tree.connect(_draggable)
+	for c in n.get_children(): _draggable(c)
 static func rule() -> ColorRect: var r := ColorRect.new(); r.color = LINE; r.custom_minimum_size = Vector2(0,3); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
 static func bar(val: float, col := BAR, hh := 10, w := 0) -> Control:
 	var p := ProgressBar.new(); p.show_percentage = false; p.max_value = 1.0; p.step = .001; p.value = val; p.custom_minimum_size = Vector2(w, hh); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER

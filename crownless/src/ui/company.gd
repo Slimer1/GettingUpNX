@@ -32,7 +32,10 @@ func _mid():
 func _dismiss():
 	for s in sel.equip: Game.inv.append(sel.equip[s])
 	Game.army.erase(sel); sel = Game.me; Game.changed.emit(); draw_all()
+var main_sc: ScrollContainer; var sc_key := []
 func _right():
+	# redrawing the same list keeps its place
+	var key := [sel, tab, slot]; var at := main_sc.scroll_vertical if is_instance_valid(main_sc) and key == sc_key else 0; sc_key = key
 	UI.clear(right); var tabs := UI.h([], 8)
 	for t in [["gear","Gear"],["skills","Skills"]]:
 		var b := UI.button(t[1], func(): tab = t[0]; _right()); UI.grow(b); if tab == t[0]: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
@@ -40,6 +43,8 @@ func _right():
 	right.add_child(tabs)
 	if tab == "skills": _skills()
 	else: _gear()
+	if at > 0:
+		UI.scroll_to(main_sc, at)
 func _skills():
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 28); g.add_theme_constant_override("v_separation", 7)
 	var last := ""
@@ -51,7 +56,7 @@ func _skills():
 			g.add_child(UI.label(last, 24, UI.GOLD, "serif")); g.add_child(UI.gap())
 		var v: float = sel.skills.get(s, 1.0)
 		var row := UI.h([UI.badge(d[2], 38, {"Combat":Color(.76,.30,.20),"Body":Color(.30,.55,.24),"Magic":Color(.50,.36,.74),"Command":Color(.20,.45,.76)}[d[1]]), UI.grow(UI.v([UI.h([UI.grow(UI.label(d[0], 23)), UI.label(str(int(v)), 24, UI.TEXT, "bold")]), UI.bar(v - floorf(v), UI.BAR, 9)], 2))], 10); var c := UI.card(row, func(): Game.say(d[3], d[2]), false, 7); UI.grow(c); g.add_child(c)
-	right.add_child(UI.scroll(g)); right.add_child(UI.para("Skills only rise by being used. The thin bar is progress to the next level.", 20, UI.DIM))
+	main_sc = UI.scroll(g); right.add_child(main_sc); right.add_child(UI.para("Skills only rise by being used. The thin bar is progress to the next level.", 20, UI.DIM))
 func _gear():
 	var row := GridContainer.new(); row.columns = 7; row.add_theme_constant_override("h_separation", 6)
 	for s in Db.SLOTS:
@@ -75,4 +80,4 @@ func _gear():
 		side.add_child(UI.scroll(Bag.detail(sel.equip[slot]))); side.add_child(UI.button("Remove", func(): Game.inv.append(sel.equip[slot]); sel.equip.erase(slot); Game.changed.emit(); Sfx.ui("equip"); draw_all()))
 	else: side.add_child(UI.para(Db.CLASSES[sel.arch].desc + ".\n\nOnly gear this class can use is shown.", 22, UI.DIM))
 	if items.is_empty(): g.columns = 1; g.add_child(UI.para("Nothing in the baggage a %s can use here. Markets and battlefields both supply." % Db.CLASSES[sel.arch].name, 23, UI.DIM))
-	right.add_child(UI.tall(UI.h([UI.scroll(g), side], 14)))
+	main_sc = UI.scroll(g); right.add_child(UI.tall(UI.h([main_sc, side], 14)))
