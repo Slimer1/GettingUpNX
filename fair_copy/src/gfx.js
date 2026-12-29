@@ -189,9 +189,3 @@ export function skyDome() {
   m.renderOrder = -5; m.frustumCulled = false; return m;
 }
 
-export function glints() { // four-pointed twinkles, gold for what you can use and magenta for what you can read
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(180), 3)); g.setAttribute('k', new THREE.BufferAttribute(new Float32Array(60), 1)); g.setDrawRange(0, 0);
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, depthWrite: false,
-    vertexShader: `attribute float k;uniform vec2 uRes;uniform float uTime;varying float vK,vA;void main(){vec4 p=viewMatrix*vec4(position,1.);float d=length(p.xyz);vK=k;vA=smoothstep(1.5,2.6,d);float s=.75+.25*sin(uTime*2.6+position.x*3.+position.z*5.);p.xyz*=1.-min(.3,d*.4)/d;gl_Position=projectionMatrix*p;gl_PointSize=uRes.y*PR*clamp(.17/d,.012,.06)*s*(.6+.4*vA);}`.replace('PR', '1.6'),
-    fragmentShader: `varying float vK,vA;void main(){vec2 q=abs(gl_PointCoord-.5)*2.;float r=pow(q.x,.55)+pow(q.y,.55);if(r>1.)discard;vec3 c=mix(vec3(1.,.78,.2),vec3(.86,.16,.55),vK);c=mix(vec3(1.,.98,.9),c,smoothstep(.3,.62,r));c=mix(c,vec3(.09,.15,.17),smoothstep(.86,.93,r));gl_FragColor=vec4(c,vA*.95);}` }));
-  m.frustumCulled = false; m.renderOrder = 4; return m; }

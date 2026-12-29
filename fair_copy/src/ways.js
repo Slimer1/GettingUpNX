@@ -30,7 +30,7 @@ const above = (b, kind, X) => { if (/fire|cold/.test(kind)) { b.box(0, 2.62, .16
 export function shut(b, d, X) { // the front, in place
   const { way: kind } = X.R, { g, api } = X, go = p => () => api.way(p), has = (yes, no) => () => g.has(X.R.need) ? yes : no; place(b, d); PIECE[kind](b, X); above(b, kind, X);
   if (MOVES[kind] === 'slide') for (let i = 0; i < 3; i++) b.line(1.36 + i * .05, .012, .05 + i * .05, 2.1 - i * .17, .012, .05 + i * .05, 1); // a scrape on the floor
-  const a = (x, y, z, r, l, p) => b.act(x, y, z, r, l, go(p), { quiet: 1 });
+  const a = (x, y, z, r, l, p) => b.act(x, y, z, r, l, go(p));
   if (kind === 'boards') a(0, 1.35, .1, 1.1, has('Prise off the boards', 'Look at the boarded-up arch'));
   else if (kind === 'vines') a(0, 1.35, .1, 1.1, has('Cut back the creeper', 'Look into the creeper'));
   else if (kind === 'cloth') { a(1.62, 1, .2, .5, has('Fit the crank and wind', 'Look at the winch')); a(0, 1.35, .1, 1, 'Look behind the backdrop', 'look'); }

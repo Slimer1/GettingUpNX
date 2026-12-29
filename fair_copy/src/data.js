@@ -132,7 +132,7 @@ antiques|Antique Shop|S|1|3|oak/3|shop:gift|counter1 armour vase clock1 gramopho
 barber|Barber|S|0|2|white/2|e:steps+4,d:coin-1|barberchair mirror mirror bottles / poster|Something for the walk?
 kiosk|Kiosk|NS|0|2|straw/1|shop:food,+coin|counter1 poster0 bench|Papers, boiled sweets, opinions.
 #green
-courtyard|Courtyard|NSEW|1|1|court|+coin,open|fountainless bench bench gardenpots|Open to the sky. You can see the tower from here.
+courtyard|Courtyard|NSEW|1|1|court|+coin,open|fountainless bench bench gardenpots|Open to the sky, with the whole house looking down on it.
 herbgarden|Herb Garden|SE|1|1|garden|+food,open|beds beds bench|Thyme, mostly. You’ve plenty of that.
 rosegarden|Rose Garden|NSW|1|2|garden|+ink,per:green:ink+1,open|roses roses arch bench|Named after aunts.
 orchardcourt|Walled Orchard|SEW|1|2|garden|+food*3,open|trees bench basket|Windfalls. Help yourself.
@@ -261,7 +261,7 @@ export const amt = (t, n) => ITEMS[t] ? ITEMS[t][1] : t === 'ink' ? `${n} ink` :
 export function effectText(r, out = () => false) { // written from the same data the rules use, so a card can't lie
   const o = [], c = {}; for (const i of r.items) c[i.t] = (c[i.t] || 0) + i.n; const has = Object.entries(c).map(([t, n]) => ITEMS[t] && out(t) ? 'something useful' : amt(t, n)); if (has.length) o.push(`Holds ${has.join(', ')}.`);
   for (const f of r.fx) { const g = `${f.n > 0 ? 'gain' : 'lose'} ${amt(f.t, Math.abs(f.n))}`; o.push(f.per ? `First visit: ${g} for each ${TYPES[f.per].toLowerCase()} room today.` : f.on === 'd' ? `When drawn, ${g}.` : f.on === 'e' ? `First visit: ${g}.` : `Every visit: ${g}.`); }
-  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); if (r.id === 'stair') o.push('Leads to the garret.'); return o.join(' '); }
+  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); else if (r.open) o.push('Open to the grounds, if it’s on an outside wall.'); if (r.id === 'stair') o.push('Leads to the garret.'); return o.join(' '); }
 
 // Permanent improvements, bought at a terminal with punch cards. [id, name, what it does, cost per level]
 export const UPGRADES = [

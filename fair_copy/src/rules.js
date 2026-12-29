@@ -54,13 +54,13 @@ export class Game {
     const row = Math.max(r, r + DR[d]), e = edge(c, r, d); if (this.d.unlocked[e] || this.d.flags.nolocks || row < 1 || c === START.c && r === 0) return false;
     return hash(`${this.s.seed}/${this.s.day}/${e}`) < Math.min(.62, .13 * row) * (this.up('locks') ? .5 : 1) * (this.d.flags.lockup ? 2 : 1);
   }
-  outward(cell, d) { const w = (d - cell.k + 4) % 4, a = ROOMS[cell.id].out.filter(x => x.d === w), o = a.find(x => /exit|arch/.test(x.k)) || a[0]; return o ? o.k : ROOMS[cell.id].doors.includes(w) ? 'window' : null; }
+  outward(cell, d) { if (ROOMS[cell.id].open) return 'field'; const w = (d - cell.k + 4) % 4, a = ROOMS[cell.id].out.filter(x => x.d === w), o = a.find(x => /exit|arch/.test(x.k)) || a[0]; return o ? o.k : ROOMS[cell.id].doors.includes(w) ? 'window' : null; }
   yard(c, r, id, k) { // which part of the grounds a room would open on
-    const o = ROOMS[id].out.find(x => /exit|arch/.test(x.k)); if (!o) return null; const w = (o.d + k) % 4; return w === 2 ? 'front court' : w === 3 || w === 0 && c <= START.c ? 'west garden' : 'east garden'; }
+    const R = ROOMS[id], ws = R.open ? [1, 3, 0, 2].filter(w => !inside(c + DC[w], r + DR[w])) : R.out.filter(x => /exit|arch/.test(x.k)).map(o => (o.d + k) % 4); if (!ws.length) return null; const w = ws[0]; return w === 2 ? 'front court' : w === 3 || w === 0 && c <= START.c ? 'west garden' : 'east garden'; }
   fresh(x, c, r, d) { return this.turns(x.id, c, r, d).some(k => { const y = this.yard(c, r, x.id, k); return y === 'west garden' && !this.s.gates.W || y === 'east garden' && !this.s.gates.E; }); } // a way into a garden you can't get to yet
   door(c, r, d) {
     const nc = c + DC[d], nr = r + DR[d], e = edge(c, r, d);
-    if (!inside(nc, nr)) { const o = this.outward(this.cell(c, r), d); return { type: /exit|arch/.test(o) ? 'exit' : 'window', e, open: o === 'arch' || !!this.d.open[e] }; }
+    if (!inside(nc, nr)) { const o = this.outward(this.cell(c, r), d); return { type: /exit|arch|field/.test(o) ? 'exit' : 'window', e, open: /arch|field/.test(o) || !!this.d.open[e] }; }
     const to = this.cell(nc, nr);
     if (to) return doorsOf(to.id, to.k).includes((d + 2) % 4) ? { type: 'link', open: !!this.d.open[e], e, nc, nr } : { type: 'wall', nc, nr };
     return { type: 'blank', locked: this.lockedEdge(c, r, d), e, nc, nr };
@@ -72,7 +72,7 @@ export class Game {
   left(id) { // one of each a day, unless a rule says otherwise
     const n = Object.values(this.d.grid).filter(x => x.id === id).length; return !n || ROOMS[id].flags.includes('again') || !!this.d.flags.mirror || n <= (this.d.back[id] || 0); }
   turns(id, c, r, d) { // turnings with a door on the wall you come in by, and every window and garden door on an outside wall
-    const back = (d + 2) % 4, R = ROOMS[id]; return [0, 1, 2, 3].filter(k => doorsOf(id, k).includes(back) && R.out.every(o => { const w = (o.d + k) % 4; return !inside(c + DC[w], r + DR[w]); }) && (!R.open || R.out.length || !isEdge(c, r)) && (!R.annex || inside(c + DC[(R.grow + k) % 4], r + DR[(R.grow + k) % 4]))); }
+    const back = (d + 2) % 4, R = ROOMS[id]; return [0, 1, 2, 3].filter(k => doorsOf(id, k).includes(back) && R.out.every(o => { const w = (o.d + k) % 4; return !inside(c + DC[w], r + DR[w]); }) && (!R.open || c !== TOWER.c || r !== TOWER.r) && (!R.annex || inside(c + DC[(R.grow + k) % 4], r + DR[(R.grow + k) % 4]))); }
   bestTurn(id, c, r, d) {
     const score = k => doorsOf(id, k).reduce((n, x) => { if (x === (d + 2) % 4) return n; const nc = c + DC[x], nr = r + DR[x]; if (!inside(nc, nr)) return n - .1; const t = this.cell(nc, nr);
       return n + (!t ? 1 + (x === 0 ? .4 : x === 2 ? -.3 : 0) : doorsOf(t.id, t.k).includes((x + 2) % 4) ? .8 : 0); }, 0);
