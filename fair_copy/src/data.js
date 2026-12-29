@@ -105,7 +105,7 @@ maproom|Map Room|NSE|1|1|blue/0|+ink|charttable plandrawers globe / map map|Ever
 model|Model Room|SE|1|2|sage/5|+key|model shelf globe|The valley at one to two hundred.|walk 7
 clock|Clock Room|NS|0|1|clay/5||clockcase clockwall runner|A long-case clock, stopped.|walk 3
 post|Post Room|NS|0|1|oak/5||postdesk pigeonholes bench|Outgoing mail leaves at dusk.|market 2
-telegraph|Telegraph Office|SE|0|1|oak/5|term,+coin|terminal desk switchboard / map|A teleprinter, already warm.
+telegraph|Telegraph Office|SE|0|1|oak/5|term,+coin|terminal desk switchboard / map|A computer, already on.
 laboratory|Laboratory|SW|1|2|white/4|term,+card|terminal labbench labbench skeleton / chart|Results so far: inconclusive, purple.
 records|Records Office|S|1|2|slate/5|term,+card|terminal filing filing desk|Filed under F, for filed.
 exchange|Telephone Exchange|NS|1|3|blue/5|term,+key|switchboard switchboard terminal stool|“Trying to connect you.”

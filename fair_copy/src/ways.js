@@ -1,9 +1,9 @@
 // What stands in front of the rooms that go on further than they should, and how each gets out of the way.
 import { S, WOOD, DARK, BRASS, STONE, IRON, PAPER, RIBBON, candle } from './furniture.js';
 const PI = Math.PI, BOOK = [0x7b3a30, 0x35566b, 0x4d6b4a, 0xa98842, 0x5b4a6a, 0xb8a27a, 0x2f3f49, 0x9a5a3a, 0x6a2f3c, 0x3f5f58], LEAF = [0x4c7a4e, 0x5f8d57, 0x3a6547, 0x769a55];
-// swing: hinged on its left side, opening away from you. sink: down through the floor. roll: up, like a blind. fall: in pieces.
-export const MOVES = { brick: 'fall', boards: 'fall', vines: 'fall', cloth: 'roll', cold: 'sink', tun: 'swing', case: 'swing', worn: 'swing', fire: 'swing', doll: 'swing', toll: 'swing' };
-const DEEP = { tun: .46, case: .4, worn: .4, fire: .56, doll: .3, toll: .16 };
+// slide: draws back into the thickness of the wall, then aside. sink: down through the floor. roll: up, like a blind. fall: in pieces.
+export const MOVES = { brick: 'fall', boards: 'fall', vines: 'fall', cloth: 'roll', cold: 'sink', tun: 'slide', case: 'slide', worn: 'slide', fire: 'slide', doll: 'slide', toll: 'slide' };
+export const DEEP = { tun: .46, case: .4, worn: .4, fire: .56, doll: .3, toll: .16 };
 const r = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 function bookcase(b, seed) { b.box(0, 0, .03, 2.54, 2.58, .06, DARK); for (const s of [-1, 1]) b.box(s * 1.23, 0, .19, .08, 2.58, .38, WOOD); b.box(0, 2.5, .2, 2.56, .1, .4, WOOD); for (let j = 0; j < 6; j++) { const y = .08 + j * .41; b.box(0, y - .06, .19, 2.4, .06, .36, WOOD, { line: .8 }); let x = -1.17, i = 0; while (x < 1.1) { const w = .055 + r(seed + j * 31 + i) * .055, h = .23 + r(seed + j * 17 + i * 3) * .09; if (r(seed + i * 7 + j) > .06) b.box(x + w / 2, y, .22, w - .008, h, .22, BOOK[Math.floor(r(seed + i * 5 + j * 11) * 10)], { line: .55 }); x += w; i++; } } }
@@ -26,11 +26,11 @@ const PIECE = {
       x.fillStyle = '#5d4a55'; x.fillRect(0, 0, w, h); f('#8b7f72', [[0, 82], [100, 82], [100, h], [0, h]]); f('#c9b98d', [[8, 82], [8, 26], [16, 14], [24, 26], [24, 82]]); f('#5a4030', [[80, 82], [80, 20], [84, 20], [84, 82]]); f('#a8402f', [[24, 15], [84, 8], [84, 13], [24, 20]]); f('#35566b', [[36, 98], [34, 60], [38, 46], [62, 46], [66, 60], [66, 98]]); f('#2b4555', [[62, 48], [84, 66], [80, 72], [60, 62]]); f('#2b4555', [[38, 48], [28, 66], [32, 82], [38, 80], [36, 68], [42, 58]]); f('#e9e4d2', [[45, 46], [50, 60], [55, 46]]); for (const y of [64, 72, 80]) o('#d9ac45', 50, y, 1.4); o('#d9a884', 50, 36, 8.5, 10.5); f('#26343a', [[37, 29], [63, 29], [60, 25], [58, 14], [42, 14], [40, 25]]); f('#c9c2b0', [[42, 39], [58, 39], [55, 52], [50, 55], [45, 52]]); o('#1d2d34', 46.5, 34, 1); o('#1d2d34', 53.5, 34, 1); f('#e2b594', [[78, 63], [93, 64], [94, 68], [88, 72], [79, 71]]); }, { res: 170 }); b.box(.88, .83, .11, .3, .16, .04, BRASS); b.box(.88, .925, .135, .16, .02, .01, 0x1d2d34, { line: 0 }); b.pic(.88, .875, .133, .26, .06, 0, (x, w, h) => { x.fillStyle = '#c09a4a'; x.fillRect(0, 0, w, h); x.fillStyle = '#1d2d34'; x.font = '700 21px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SIX', w / 2, h / 2 + 1); }, { res: 400 }); },
 };
 const place = (b, d) => b.at([0, 4.5, 0, -4.5][d], [-4.5, 0, 4.5, 0][d], [0, -PI / 2, PI, PI / 2][d]);
-const above = (b, kind, X) => { if (/fire|cold/.test(kind)) { b.box(0, 2.62, .16, 1.9, X.H - 2.62, .32, X.R.wall, { line: .7 }); b.box(0, 2.6, .18, 2.1, .1, .4, STONE); } else if (kind === 'cloth') { b.box(0, 2.6, .12, 3, .16, .26, WOOD); b.box(1.62, .8, .1, .24, .34, .2, IRON); b.cyl(1.62, .97, .22, .1, .06, STONE, { mid: true, rx: PI / 2, seg: 12 }); b.box(1.62, .94, .25, .06, .06, .03, 0x1d2d34, { line: 0 }); b.line(1.62, 1.14, .12, 1.62, 2.6, .12, 2); } };
+const above = (b, kind, X) => { if (/fire|cold/.test(kind)) { b.box(0, 2.62, .16, 1.9, X.H - 2.62, .32, X.R.wall, { line: .7 }); b.box(0, 2.6, .18, 2.1, .1, .4, STONE); } else if (kind === 'cloth') { b.box(0, 2.585, .12, 3, .17, .27, WOOD); b.box(1.62, .8, .1, .24, .34, .2, IRON); b.cyl(1.62, .97, .22, .1, .06, STONE, { mid: true, rx: PI / 2, seg: 12 }); b.box(1.62, .94, .25, .06, .06, .03, 0x1d2d34, { line: 0 }); b.line(1.62, 1.14, .12, 1.62, 2.6, .12, 2); } };
 export function shut(b, d, X) { // the front, in place
   const { way: kind } = X.R, { g, api } = X, go = p => () => api.way(p), has = (yes, no) => () => g.has(X.R.need) ? yes : no; place(b, d); PIECE[kind](b, X); above(b, kind, X);
-  if (MOVES[kind] === 'swing') for (let i = 0; i < 6; i++) { const a = .12 + i * .1, c = .12 + (i + 1) * .1; b.line(-1.28 + Math.cos(a) * 2.5, .012, Math.sin(a) * 1.1, -1.28 + Math.cos(c) * 2.5, .012, Math.sin(c) * 1.1, 1); } // a scrape on the floor
-  const a = (x, y, z, r, l, p) => b.act(x, y, z, r, l, go(p));
+  if (MOVES[kind] === 'slide') for (let i = 0; i < 3; i++) b.line(1.36 + i * .05, .012, .05 + i * .05, 2.1 - i * .17, .012, .05 + i * .05, 1); // a scrape on the floor
+  const a = (x, y, z, r, l, p) => b.act(x, y, z, r, l, go(p), { quiet: 1 });
   if (kind === 'boards') a(0, 1.35, .1, 1.1, has('Prise off the boards', 'Look at the boarded-up arch'));
   else if (kind === 'vines') a(0, 1.35, .1, 1.1, has('Cut back the creeper', 'Look into the creeper'));
   else if (kind === 'cloth') { a(1.62, 1, .2, .5, has('Fit the crank and wind', 'Look at the winch')); a(0, 1.35, .1, 1, 'Look behind the backdrop', 'look'); }
@@ -42,8 +42,7 @@ export function shut(b, d, X) { // the front, in place
   b.home(); }
 export function opened(b, d, X) { // the front, out of the way: a piece the world can move, and what's left behind
   const { way: kind } = X.R, m = MOVES[kind], P = PIECE[kind]; place(b, d); above(b, kind, X);
-  if (m === 'swing') { b.sub('front', -1.28, 0, 0, s => { s.at(1.28, 0); P(s, X); }); b.foot(-1.28 + DEEP[kind] / 2, -1.28, DEEP[kind], 2.56, 0, true, false, false); }
-  else if (m === 'sink') b.sub('front', 0, 0, 0, s => P(s, X)); else if (m === 'roll') b.sub('front', 0, 2.56, 0, s => { s.at(0, 0, 0, -2.56); P(s, X); });
+  if (m === 'slide' || m === 'sink') b.sub('front', 0, 0, 0, s => P(s, X)); else if (m === 'roll') b.sub('front', 0, 2.56, 0, s => { s.at(0, 0, 0, -2.56); P(s, X); });
   else if (kind === 'boards') for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1; b.box(s * 1.32, .3 + i * .4, .08, .3 + r(i) * .2, .18, .045, 0xa9834f, { rz: (r(i + 4) - .5) * .4 }); }
   else if (kind === 'vines') for (let i = 0; i < 44; i++) { const s = i % 2 ? 1 : -1, top = i > 28; b.blob(top ? -1.4 + r(i) * 2.8 : s * (1.36 + r(i) * .14), top ? 2.6 + r(i + 5) * .2 : r(i + 3) * 2.6, .1, .11 + r(i + 8) * .09, LEAF[i % 4], { sz: .6, line: .7 }); }
   b.home(); }
