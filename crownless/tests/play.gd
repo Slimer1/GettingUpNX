@@ -59,7 +59,7 @@ func shop():
 	var t: String = m.cur_town
 	if t == "" or m.over.get_child_count() == 0: return
 	var s: Dictionary = Game.towns[t]; var scr = m.over.get_child(-1)
-	var junk := Game.inv.duplicate(); Game.auto_equip()
+	var junk: Array; Game.auto_equip()
 	junk = Game.inv.duplicate(); for x in junk: Game.gold += Game.price_sell(x); Game.inv.erase(x)
 	if Game.gold >= Game.heal_cost(): Game.gold -= Game.heal_cost(); for h in Game.army: h.hp = h.max_hp()
 	while Game.food < Game.army.size()*8 and Game.gold > 17: Game.gold -= 17; Game.food += 20

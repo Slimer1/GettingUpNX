@@ -63,13 +63,13 @@ func spell_power() -> float:
 
 func damage() -> float:
 	var w := weapon(); var s := sk(w.skill)
-	if w.magic and w.ranged: return w.dmg*weapon_mult()*(.6 + s*.0125)*spell_power()
-	if w.ranged: return w.dmg*weapon_mult()*(.65 + s*.010)
+	if w.magic and w.ranged: return w.dmg*weapon_mult()*(.46 + s*.0105)*spell_power()
+	if w.ranged: return w.dmg*weapon_mult()*(.72 + s*.011)
 	return w.dmg*weapon_mult()*(.65 + s*.008 + sk("strength")*.006)
 
 func interval() -> float:
 	var w := weapon()
-	return w.spd * (1.12 - sk(w.skill)*.0032 - sk("agility")*.0016)
+	return w.spd * (.72 if w.get("hands",1) == 1 and not w.ranged and not equip.has("off") else 1.0) * (1.12 - sk(w.skill)*.0032 - sk("agility")*.0016)
 
 func speed() -> float:
 	var over := maxf(0.0, weight() - 1.0 - sk("strength")*.05)
@@ -79,11 +79,11 @@ func block_chance() -> float:
 	if not equip.has("off"): return 0.0
 	var d := Db.item(equip.off.id)
 	return 0.0 if d.block <= 0 else clampf(d.block + sk("shield")*.0036, 0, .68)
-func dodge_chance() -> float: return clampf(.04 + sk("evasion")*.0058 - weight()*.028, .0, .5)
+func dodge_chance() -> float: return clampf(.04 + sk("evasion")*.0072 - weight()*.028, .0, .5)
 
 func power() -> float:
 	var w := weapon()
-	var dps: float = damage()/interval() * (1.0 + .15*(w.sweep-1)) * (1.0 + w.aoe*.3 + w.chain*.25) * (1.25 if w.ranged else 1.0)
+	var dps: float = damage()/interval() * (1.0 + .15*(w.sweep-1)) * (1.0 + w.aoe*.3 + w.chain*.25) * (2.4 if w.magic and w.ranged else 1.25 if w.ranged else 1.0)
 	var ehp: float = max_hp()*(1.0 + armour()/70.0)*(1.0 + block_chance()*.8 + dodge_chance())
 	return sqrt(dps*ehp) * .1
 

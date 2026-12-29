@@ -6,12 +6,12 @@ var fade: ColorRect; var cur_town := ""; var queue: Array = []; var playing := "
 
 func _ready():
 	get_tree().auto_accept_quit = false; get_tree().root.theme = UI.theme()
-	add_child(layer); layer.layer = 5; UI.full(root); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(root)
+	add_child(layer); layer.layer = 5; UI.full(root); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(root); UI.safe(root); get_viewport().size_changed.connect(func(): UI.safe(root))
 	hud = UI.full(Control.new()); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud)
 	over = UI.full(Control.new()); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(over)
 	modal = UI.full(Control.new()); modal.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(modal)
 	toasts = UI.v([], 6); toasts.set_anchors_preset(Control.PRESET_CENTER_TOP); toasts.offset_top = 14; toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; root.add_child(toasts)
-	fade = ColorRect.new(); fade.color = Color(.02,.02,.03,0); UI.full(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(fade)
+	fade = ColorRect.new(); fade.color = Color(.02,.02,.03,0); UI.bleed(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(fade)
 	Game.toast.connect(_toast); Game.changed.connect(_hud_refresh); Game.story_scene.connect(func(id): _queue_scene(id))
 	_quality(); title()
 
@@ -53,7 +53,7 @@ func open_over(c: Control): UI.clear(over); over.add_child(c); world.busy = true
 func close_over(): UI.clear(over); cur_town = ""; if world: world.town_view = ""; world.follow = true
 	
 func dialog_box(c: Control, w := 760):
-	var dim := ColorRect.new(); dim.color = Color(.02,.02,.04,.62); UI.full(dim); dim.mouse_filter = Control.MOUSE_FILTER_STOP; modal.add_child(dim)
+	var dim := ColorRect.new(); dim.color = Color(.02,.02,.04,.62); UI.bleed(dim); dim.mouse_filter = Control.MOUSE_FILTER_STOP; modal.add_child(dim)
 	var cc := CenterContainer.new(); UI.full(cc); dim.add_child(cc); var p := UI.panel(c, 32, Color(.07,.078,.108,.98)); p.custom_minimum_size.x = w; cc.add_child(p); if world: world.busy = true; hud.visible = false; Sfx.ui("open")
 func close_modal(): UI.clear(modal); _idle()
 
@@ -62,7 +62,7 @@ func title():
 	Game.active = false; UI.clear(over); UI.clear(modal); UI.clear(hud); queue.clear(); playing = ""; cur_town = ""
 	if world: world.queue_free()
 	world = World.new(); world.busy = true; add_child(world); world.town_view = "highcrown"; Game.time = 18.2; _music()
-	var sh := TextureRect.new(); var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(.03,.035,.055,0)); gr.set_color(1, Color(.03,.035,.055,.93)); gr.set_offset(0, .35); gr.set_offset(1, .85); g.gradient = gr; sh.texture = g; UI.full(sh); sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(sh)
+	var sh := TextureRect.new(); var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(.03,.035,.055,0)); gr.set_color(1, Color(.03,.035,.055,.93)); gr.set_offset(0, .35); gr.set_offset(1, .85); g.gradient = gr; sh.texture = g; UI.bleed(sh); sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.add_child(sh)
 	var col := UI.v([], 14); col.set_anchors_preset(Control.PRESET_CENTER_RIGHT); col.offset_left = -560; col.offset_right = -90; col.grow_vertical = Control.GROW_DIRECTION_BOTH; over.add_child(col)
 	col.add_child(UI.label("Crownless", 86, UI.GOLD, "serif")); col.add_child(UI.para("A king's child, three soldiers, and a long road to being worth following.", 27)); col.add_child(UI.gap(0, 18))
 	var d := Game.peek("auto"); var m := Game.peek("manual")
@@ -83,7 +83,7 @@ var cr := {}
 func create():
 	UI.clear(over); var h := Hero.new(); h.name = "Rowan Aldermere"; h.head = "Knight_Head"; h.hair = 1; h.skin = 0; h.fac = "player"; h.equip = {"body":{"id":"leather_body","q":2},"legs":{"id":"leather_legs","q":1},"cape":{"id":"cape","q":1},"main":{"id":"sword","q":2}}
 	cr = {"h":h,"col":0,"back":"soldier"}; Game.banner = COLS[0]
-	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.90); UI.full(bg); over.add_child(bg)
+	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.90); UI.bleed(bg); over.add_child(bg)
 	var row := UI.h([], 40); UI.full(row); row.offset_left = 60; row.offset_right = -60; row.offset_top = 34; row.offset_bottom = -30; over.add_child(row)
 	var left := UI.v([], 4); left.custom_minimum_size.x = 520; row.add_child(left); var form := UI.v([], 9); UI.grow(form); row.add_child(form); _create_fig(left); _create_form(form, left)
 const COLS := [Color(.16,.36,.78),Color(.72,.13,.17),Color(.11,.50,.33),Color(.86,.60,.14),Color(.42,.22,.62),Color(.12,.14,.19),Color(.80,.78,.72),Color(.10,.55,.62)]
@@ -237,7 +237,7 @@ func fight(p: Party, skip: bool):
 	if Game.fit().is_empty(): Game.say("No one can stand. Withdraw.", "hearts"); return
 	var ctx := {"party":p}; var o := {"ours":Game.fit(),"allies":Game.allies_for(p.tag),"theirs":p.units,"names":["Your company", p.name],"ecol":Db.FACTIONS[p.fac].color}
 	if p.tag == "host": o.kind = "home"; o.region = "ash"
-	if p.tag == "prince": o.kind = "barrow"; o.region = "ash"; o.hour = 18.6
+	if p.tag == "prince": o.kind = "barrow"; o.region = "ash"; o.hour = 17.4
 	_start_battle(o, skip, func(r): _report(r, p, ctx))
 func _assault(t: String):
 	if Db.TOWNS[t].type == "ruin":

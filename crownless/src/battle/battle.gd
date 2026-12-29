@@ -6,7 +6,7 @@ var sim := BattleSim.new(); var sky := Sky3.new(); var cam := Camera3D.new(); va
 var A := {}                    # sim unit -> {n: Actor, p0, p1, lock, dead}
 var acc := 0.0; var speed := 1.0; var intro := 2.6; var outro := -1.0; var skipping := false; var done := false
 var noise_t := FastNoiseLite.new(); var region := "vale"; var kind := "field"; var names := ["",""]; var cols := [Color.BLUE, Color.RED]
-var focus := Vector3(); var dist := 27.0; var yaw := .0; var auto := true; var auto_t := 0.0; var shake := 0.0
+var base_yaw := 0.0; var focus := Vector3(); var dist := 27.0; var yaw := .0; var auto := true; var auto_t := 0.0; var shake := 0.0
 var bolts: Array = []; var bars := MultiMesh.new(); var numbers: Array = []; var num_i := 0
 var ui := CanvasLayer.new(); var hud := {}; var feed: VBoxContainer
 var touches := {}; var pinch := 0.0; var watch = null; var drag := 0.0
@@ -23,7 +23,7 @@ func setup(o: Dictionary):
 	for u in sim.units: if u.on: _spawn(u)
 	for i in 26: var l := Label3D.new(); l.font = UI.sans(true); l.font_size = 44; l.outline_size = 12; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.pixel_size = .011; l.visible = false; add_child(l); numbers.append([l, 0.0])
 	_hud(); Sfx.music("battle"); Sfx.ui("horn")
-	focus = Vector3(-7, 1, 0); dist = 17; yaw = .55; _cam(1)
+	base_yaw = {"siege":-1.0,"home":1.0,"barrow":-.3}.get(kind, 0.0); focus = Vector3(-7, 1, 0); dist = 17; yaw = base_yaw + .55; _cam(1)
 
 func gy(x: float, z: float) -> float:
 	var e := maxf(0, maxf(absf(z)-17.0, (absf(x)-30.0)*.8))
@@ -71,8 +71,8 @@ func _scenery():
 			for i in 5: put.call(["barracks_blue","home_A_blue","blacksmith_blue","archeryrange_blue","tower_A_blue"][i], -20 + i*10, -19 - (i%2)*2, 5, PI*0)
 			for i in 6: put.call(["target","weaponrack","barrel","crate_A_big","target","bucket_arrows"][i], -14 + i*5.4, -9.3, 2.6, 0.0)
 		"barrow":
-			for i in 9: put.call("tower_base_red", 14 + cos(i*.7)*18, -6 + sin(i*.7)*15, 2.0 + (i%3)*.5, i*1.1)
-			for i in 3: put.call("destroyed", 24 + i*7, -18 - i*4, 7, i*1.0)
+			for i in 9: put.call("tower_base_red", -26 + i*7.5, -22 - (i%3)*5, 2.6 + (i%3)*.7, i*1.1)
+			for i in 3: put.call("destroyed", 36 + (i%2)*5, -14 + i*11, 8, i*1.0)
 		_:
 			for s in [-1,1]:
 				for i in 4: put.call("tent", s*(32 + (i%2)*4), i*6.5 - 13, 4.0, PI/2*s)
@@ -261,7 +261,7 @@ func _nums(d: float):
 # ------------------------------------------------------------ camera
 func _cam(dt: float):
 	if intro > 0 and auto:
-		var k := 1.0 - intro/2.6; k = k*k*(3-2*k); focus = Vector3(-10,1,0).lerp(Vector3(0,.6,0), k); dist = lerpf(15, 31, k); yaw = lerpf(.75, 0, k)
+		var k := 1.0 - intro/2.6; k = k*k*(3-2*k); focus = Vector3(-10,1,0).lerp(Vector3(0,.6,0), k); dist = lerpf(15, 31, k); yaw = base_yaw + lerpf(.75, 0, k)
 	elif watch and A.has(watch): focus = focus.lerp(A[watch].n.position + Vector3(0,1,0), minf(1, dt*5)); 
 	elif auto:
 		auto_t += dt; var c := Vector2(); var w := 0.0; var sp := 0.0
@@ -271,10 +271,10 @@ func _cam(dt: float):
 		if w > 0:
 			c /= w
 			for s in 2: for u in sim.live[s]: sp += u.pos.distance_to(c)
-			sp /= maxf(1, sim.live[0].size()+sim.live[1].size()); focus = focus.lerp(Vector3(c.x,.8,c.y), 1.0-exp(-dt*1.3)); dist = lerpf(dist, clampf(11.5 + sp*1.75, 15, 32) if not sim.over else 15.0, 1.0-exp(-dt*.8)); yaw = lerpf(yaw, sin(auto_t*.13)*.5, 1.0-exp(-dt))
-	var pitch := .60 + dist*.007; shake = maxf(0, shake - dt*.6)
+			sp /= maxf(1, sim.live[0].size()+sim.live[1].size()); focus = focus.lerp(Vector3(c.x,.8,c.y), 1.0-exp(-dt*1.3)); dist = lerpf(dist, clampf(11.5 + sp*1.75, 15, 32) if not sim.over else 15.0, 1.0-exp(-dt*.8)); yaw = lerpf(yaw, base_yaw + sin(auto_t*.13)*.4, 1.0-exp(-dt))
+	var pitch := .27 + dist*.0058; shake = maxf(0, shake - dt*.6)
 	var o := Vector3(sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch))
-	cam.position = focus + o*dist + Vector3(randf()-.5, randf()-.5, 0)*shake; cam.look_at(focus + Vector3(0,.4,0))
+	cam.position = focus + o*dist + Vector3(randf()-.5, randf()-.5, 0)*shake; cam.look_at(focus + Vector3(0,.4 + dist*.05,0))
 	var hi: bool = Game.settings.quality > 1; sky.attrs.dof_blur_far_enabled = hi; sky.attrs.dof_blur_far_distance = dist*1.5; sky.attrs.dof_blur_far_transition = 26; sky.attrs.dof_blur_amount = .06
 
 func _unhandled_input(e: InputEvent):
@@ -308,7 +308,7 @@ func _pick(p: Vector2):
 
 # ------------------------------------------------------------ hud
 func _hud():
-	add_child(ui); var root := UI.full(Control.new()); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(root); hud.root = root
+	add_child(ui); var root := UI.full(Control.new()); root.theme = UI.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(root); UI.safe(root); hud.root = root
 	var top := UI.h([], 18); top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.offset_left = 40; top.offset_right = -40; top.offset_top = 22; top.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(top)
 	for s in 2:
 		var n := UI.shadowed(UI.label(names[s], 27, UI.TEXT, "serif")); var c := UI.shadowed(UI.label("", 27, UI.TEXT, "bold")); var br: ProgressBar = UI.bar(1.0, cols[s].lightened(.12), 16); br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -322,8 +322,15 @@ func _hud():
 	hud.skip = UI.button("Skip to the end", _skip, "hourglass", true)
 	var row := UI.h([hud.auto, hud.sp, hud.skip], 14); row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); row.offset_right = -40; row.offset_bottom = -30; row.grow_horizontal = Control.GROW_DIRECTION_BEGIN; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; root.add_child(row)
 	hud.watch = UI.shadowed(UI.label("", 24)); hud.watch.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hud.watch.offset_bottom = -110; hud.watch.grow_horizontal = Control.GROW_DIRECTION_BOTH; hud.watch.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.watch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(hud.watch)
-	if sim.practice: _say("Practice: blunted steel, no one dies here", UI.GOLD)
+	if sim.practice:
+		var tl := UI.para("", 27); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var tp := UI.panel(tl, 16, Color(.05,.055,.08,.92)); tp.set_anchors_preset(Control.PRESET_CENTER_TOP); tp.custom_minimum_size.x = 860; tp.offset_top = 96; tp.grow_horizontal = Control.GROW_DIRECTION_BOTH; tp.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(tp); hud.tip = tl; hud.tipbox = tp
+const TIPS := [[0.0,"You give no orders here. What your soldiers do was decided by how you armed and trained them."],[6.0,"Shields and heavy armour hold the line. Crossbows and mages stand behind it and need it to hold."],[13.0,"Every blow teaches. Swinging a sword raises One-Handed, being hit raises Toughness, blocking raises Shield."],[20.0,"Drag to look around, pinch to zoom, tap a soldier to follow them. Use 2x and 4x to hurry things along."],[27.0,"Skip jumps straight to the end. The outcome is the same whether you watch or not."],[36.0,""]]
+var tip_t := 0.0
 func _hud_tick():
+	if hud.has("tip"):
+		tip_t += get_process_delta_time()
+		for t in TIPS: if tip_t >= t[0]: hud.tip.text = t[1]
+		hud.tipbox.visible = hud.tip.text != "" and not sim.over
 	for s in 2: var n := sim.alive_n(s); hud["n%d" % s].text = "%d / %d" % [n, sim.start_n[s]]; hud["b%d" % s].value = lerpf(hud["b%d" % s].value, float(n)/maxf(1, sim.start_n[s]), .15)
 	if watch and A.has(watch): hud.watch.text = "%s, %s\nLevel %d   %d / %d health   %d felled" % [watch.h.name, watch.h.title, watch.lvl, int(watch.hp), int(watch.maxhp), watch.kills]
 	else: hud.watch.text = ""

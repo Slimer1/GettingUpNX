@@ -5,7 +5,7 @@ signal closed
 var sel: Hero; var tab := "gear"; var slot := ""; var root: VBoxContainer; var list: VBoxContainer; var mid: VBoxContainer; var right: VBoxContainer; var head: HBoxContainer; var pick := -1; var ls: ScrollContainer; var flt := ""
 func _ready():
 	UI.full(self); theme = UI.theme(); mouse_filter = MOUSE_FILTER_STOP; sel = Game.me
-	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.97); UI.full(bg); add_child(bg)
+	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.97); UI.bleed(bg); add_child(bg)
 	root = UI.v([], 14); UI.full(root); root.offset_left = 36; root.offset_right = -36; root.offset_top = 22; root.offset_bottom = -22; add_child(root)
 	head = UI.h([], 14); root.add_child(head)
 	list = UI.v([], 6); ls = UI.scroll(list); ls.custom_minimum_size.x = 340; ls.size_flags_horizontal = SIZE_FILL; mid = UI.v([], 8); mid.custom_minimum_size.x = 390; right = UI.v([], 10); UI.grow(right)

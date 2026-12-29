@@ -75,6 +75,13 @@ static func bar(val: float, col := GOLD, hh := 10, w := 0) -> Control:
 	var p := ProgressBar.new(); p.show_percentage = false; p.max_value = 1.0; p.step = .001; p.value = val; p.custom_minimum_size = Vector2(w, hh); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_theme_stylebox_override("background", box(Color(0,0,0,.45), Color(0,0,0,0), 0, hh/2, 0)); p.add_theme_stylebox_override("fill", box(col, Color(0,0,0,0), 0, hh/2, 0)); return p
 static func full(c: Control) -> Control: c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); return c
+## Backgrounds run under the camera cut-out; everything else stays clear of it.
+static func bleed(c: Control) -> Control: full(c); c.offset_left = -240; c.offset_right = 240; return c
+static func safe(c: Control):
+	full(c)
+	if not OS.has_feature("mobile"): return
+	var a := DisplayServer.get_display_safe_area(); var w := DisplayServer.window_get_size(); var k := c.get_viewport_rect().size.x/maxf(1, w.x)
+	c.offset_left = clampf(a.position.x*k, 0, 160); c.offset_right = -clampf((w.x - a.end.x)*k, 0, 160)
 static func clear(n: Node):
 	for c in n.get_children(): n.remove_child(c); c.queue_free()
 ## Anything tappable: a flat button wrapping arbitrary content.

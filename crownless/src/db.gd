@@ -11,7 +11,7 @@ const SKILLS := {
 	"polearm": ["Polearms", "Combat", "spears", "Spears and halberds. Long reach strikes first."],
 	"marksman": ["Marksman", "Combat", "crossbow", "Crossbows. Raises accuracy, damage and reload speed."],
 	"shield": ["Shield", "Combat", "checked-shield", "Chance to block, and how much a block absorbs. Raised by blocking."],
-	"evasion": ["Evasion", "Combat", "dodging", "Chance to slip a blow entirely. Heavy armour spoils it."],
+	"evasion": ["Evasion", "Combat", "dodging", "Chance to slip a blow; heavy armour spoils it. With one hand left free you also strike faster and crit more."],
 	"light": ["Light Armour", "Combat", "leather-armor", "Makes cloth, hide and leather turn more damage. Raised by being hit in it."],
 	"heavy": ["Heavy Armour", "Combat", "breastplate", "Makes iron and steel turn more damage and weigh less."],
 	"strength": ["Strength", "Body", "biceps", "Melee damage, and the armour you can carry without slowing."],

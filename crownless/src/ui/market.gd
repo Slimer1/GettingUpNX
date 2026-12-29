@@ -4,7 +4,7 @@ signal closed
 var t := ""; var mode := "buy"; var flt := ""; var sel := -1; var root: VBoxContainer
 func _ready():
 	UI.full(self); theme = UI.theme(); mouse_filter = MOUSE_FILTER_STOP
-	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.97); UI.full(bg); add_child(bg); root = UI.v([], 14); UI.full(root); root.offset_left = 36; root.offset_right = -36; root.offset_top = 22; root.offset_bottom = -22; add_child(root); draw_all()
+	var bg := ColorRect.new(); bg.color = Color(.045,.05,.07,.97); UI.bleed(bg); add_child(bg); root = UI.v([], 14); UI.full(root); root.offset_left = 36; root.offset_right = -36; root.offset_top = 22; root.offset_bottom = -22; add_child(root); draw_all()
 func draw_all(keep := false):
 	var sc := 0
 	if keep and root.has_meta("sc") and is_instance_valid(root.get_meta("sc")): sc = root.get_meta("sc").scroll_vertical

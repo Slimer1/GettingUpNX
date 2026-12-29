@@ -60,7 +60,7 @@ func _rank(u: U) -> int: return 9 if u.w.ranged else 0 if u.block > 0 else 1 if 
 func _add(h: Hero, s: int, ally: bool):
 	var u := U.new(); u.id = units.size(); u.h = h; u.side = s; u.ally = ally
 	u.w = h.weapon(); u.maxhp = h.max_hp(); u.hp = u.maxhp if practice else clampf(h.hp, 1, u.maxhp)
-	u.dmg = h.damage()*(.45 if practice else 1.0); u.ival = h.interval(); u.reach = u.w.reach; u.spd = h.speed(); u.arm = h.armour()
+	u.dmg = h.damage()*(.45 if practice else 1.0); u.ival = h.interval(); u.reach = u.w.reach + (0.0 if u.w.ranged else .5); u.spd = h.speed(); u.arm = h.armour()
 	u.block = h.block_chance(); u.soak = Db.item(h.equip.off.id).soak if h.equip.has("off") else 0.0; u.dodge = h.dodge_chance(); u.lvl = h.level()
 	var sp := h.armour_split(); u.heavy = sp[1] > sp[0]
 	units.append(u); reserve[s].append(u)
@@ -75,7 +75,7 @@ func _line(list: Array, s: int):
 			var n := mini(per, grp.size()-i)
 			for k in n:
 				var u: U = grp[i+k]
-				u.pos = Vector2(-dir*(11.5 + row*1.7) + rng.randf_range(-.25,.25), (k - (n-1)*.5)*1.75 + rng.randf_range(-.2,.2))
+				u.pos = Vector2(-dir*(11.5 + row*1.7) + rng.randf_range(-.25,.25), (k - (n-1)*.5)*1.95 + rng.randf_range(-.2,.2))
 				u.face = Vector2(dir, 0); u.on = true; u.cd = rng.randf()*.8; u.think = rng.randf()*.4; live[s].append(u)
 			i += n; row += 1
 		row += 1
@@ -94,8 +94,9 @@ func step():
 		else: grid[c] = [u]
 	for s in 2: for u in live[s]: u.pressed = 0
 	for s in 2: for u in live[s]: if u.target and not u.w.ranged: u.target.pressed += 1
-	for s in 2:
-		for u: U in live[s].duplicate():
+	var first := rng.randi() & 1   # neither side always acts first
+	for k in 2:
+		for u: U in live[(first + k) & 1].duplicate():
 			if u.alive and not u.gone: _tick(u)
 	for b in bolts.duplicate():
 		b.t += DT
@@ -180,7 +181,7 @@ func _move(u: U, dir: Vector2, k: float):
 		for o: U in cell:
 			if o == u or not o.alive: continue
 			var e := u.pos - o.pos; var l := e.length()
-			if l < 1.35: push += (e/maxf(l,.05)) * (1.35-l)*1.8 + Vector2(-dir.y, dir.x)*(.35 if (u.id & 1) else -.35)*(1.35-l)
+			if l < 1.6: push += (e/maxf(l,.05)) * (1.6-l)*1.8 + Vector2(-dir.y, dir.x)*(.35 if (u.id & 1) else -.35)*(1.6-l)
 	var v := (dir + push).limit_length(1.15)*sp
 	u.vel = u.vel.lerp(v, .4); u.pos += u.vel*DT; u.pos.y = clampf(u.pos.y, -HZ, HZ)
 	if not u.rout: u.pos.x = clampf(u.pos.x, -HX+.5, HX-.5)
@@ -212,7 +213,7 @@ func _heal_pick(u: U) -> U:
 	return b
 
 func _begin(u: U):
-	u.cd = u.ival*(rng.randf_range(.92,1.1))*(1.35 if u.slow > 0 else 1.0)
+	u.cd = u.ival*(rng.randf_range(.92,1.1))*(1.6 if u.slow > 0 else 1.0)
 	u.wind = minf(.42, u.ival*.34) if not u.w.ranged else .45
 	emit(["swing", u, u.wind])
 
@@ -281,14 +282,14 @@ func _blow(u: U, v: U, raw: float):
 	if not mag:
 		if v.stun <= 0 and rng.randf() < v.dodge*(1.0 if facing > -.2 else .3)*(.6 if w.ranged else 1.0):
 			emit(["dodge", v]); v.h.train("evasion", 1.5*y); u.h.train(w.skill, .3*x); return
-	var crit := rng.randf() < .05 + u.h.sk(w.skill)*.0008
+	var crit := rng.randf() < .05 + u.h.sk(w.skill)*.0008 + (u.h.sk("evasion")*.004 if u.block <= 0 and not w.ranged else 0.0)
 	var dm := raw*rng.randf_range(.86,1.14)*(1.65 if crit else 1.0)
 	if t < 14: dm *= 1.0 + tac[u.side]*.0022
 	if v.block > 0 and facing > .1 and v.stun <= 0 and rng.randf() < v.block*(.55 if mag else 1.0):
 		dm *= 1.0 - v.soak; emit(["block", v, u]); v.h.train("shield", 1.5*y)
 	var soft: float = RESIST[w.type]
 	dm *= 70.0/(70.0 + v.arm*soft)
-	u.h.train(w.skill, (1.15 if not w.ranged else 1.35)*x)
+	u.h.train(w.skill, (1.15 if not w.ranged else 1.6)*x)
 	if not w.ranged: u.h.train("strength", .55*x)
 	v.h.train("toughness", .18 + dm*.028*y); v.h.train("heavy" if v.heavy else "light", (.25 + dm*.02)*y)
 	if u.walked > 6: u.h.train("agility", .25 + u.walked*.035); u.walked = 0

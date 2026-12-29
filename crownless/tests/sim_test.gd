@@ -38,6 +38,9 @@ func _ready():
 	if part == "c":
 		for a in ["sword","great","spear","xbow","rogue","fire","frost","storm"]: run("15 "+a+" v 15 sword t3", arch("vale",a,3,15), arch("vale","sword",3,15), 6)
 		run("10sw+5heal v 15 sword", func(): return arch("vale","sword",3,11).call() + arch("vale","heal",3,4).call(), arch("vale","sword",3,15), 6)
+	if part == "e":
+		for z in ["sword","great","spear"]: run("mirror "+z, arch("vale",z,3,12), arch("vale",z,3,12), 60)
+		run("mirror band", band("vale",16,2.0), band("vale",16,2.0), 60)
 	if part != "a": get_tree().quit(); return
 	# skipping equals watching
 	seed(9); var a := Db.make_band("vale",12,2); var b := Db.make_band("korr",12,2)
