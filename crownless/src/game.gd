@@ -233,7 +233,9 @@ func new_day():
 			if p.fac == "bandit": nb += 1
 			elif p.fac == "hollow": nh += 1
 			else: np[p.fac] = np.get(p.fac, 0) + 1
-	for i in clampi(BANDITS - nb, 0, 14): spawn_bandits()   # replace losses over a few days
+	var by := parties.filter(func(p): return p.fac == "bandit" and p.pos.distance_to(pos) < 75.0).size()
+	for i in clampi(6 - by, 0, 3): spawn_bandits(75.0)   # cleared country fills again around you first
+	for i in clampi(BANDITS - nb, 0, 11): spawn_bandits()
 	for i in clampi((HOLLOW if not Story.past("risen") else HOLLOW + 10) - nh, 0, 5): spawn_hollow()
 	for f in ["vale","sun","sylv","korr"]:
 		for i in clampi(PATROLS - np.get(f, 0), 0, 3): if holds(f) > 0: spawn_patrol(f)
@@ -271,8 +273,10 @@ func muster(p: Party):
 		"hollow": n = clampi(int(k*maxi(10, army.size())), 8, 44); tier = 1.4 + minf(2.0, renown/200.0)
 		_: n = int(k) + mini(20, renown/25); tier = 1.9 + minf(1.6, renown/320.0)
 	p.units = Db.make_band(p.fac, n, tier); p.speed = clampf(5.6 - n*.03, 3.6, 5.6)
-func spawn_bandits():
-	var t: Dictionary = Db.TOWNS[Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin").pick_random()]
+func spawn_bandits(within := 1e9):
+	var c := Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin" and Db.TOWNS[x].pos.distance_to(pos) < within)
+	if c.is_empty(): return
+	var t: Dictionary = Db.TOWNS[c.pick_random()]
 	var p := spawn_roaming(t.pos, 12, 26, "bandit", {"k":randf_range(.45, 1.15),"t":randf_range(.6,1.1)}, ["Footpads","Outlaws","Deserters","Highwaymen","Reavers"].pick_random())
 	for i in 4: if p.pos.distance_to(pos) < 20: p.pos = open_spot(t.pos, 14, 34); p.goal = p.pos
 func spawn_patrol(f: String):

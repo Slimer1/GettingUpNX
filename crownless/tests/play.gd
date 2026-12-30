@@ -86,7 +86,7 @@ func _ready():
 			m.start_world(); m.world.met.connect(func(p): met = p); met = null; hunt = null; await w(2); await settle_ui()
 			if Game.stage != last: continue
 		var at: String = Story.stage().at; var hurt := 0; for h: Hero in Game.army: if h.hp < h.max_hp()*.6: hurt += 1
-		if hurt > Game.army.size()*.3 or Game.food < Game.army.size()*2:
+		if hurt > Game.army.size()*.3 or (Game.food < Game.army.size()*2 and Game.gold > 40):
 			var t := near(func(x): return true); await travel(Db.TOWNS[t].pos, t)
 			if m.over.get_child_count(): await shop(); if hurt: Game.pass_hours(12); for h in Game.army: h.hp = minf(h.max_hp(), h.hp + h.max_hp()*.3)
 			m.close_over(); continue
