@@ -124,3 +124,79 @@ drape N/tiny-treats/curtain.glb as=white:a,pink:a,tan:a,grey:a drop=brown,orange
 radiator N/tiny-treats/radiator.glb as=blue:raw
 pumpkin H/**/pumpkin_orange.gltf
 torso H/**/post_lantern.gltf
+# statues, vases, plants and the like, from Poly Haven and Quaternius: cut down to `faces` faces and `cols` flat colours, or held in a `pose`
+bust P/marble_bust_01/*.gltf as=*:S faces=1100 cols=2 edge=62 crease=80
+gothic P/gothic_statue/*.gltf as=*:S faces=2800 cols=3 edge=62 crease=80
+horsestatue P/horse_statue_01/*.gltf as=*:S faces=1300 cols=2 edge=60 crease=80
+horsehead P/horse_head/*.gltf as=*:S faces=1000 cols=2 edge=60 crease=80
+lionhead P/lion_head/*.gltf as=*:S faces=1400 cols=3 edge=60 crease=80
+bullhead P/bull_head/*.gltf as=*:B faces=900 cols=2 edge=60 crease=80
+catstatue P/concrete_cat_statue/*.gltf as=*:S faces=800 cols=3 edge=60 crease=80
+elephant P/carved_wooden_elephant/*.gltf as=*:W faces=800 cols=3 edge=60 crease=80
+gnome P/garden_gnome/*.gltf as= faces=1300 cols=7 edge=60 bright=1.1
+vaseblue P/antique_ceramic_vase_01/*.gltf faces=1100 edge=50 soft=256 even=1 bright=1.25 cols=2 sat=2.2 as=red:a,orange:a,pink:raw,blue:a,purple:a crease=80
+vasebrass1 P/brass_vase_01/*.gltf as=*:B faces=600 cols=1 edge=50 crease=80
+vasebrass2 P/brass_vase_02/*.gltf as=*:B faces=600 cols=1 edge=50 crease=80
+vasebrass3 P/brass_vase_03/*.gltf as=*:B faces=500 cols=1 edge=50 crease=80
+vasetall P/brass_vase_04/*.gltf as=*:a faces=500 cols=1 edge=50 crease=80
+vasec1 P/ceramic_vase_01/*.gltf as=*:a faces=420 cols=1 edge=50 crease=80
+vasec2 P/ceramic_vase_02/*.gltf as=*:a faces=420 cols=1 edge=50 crease=80
+vasec4 P/ceramic_vase_04/*.gltf as=*:a faces=500 cols=1 edge=50 crease=80
+screen P/chinese_screen_panels/*.gltf faces=700 cols=4 edge=45 as=brown:W,black:W bright=1.4
+microscope P/vintage_microscope/*.gltf faces=1000 cols=3 edge=50 bright=1.4
+till P/CashRegister_01/*.gltf faces=1300 cols=4 edge=45 bright=1.2
+chemistry P/chemistry_set/*.gltf faces=2000 cols=5 edge=55 bright=1.3
+teaset P/tea_set_01/*.gltf faces=1300 cols=3 edge=50 bright=1.2
+goblets P/brass_goblets/*.gltf as=*:B faces=900 cols=1 edge=50
+cakea P/carrot_cake/*.gltf faces=500 cols=3 edge=50 bright=1.3
+cakeb P/strawberry_chocolate_cake/*.gltf faces=1300 cols=4 edge=60 bright=1.3
+jug P/jug_01/*.gltf faces=600 cols=4 edge=50 bright=1.1
+woodbowl P/wooden_bowl_01/*.gltf as=*:W faces=350 cols=2 edge=50
+brasspan P/brass_pan_01/*.gltf as=*:B faces=400 cols=1 edge=50
+schooldesk P/SchoolDesk_01/*.gltf as=brown:W,black:I,grey:I cols=3 edge=45 bright=1.3 faces=900 agg=2
+schoolchair P/SchoolChair_01/*.gltf as=blue:a,black:a cols=2 edge=50 bright=1.4 faces=700 agg=2
+barberchair P/BarberShopChair_01/*.gltf faces=1500 cols=4 edge=50 bright=1.6
+wickerlid P/wicker_basket_02/*.gltf as=*:W cols=2 edge=60 faces=900 agg=2
+pail QS/modular_dungeon_1/Bucket.glb
+chessset P/chess_set/*.gltf cols=2 edge=60 faces=2600
+vice P/bench_vice_01/*.gltf as=*:I faces=700 cols=2 edge=50
+hammer P/cross_pein_hammer/*.gltf as=brown:W,black:I,grey:I faces=200 cols=2 edge=50 bright=1.5
+handsaw P/handsaw_wood/*.gltf as=brown:W,black:I,grey:I faces=350 cols=2 edge=50 bright=1.6
+plane P/hand_plane_no4/*.gltf as=brown:W,black:I,grey:I cols=2 edge=50 bright=1.5 faces=800 agg=2
+spinwheel P/spinning_wheel_01/*.gltf as=*:W faces=7000 cols=1 edge=0 agg=3
+broom P/wooden_broom/*.gltf as=*:W cols=2 edge=50 faces=450 agg=2
+dustpan P/dustpan/*.gltf as=*:I faces=250 cols=1 edge=50
+toolchest P/metal_tool_chest/*.gltf faces=900 cols=3 edge=45 bright=1.3 agg=2
+stepladder P/wooden_ladder_02/*.gltf as=*:W faces=900 cols=2 edge=45
+spade P/rusted_spade_01/*.gltf as=brown:W,black:I,grey:I faces=400 cols=2 edge=50 bright=1.5
+axe P/wooden_axe/*.gltf as=brown:W,black:I,grey:I faces=300 cols=2 edge=50 bright=1.5
+wellies P/rubber_boots/*.gltf as=green:a,teal:a faces=900 cols=2 edge=60 bright=1.3
+hat P/fishermans_hat/*.gltf as=*:a faces=260 cols=1 edge=60
+suitcases P/vintage_suitcase/*.gltf as=*:a faces=1300 cols=3 edge=45
+oillamp P/vintage_oil_lamp/*.gltf as=yellow:B,brown:B,black:B faces=700 cols=3 edge=50 bright=1.4
+plantA P/potted_plant_04/*.gltf as=green:L,yellow:L faces=1300 cols=4 edge=0 bright=1.2
+plantB P/potted_plant_02/*.gltf as=green:L,yellow:L faces=3000 cols=4 edge=0 bright=1.1
+palmA QS/house_interior_pack/Houseplant_1.glb as=green:L,yellow:L,black:b,grey:b,brown:W edge=0
+fernA QS/house_interior_pack/Houseplant_5.glb as=green:L,yellow:L,black:b,grey:b,brown:W edge=0
+fernB QS/house_interior_pack/Houseplant_6.glb as=green:L,yellow:L,black:b,grey:b,brown:W edge=0
+palmB QS/house_interior_pack/Houseplant_7.glb as=green:L,yellow:L,black:b,grey:b,brown:W edge=0
+tomatoplant QS/crops_pack/Tomato_4.glb as=green:L edge=0
+rosebush QS/crops_pack/BushBerries_4.glb as=green:L edge=60
+armor Q/Armor_Metal.glb as=*:I
+helm Q/Helmet3.glb as=grey:I,black:raw,white:I,yellow:B
+urnvase QS/modular_dungeon_1/Vase.glb as=*:S
+plinth QS/modular_dungeon_1/Pedestal.glb as=*:S
+plinth2 QS/modular_dungeon_1/Pedestal2.glb as=*:S
+pillar QS/house_interior_pack/Column_Round2.glb as=*:S
+sacks QS/medieval_village_pack/Bags.glb
+sack QS/modular_dungeon_1/Bag_Standing.glb
+parcelA QS/medieval_village_pack/Package_1.glb as=brown:W
+parcelB QS/medieval_village_pack/Package_2.glb as=brown:W
+bell QS/medieval_village_pack/Bell.glb as=*:B edge=50
+goldbars Q/Gold_Ingots.glb
+chalice Q/Chalice.glb as=*:B
+ladyA Q/wMedieval.glb as=*:S faces=1700 cols=1 edge=50 bend=UpperArm.L:0:0:-62,UpperArm.R:0:0:62,LowerArm.L:-70:0:-25,LowerArm.R:-70:0:25 crease=80
+ladyB Q/wFormal.glb as=*:S faces=1700 cols=1 edge=50 bend=UpperArm.L:0:0:-70,UpperArm.R:0:0:70,LowerArm.L:-40:0:0,LowerArm.R:-95:0:0 crease=80
+kingS Q/King.glb as=*:S faces=1800 cols=1 edge=50 bend=UpperArm.L:0:0:-66,UpperArm.R:0:0:66,LowerArm.L:-50:0:-20,LowerArm.R:-100:0:0 crease=80
+suitS Q/Suit.glb as=*:S faces=1700 cols=1 edge=50 bend=UpperArm.L:0:0:-72,UpperArm.R:0:0:72,LowerArm.L:-25:0:0,LowerArm.R:-110:0:-20 crease=80
+stag Q/Stag.glb cut=.52:.63:9

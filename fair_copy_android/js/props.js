@@ -27,7 +27,14 @@ function along(b, x0, x1, y, z, h, seed) { const r = i => { const q = Math.sin(s
 const CASE = [.195, .325, .487, .649, .812, .965]; // how far up the bookcase its shelves are
 function cases(b, w, h, d, seed, wood = DARK, z = 0) { const n = Math.max(1, Math.round(w / 1.75)), W = w / n; for (let j = 0; j < n; j++) { const x = -w / 2 + W * (j + .5); model(b, 'bookcase', x, 0, z + d / 2, W, h, d, { wood }); for (let i = 0; i < 5; i++) along(b, x - W * .355, x + W * .355, h * CASE[i] + .002, z + d * .27, h * (CASE[i + 1] - CASE[i]) - .06, seed + j * 7 + i * 3); } }
 let room = '', piece = ''; const hash = s => { let n = 7; for (let i = 0; i < s.length; i++) n = n * 31 + s.charCodeAt(i) | 0; return Math.abs(n); }, vary = (a, salt = '') => a[hash(room + salt) % a.length];
-const PLANTS = ['snake', 'yucca', 'zz', 'potplant', 'monsteras', 'cactus'], TALL = { snake: 1.35, yucca: 1.3, zz: 1.25, potplant: .85, monsteras: 1, cactus: .62, cactus2: .55 };
+// which of several looks a piece has: by the room and where in it the piece stands, so two alike side by side needn't match, and none changes overnight
+let sub = ''; { const f = Build.prototype.sub; Build.prototype.sub = function (n, ...a) { const was = sub; sub = String(n); try { return f.call(this, n, ...a); } finally { sub = was; } }; }
+const spot = b => b.T ? Math.round(b.T.elements[12] * 1.3) * 3 + Math.round(b.T.elements[14] * 1.3) * 7 : 0, pick = (b, a, salt = '') => a[Math.abs(hash(room + salt) + spot(b)) % a.length];
+const PALE = 0xd6cfbd, GLAZE = [0x4d7f86, 0xb4573f, 0x5f7f55, 0xc8a24e, 0x6a5a86, 0xd9d3c0];
+const plinth = (b, x, z, w, h, k = 'plinth2', stone = STONE) => model(b, k, x, 0, z, w, h, w, { stone });
+const vessel = (b, x, y, z, h, c, salt = '') => { const k = pick(b, ['vasec1', 'vaseblue', 'vasebrass1', 'vasec4', 'vasebrass3', 'vasec2', 'vasetall', 'vasebrass2'], 'ves' + salt); return model(b, k, x, y, z, 0, /c2$|blue/.test(k) ? h * .82 : h, 0, { a: k === 'vaseblue' ? 0x35608a : c }); };
+const FIGS = ['kingS', 'ladyB', 'suitS', 'ladyA'];
+const PLANTS = ['snake', 'yucca', 'zz', 'potplant', 'monsteras', 'cactus', 'palmA', 'fernA', 'palmB', 'plantB', 'fernB', 'plantA'], TALL = { palmA: 1.05, fernA: .75, palmB: 1.05, plantB: .95, fernB: 1.1, plantA: .62,  snake: 1.35, yucca: 1.3, zz: 1.25, potplant: .85, monsteras: 1, cactus: .62, cactus2: .55 };
 F.hook(old => ({
   lampT: (b, x, y, z, c = 0x3d7a55) => model(b, vary(['lamp', 'lamp2', 'lamp3'], 'lamp'), x, y, z, 0, .46, 0, { a: c, b: BRASS }),
   vaseT: (b, x, y, z, c = 0x4d7f86, s = 1) => model(b, 'flowers', x, y, z, 0, .54 * s, 0, { a: c }),
@@ -41,8 +48,13 @@ F.hook(old => ({
   chairAt: (b, x, z, ry = 0, c = WOOD, s = 1, seat) => { model(b, seat ? vary(['chair1', 'chair2'], 'chair') : vary(['chair3', 'chair4', 'chair5'], 'chair'), x, 0, z, .46 * s, .98 * s, .5 * s, { ry, wood: c, a: seat }); b.foot(x, z, .44 * s, .44 * s, ry, true, true); },
   bed: (b, w, c, y = .3) => piece === 'keeperbed' ? old.bed(b, w, c, y) : model(b, w > 1.2 ? 'bedbig' : vary(['bed', 'bedk'], 'bed'), 0, 0, 1.06, w + .1, w > 1.2 ? .98 + y * .5 : 1.05, 2.12, { a: c }),
   desk: b => model(b, vary(['desk', 'desk2'], 'desk'), 0, 0, .4, 1.6, .8, .78),
+  // somebody in stone, on a plinth, looking the way they've been turned
+  figure: (b, x, z, s = 1, c = 0xcfd2c6, ry = 0) => { model(b, 'plinth2', x, 0, z, .74 * s, .58 * s, .74 * s, { ry, stone: STONE }); const n = /^statue\d/.test(sub) ? +sub[6] : hash(room) + Math.round(x * 7) + spot(b); return model(b, FIGS[Math.abs(n) % 4], x, .575 * s, z, 0, 1.56 * s, 0, { ry, stone: PALE }); },
+  chess: (b, w, h) => { model(b, 'round', 0, 0, 0, .92, h, .92); b.foot(0, 0, w, w, 0, true, true); return model(b, 'chessset', 0, h, 0, .56, 0, 0); },
   tree: (b, x, z, s = 1, fruit, y = 0) => { if (!piece) return old.tree(b, x, z, s, fruit, y); model(b, 'tree2', x, y, z, 1.75 * s, 2.95 * s, 1.75 * s, { ry: x + z, wood: 0x6b5038 }); if (fruit) for (let i = 0; i < 8; i++) b.ball(x + Math.cos(i * 1.7) * .74 * s, y + (1.45 + i % 4 * .16) * s, z + Math.sin(i * 1.7) * .74 * s, .07 * s, fruit, { line: .6 }); if (!y) b.foot(x, z, .34 * s, .34 * s, 0, true, true); },
 }));
+// tools on their nails
+function hung(b, y, k = 1) { ['handsaw', 'hammer', 'axe', 'hammer', 'dustpan', 'axe', 'handsaw'].forEach((n, i) => { const x = -.84 + i * .28, h = { handsaw: .6, hammer: .52, axe: .66, dustpan: .5 }[n] * k; if (n === 'handsaw') model(b, n, x, y + h * .5, .085, .03, h * .42, h, { rx: PI / 2, rz: 0, line: .7 }); else if (n === 'dustpan') model(b, n, x, y + .1, .09, 0, 0, h, { rx: PI / 2, line: .7 }); else model(b, n, x, y + .12 + i % 3 * .05, .09, 0, h, 0, { ry: PI / 2, line: .7 }); }); }
 hookCase((b, seed) => cases(b, 2.56, 2.58, .4, seed, DARK));
 const NEW = { // drawn in place of the old look
   shelf: b => cases(b, 2.1, 2.85, .42, hash(room) % 50),
@@ -63,7 +75,7 @@ const NEW = { // drawn in place of the old look
   lampstand: (b, X) => { const k = vary(['floorlamp', 'floorlamp2'], 'stand'); model(b, k, 0, 0, .25, .62, 1.72, .62, { a: X.R.acc }); },
   lantern: b => { b.box(0, 2.5, .13, .05, .05, .26, IRON); model(b, 'lantern', 0, 1.82, .25, 0, .7, 0, { glow: 0xffd890, lit: 1 }); },
   clock1: b => model(b, 'clock', 0, 0, .2, .66, 2.2, .4),
-  vase: (b, X) => model(b, 'flowers', 0, 0, .25, 0, 1.08, 0, { a: X.R.acc }),
+  vase: (b, X) => pick(b, [0, 1], 'vz') ? vessel(b, 0, 0, .25, .95, X.R.acc) : model(b, 'flowers', 0, 0, .25, 0, 1.08, 0, { a: X.R.acc }),
   stove: b => { for (const s of [-.47, .47]) model(b, 'stove', s, 0, .42, .94, .96, .82, { b: 0x4a5a58 }); b.box(0, 2, .4, 2, .28, .75, 0xd9d6bd); b.box(0, 2.28, .25, .9, 1.72, .45, 0xcfccb4); model(b, 'kettle', .5, .97, .34, .4, .3, .3, { b: 0xb8623f }); model(b, 'pot', -.5, .97, .34, .5, .22, .36, { iron: 0x93a0a3 }); },
   counter: (b, X) => { for (const s of [-.575, .575]) model(b, 'kitchen', s, 0, .35, 1.15, .92, .7, { a: X.R.dado }); for (const y of [1.6, 2.1]) b.box(0, y, .14, 2.3, .05, .26, WOOD); for (let i = 0; i < 6; i++) b.cyl(-.9 + i * .36, 2.32, .1, .15, .02, [0x3f6f96, 0xe4e4dc, 0xb4472f][i % 3], { rx: PI / 2 - .15, mid: true }); for (let i = 0; i < 6; i++) model(b, ['jar', 'bowl', 'jarb', 'jarc'][i % 4], -.9 + i * .36, 1.65, .15, .2, 0, 0, { a: [0xe4e4dc, 0xc8a23e, 0x8fb0a8][i % 3], line: .6 }); model(b, 'board', -.6, .92, .36, .5, .04, .32); model(b, 'rollpin', -.6, .96, .36, .4, 0, 0, { ry: .5 }); model(b, 'stockpot', 1, .92, .3, .4, .2, .28); },
   sideboard: (b, X) => { for (const s of [-.45, .45]) model(b, 'cabinet', s, 0, .25, .9, .91, .5, { wood: DARK }); model(b, 'plates', -.5, .91, .26, .34, .18, .34); model(b, 'flowers', .6, .91, .25, 0, .5, 0, { a: X.R.acc }); },
@@ -81,16 +93,53 @@ const NEW = { // drawn in place of the old look
   ottoman: (b, X) => { model(b, 'pouf', 0, 0, 0, .82, .4, .6, { a: X.R.acc }); model(b, 'pillow', .08, .39, 0, .34, .1, .28, { ry: .3, a: X.R.dado }); },
   rocking: (b, X) => { model(b, 'rocker', 0, 0, .5, .74, 1.12, .9, { wood: 0x8a6a4a }); model(b, 'pillow', 0, .43, .52, .42, .09, .38, { a: X.R.acc }); },
   ironbench: b => model(b, 'gbench', 0, 0, .33, 1.62, .95, .6, { iron: 0x6b7a80 }),
-  palm: b => { const k = vary(['yucca', 'monstera', 'snake', 'yucca', 'zz'], 'palm'), h = { yucca: 2.1, monstera: 1.35, snake: 1.7, zz: 1.7 }[k]; model(b, k, 0, 0, .45, 0, h, 0, { b: 0x4f86a0, ry: .6 }); },
-  ferns: b => { model(b, 'monsteras', -.55, 0, .4, 0, 1.15, 0, { ry: .5 }); model(b, 'cactus', .08, 0, .5, 0, .5, 0); model(b, 'snake', .62, 0, .38, 0, 1.3, 0, { ry: 1.2 }); },
+  palm: b => { const k = pick(b, ['yucca', 'monstera', 'palmB', 'snake', 'fernB', 'zz', 'palmA'], 'palm'), h = { palmB: 1.5, fernB: 1.45, palmA: 1.55, yucca: 2.1, monstera: 1.35, snake: 1.7, zz: 1.7 }[k]; model(b, k, 0, 0, .45, 0, h, 0, { b: 0x4f86a0, ry: .6 }); },
+  ferns: b => { model(b, 'monsteras', -.55, 0, .4, 0, 1.15, 0, { ry: .5 }); model(b, 'fernA', .06, 0, .5, 0, .72, 0); model(b, 'snake', .62, 0, .38, 0, 1.3, 0, { ry: 1.2 }); },
   boxes: b => { for (let i = 0; i < 9; i++) model(b, i === 7 ? 'cartonopen' : 'carton', -.55 + i % 3 * .55, Math.floor(i / 3) * .42, .42, .52, .41, .55 + i % 2 * .08, { ry: ((i * 37) % 7 - 3) * .03 }); },
+  pedestal: (b, X) => { plinth(b, 0, .3, .56, .98); vessel(b, 0, .98, .3, .72, X.R.acc); },
+  bust: b => { const k = pick(b, ['bust', 'horsehead', 'lionhead', 'bullhead', 'bust'], 'bust'); plinth(b, 0, .28, .5, 1.08, 'plinth2', 0x9b8d74); model(b, k, 0, 1.08, .28, 0, .64, 0, { stone: PALE }); },
+  statue: (b, X) => { const k = pick(b, ['fig', 'gothic', 'fig', 'horsestatue', 'fig', 'catstatue'], 'st'); if (k === 'fig') return F.figure(b, 0, .4, 1); plinth(b, 0, .4, .76, k === 'gothic' ? .42 : .95); model(b, k, 0, k === 'gothic' ? .42 : .95, .4, 0, k === 'gothic' ? 1.75 : k === 'catstatue' ? .8 : 1.15, 0, { stone: PALE }); },
+  armour: b => { const c = 0x93a0a3; b.box(0, 0, .3, .66, .12, .54, DARK); for (const s of [-1, 1]) { b.box(s * .13, .12, .36, .14, .09, .3, c); b.cyl(s * .13, .2, .3, .062, .36, c, { top: 1.25, seg: 8 }); b.ball(s * .13, .58, .32, .085, c); b.cyl(s * .13, .6, .3, .078, .34, c, { top: 1.2, seg: 8 }); b.cyl(s * .37, .86, .3, .05, .3, c, { top: 1.15, seg: 8 }); b.ball(s * .37, 1.17, .3, .068, c); b.cyl(s * .37, 1.17, .3, .06, .26, c, { seg: 8, rz: s * .12 }); b.ball(s * .37, .82, .31, .07, 0x6b4a34); }
+    b.cyl(0, .86, .3, .21, .16, c, { top: .85, seg: 10 }); model(b, 'armor', 0, .98, .3, .84, .56, .46, { iron: c }); model(b, 'helm', 0, 1.48, .31, .3, .4, .34, { iron: c }); b.box(0, 1.86, .24, .05, .2, .26, 0xb4472f); b.cyl(.42, .1, .44, .018, 1.9, WOOD, { seg: 6 }); b.cyl(.42, 2, .44, .05, .2, c, { top: 0, seg: 4 }); },
+  columns: (b, X) => { for (const x of [-3.1, 3.1]) for (const z of [-3.1, 3.1]) model(b, 'pillar', x, 0, z, .72, X.H - .19, .72, { stone: PALE }); },
+  urn: b => { plinth(b, 0, .35, .56, .5); model(b, 'urnvase', 0, .5, .35, .5, .5, .5, { stone: STONE }); model(b, 'fernA', 0, .78, .35, 0, .42, 0, { b: STONE }); },
+  screen: (b, X) => model(b, 'screen', 0, 0, .24, 1.5, 1.8, .42, { wood: X.R.acc }),
+  washstand: (b, X) => { model(b, 'cabinet2', 0, 0, .23, .85, .78, .45, { a: 0xd6d3c4 }); model(b, 'woodbowl', -.16, .78, .24, .34, .12, .34, { wood: 0xe9ece6 }); model(b, 'jug', .24, .78, .22, 0, .27, 0, { ry: .5 }); model(b, 'mirror', 0, 1.05, .05, .5, .62, .05); },
+  suitcases: (b, X) => { model(b, 'trunk2', .02, 0, .3, .98, .32, .54, { a: 0x7b5638 }); model(b, 'suitcases', .03, .32, .3, 1, .36, .22, { ry: .06, a: 0x35566b }); },
+  broom: b => { model(b, 'broom', -.12, 0, .13, .42, 1.42, .1, { rx: -.05 }); model(b, 'pail', .2, 0, .2, .27, .34, .27); model(b, 'dustpan', .2, .02, .42, .26, 0, 0, { ry: .5 }); },
+  bucket: b => { model(b, 'pail', -.2, 0, .22, .36, .44, .36); model(b, 'pail', .22, 0, .2, .26, .32, .26, { ry: 1.2 }); },
+  sacks: b => { model(b, 'sacks', 0, 0, .42, 1.25, .5, .7); model(b, 'sack', .3, .42, .4, 0, .46, 0); },
+  sackmid: b => { model(b, 'sack', -.17, 0, 0, 0, .62, 0); model(b, 'sack', .22, 0, .1, 0, .48, 0, { ry: 1.4 }); },
+  basket: b => { model(b, 'wickerlid', 0, 0, .35, .72, .42, .56, { wood: 0xb99b6a }); },
+  spinning: b => model(b, 'spinwheel', 0, 0, .36, .5, 1.2, 1.05, { ry: PI / 2 }),
+  schooldesks: b => { for (const x of [-1.3, 1.3]) for (const z of [-.8, .8]) { model(b, 'schooldesk', x, 0, z, .86, .68, .5, { ry: PI, wood: 0xa98a5c }); model(b, 'schoolchair', x, 0, z + .56, .46, .82, .46, { ry: PI, a: 0x35566b }); } },
+  ladder: b => model(b, 'stepladder', 0, 0, .3, .64, 2.15, .52, { wood: 0xa98a5c }),
+  vitrine: b => { b.box(0, 0, .33, 1.5, .75, .6, DARK); b.box(0, .75, .33, 1.44, .06, .54, 0x7b3a30); for (const s of [-1, 1]) for (const z of [.06, .6]) b.box(s * .73, .75, z, .04, .85, .04, BRASS); b.box(0, 1.58, .33, 1.5, .05, .6, BRASS); const q = pick(b, [0, 1, 2], 'vit'); model(b, ['vaseblue', 'jug', 'vasebrass2'][q], -.46, .81, .33, 0, .46, 0, { a: 0x35608a }); model(b, ['elephant', 'chalice', 'catstatue'][q], 0, .81, .33, 0, .34, 0, { stone: PALE }); model(b, ['chalice', 'horsestatue', 'microscope'][q], .46, .81, .33, 0, .46, 0, { stone: PALE }); },
+  counter1: (b, X) => { b.box(0, 0, 1.1, 2.5, .95, .6, X.R.dado); b.box(0, .95, 1.1, 2.65, .06, .72, WOOD); for (let i = 0; i < 4; i++) b.box(-.92 + i * .615, .15, 1.41, .5, .65, .02, X.R.dado, { line: .7 }); model(b, 'till', .78, 1.01, 1.06, .52, .52, .5); b.half(-.1, 1.01, 1.25, .08, BRASS); b.cyl(-.1, 1.085, 1.25, .012, .03, BRASS, { seg: 6, line: .5 }); model(b, 'parcelA', -.8, 1.01, 1.08, .5, .26, .36, { ry: .12 }); },
+  hats: (b, X) => { const C = [0x4a3427, 0x7b3a30, 0x35566b, 0xc8a23e, 0x35503f]; for (const y of [.8, 1.4]) b.box(0, y, .2, 1.5, .05, .34, WOOD); for (let i = 0; i < 8; i++) model(b, 'hat', -.55 + i % 4 * .37, .85 + (i >> 2) * .6, .2, .35, .17, .33, { a: C[(i * 3 + hash(room)) % 5], ry: i, line: .6 }); },
+  barberchair: b => model(b, 'barberchair', 0, 0, 0, .8, 1.45, 1.2),
+  boots: b => { b.box(0, .35, .22, 1.7, .05, .36, WOOD); for (const s of [-.8, .8]) b.box(s, 0, .22, .05, .35, .34, WOOD); for (const [i, s] of [-1, 1].entries()) model(b, 'wellies', s * .42, .4, .22, .76, .4, .3, { a: [0x35503f, 0x7b3a30][i] }); },
+  gardenpots: (b, X) => { model(b, pick(b, ['plantB', 'fernB', 'palmA'], 'gp'), -.32, 0, .36, 0, 1.1, 0, { b: POT }); if (pick(b, [0, 1], 'gn')) model(b, 'gnome', .36, 0, .36, 0, .72, 0, { ry: -.3 }); else model(b, 'plantA', .36, 0, .34, 0, .62, 0); },
+  beds: b => { b.box(0, 0, .45, 2.5, .26, .85, 0x8a6a4a); b.box(0, .2, .45, 2.4, .08, .75, 0x5a4632, { line: 0 }); const k = pick(b, ['tomatoplant', 'bush', 'rosebush'], 'bed'); for (let i = 0; i < 5; i++) model(b, k, -.96 + i * .48, .27, .45 + (i % 2 - .5) * .16, .5, k === 'tomatoplant' ? .95 : .45, .5, { ry: i * 1.3, line: .6 }); },
+  roses: b => { b.box(0, 0, .45, 2.3, .16, .8, 0x5a4632); for (let i = 0; i < 4; i++) model(b, 'rosebush', -.84 + i * .56, .12, .45, .68, .8 + i % 2 * .12, .7, { ry: i * 2.1 }); },
+  cakes: b => { b.cyl(0, 0, .25, .2, .04, BRASS, { seg: 12 }); b.cyl(0, 0, .25, .03, 1.28, BRASS, { seg: 8 }); for (let i = 0; i < 3; i++) b.cyl(0, .5 + i * .33, .25, .36 - i * .07, .02, 0xe9ece6, { seg: 16 }); model(b, 'cakeb', 0, .52, .25, .56, .2, .56); model(b, 'cakea', 0, .85, .25, .44, .18, .44, { ry: 1 }); model(b, 'cakeb', 0, 1.18, .25, .3, .14, .3, { ry: 2 }); },
+  cups: b => { for (let j = 0; j < 3; j++) { b.box(0, .5 + j * .52, .2, 1.9, .05, .36, WOOD); for (let i = 0; i < 4; i++) model(b, (i + j) % 3 ? 'chalice' : 'vasebrass3', -.68 + i * .45, .55 + j * .52, .2, 0, .36, 0, { ry: i, line: .6 }); } },
+  parcels: b => { model(b, 'parcelA', -.14, 0, .3, .56, .32, .42, { ry: .1 }); model(b, 'parcelB', .3, 0, .32, .32, .28, .34, { ry: -.3 }); model(b, 'parcelB', -.12, .32, .29, .36, .24, .3, { ry: -.15 }); },
+  pottree: b => model(b, 'palmB', 0, 0, 0, 0, 1.75, 0, { b: POT }),
+  goldbars: b => { b.box(0, 0, .35, 1.1, .2, .6, WOOD); model(b, 'goldbars', 0, .2, .35, 1, .36, .5); },
+  toolrack: b => { b.box(0, 1.1, .08, 1.7, .08, .1, WOOD); ['spade', 'axe', 'broom', 'hammer', 'spade', 'axe'].forEach((k, i) => { const x = -.7 + i * .28, h = { spade: 1.45, axe: 1.1, broom: 1.55, hammer: .8 }[k]; model(b, k, x, 0, .2, 0, h, 0, { rx: -.06, ry: k === 'axe' ? PI / 2 : 0, wood: i % 2 ? 0x9b7a50 : WOOD }); }); },
+  pegboard: b => { b.box(0, 1.25, .03, 1.95, 1.3, .05, 0xb99768); hung(b, 1.35); },
+  workbench: b => { model(b, 'tablelong', 0, 0, .4, 2.3, .9, .8); model(b, 'vice', -.85, .9, .5, 0, .34, 0, { ry: .3 }); model(b, 'plane', .72, .9, .52, .4, 0, 0, { ry: .2 }); model(b, 'toolchest', .1, 0, .42, .72, .62, .44, { wood: 0xa03a35 }); b.box(0, 1.3, .03, 2.2, .85, .04, 0xb99768); hung(b, 1.36, .82); },
+  labbench: b => { model(b, 'tablelong', 0, 0, .37, 2.3, .86, .75, { wood: 0x8c9a94 }); model(b, 'chemistry', -.3, .86, .3, 1.45, .56, .42); model(b, 'microscope', .85, .86, .38, 0, .42, 0, { ry: -.4 }); },
+  teatables: (b, X) => { for (const s of [-1, 1]) { const x = s * 1.25; model(b, 'roundcloth', x, 0, 0, .92, .74, .92, { a: 0xe4e4dc }); model(b, 'teaset', x, .74, -.02, .66, .16, .36, { ry: s * .4 }); chairs_(b, x, .78, PI); chairs_(b, x, -.78, 0); } },
   shield: (b, X) => model(b, vary(['swords', 'swords2'], 'sh'), 0, 1.45, .1, 1.05, .86, .16, { a: X.R.acc, iron: 0x9aa7ab }),
   banners: (b, X) => { for (const s of [-.42, .42]) model(b, vary(['banner', 'banner2'], 'ban'), s, 1.75, .08, .62, 1.5, .1, { a: X.R.acc, b: 0xe0d2ac }); },
-  labbench: b => { model(b, 'tablelong', 0, 0, .37, 2.3, .86, .75, { wood: 0x8c9a94 }); const C = [0x7a5aa0, 0x5f9a80, 0xc8a23e, 0xb4472f]; for (let i = 0; i < 4; i++) model(b, ['bottleC', 'bottleB', 'bottleA', 'bottleC'][i], -.85 + i * .5, .86, .3 + i % 2 * .1, 0, [.36, .4, .44, .3][i], 0, { a: C[i] }); b.box(.95, .86, .3, .04, .6, .04, IRON); b.ring(.85, 1.25, .3, .09, .01, IRON, { rx: PI / 2 }); b.ball(.85, 1.3, .3, .1, 0x9fc4c0); b.cyl(.85, .86, .3, .05, .16, BRASS, { seg: 8 }); b.cyl(.85, 1.04, .3, .03, .1, 0x6ab0ff, { top: .1, glow: 1.4, seg: 6, line: 0 }); },
   bottles: b => { for (const y of [.95, 1.45]) b.box(0, y, .16, 1.3, .05, .3, WOOD); const C = [0x4f9a80, 0xc8862e, 0xb04a5a, 0x4f7fc0, 0xd8b84a, 0x7a5aa0]; for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) model(b, ['bottleA', 'bottleC', 'bottleB'][(i + j) % 3], -.52 + i * .26, 1 + j * .5, .16, .21, .36, 0, { a: C[(i * 2 + j * 3) % 6], line: .6 }); },
   lamps: b => { for (const y of [1.1, 1.75]) b.box(0, y, .2, 1.7, .05, .36, WOOD); for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) model(b, i % 2 ? 'lamp3' : 'lanternup', -.66 + i * .33, 1.15 + j * .65, .2, .3, .42, .3, { a: 0xffd890, glow: 0xffd890, lit: i % 3 ? .15 : 1 }); },
 };
+const chairs_ = (b, x, z, ry) => { model(b, 'chair5', x, 0, z, .44, .9, .48, { ry, wood: 0xe4e4dc }); };
 const seat = (b, x, z, ry, c) => model(b, c ? vary(['chair1', 'chair2'], 'chair') : vary(['chair3', 'chair4', 'chair5'], 'chair'), x, 0, z, .44, .93, .48, { ry, a: c });
+F.ART.antlers[1] = () => b => { b.box(0, 1.62, .03, .42, .56, .06, WOOD); b.box(0, 1.56, .025, .3, .7, .05, WOOD); model(b, 'stag', 0, 1.6, .4, 1.06, 1.06, .68, { wood: 0x9a6a44 }); };
 for (const n in NEW) if (NEW[n]) { const s = S[n]; if (!s) throw Error('no piece called ' + n); const was = s[3]; s[3] = (b, X) => { quiet(b, () => was(b, X)); NEW[n](b, X); }; }
 for (const n in S) { const f = S[n][3]; S[n][3] = (b, X) => { const r = room, p = piece; room = X && X.R && X.R.id || ''; piece = n; try { f(b, X); } finally { room = r; piece = p; } }; }
 if (typeof window !== 'undefined') window.fairProps = { model, LIB };

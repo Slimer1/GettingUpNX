@@ -1,6 +1,6 @@
 # Fair Copy
 
-A first-person house you draw as you walk through it. Open a door, pick one of three rooms, and it inks itself in around you. Seven rooms across, seven deep, with a second floor over the middle, 135 rooms to find, and somewhere on the roof there's a great brass pen that needs starting.
+A first-person house you draw as you walk through it. Open a door, pick one of three rooms, and it inks itself in around you. Seven rooms across, seven deep, with a second floor over the middle, 137 rooms to find, and somewhere on the roof there's a great brass pen that needs starting.
 
 It's a browser game with no build step. three.js is included in `vendor/`.
 
@@ -12,6 +12,8 @@ It's a browser game with no build step. three.js is included in `vendor/`.
 - Every doorway costs a step. Stairs are free, and beds and food give a few back. At zero the day ends and the plan fades.
 - Each room can be drawn once a day unless its card says otherwise. Rooms with windows or ways out only fit along the outside walls. The west and east gardens don't join, so each needs a room that opens on its own side.
 - The second floor covers the middle five by five squares. Four different rooms have a staircase up to it, and they only turn up under it.
+- Only six rooms have a way out to the grounds. The front door is always open, but the gardens either side take some getting to.
+- Three rooms that only fit a corner of the house have a stair up into its turret.
 - Twenty of the rooms are gardens and yards with no roof, each laid out differently.
 - Twelve rooms go on further than they should. Some want the right tool and some only want working out, and once one's open it's bigger every time you draw it, for good.
 - Twenty-three one-of-a-kind things to find and carry for the day (I shows what you've got). Where they turn up is mostly luck.

@@ -3,5 +3,7 @@ The furniture models in Fair Copy were made from these free packs, all released 
 KayKit: Furniture Bits, Restaurant Bits, Dungeon Remastered and Halloween Bits, by Kay Lousberg, www.kaylousberg.com
 Tiny Treats Collection 1, by Isa Lousberg, www.isalousberg.com
 Furniture Kit, by Kenney, www.kenney.nl
+Ultimate House Interior, Modular Dungeon, RPG Items, Medieval Village, Crops, Animated Knight, Animals, Modular Men and Modular Women packs, by Quaternius, www.quaternius.com
+Statues, busts, vases, tools, plants and other pieces (the ones beginning P/ in list.txt), by the artists of Poly Haven, polyhaven.com
 
-They have been recoloured, resized and outlined to match the rest of the house. Neither credit nor permission is required. Thank you all the same.
+They have been recoloured, resized, simplified and outlined to match the rest of the house. Neither credit nor permission is required. Thank you all the same.
