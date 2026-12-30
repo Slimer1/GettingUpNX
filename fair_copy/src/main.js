@@ -1,6 +1,6 @@
 // Ties it together: what happens when you touch something, and how a day begins and ends.
 import { Game, DC, DR } from './rules.js';
-import { TOWER, UP, STAIRS, START, rowOf, ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, DOCS, MAIL, ENDINGS, NAMED, ITEMS, UPGRADES, effectText, amt } from './data.js';
+import { TOWER, UP, STAIRS, START, rowOf, ROOMS, ANNEXED, STREETS, SURVEYORS, TALLIES, cornerOf, DOCS, MAIL, ENDINGS, NAMED, ITEMS, UPGRADES, effectText, amt } from './data.js';
 import { World, place, DEEP_X } from './world.js';
 import { TX } from './rooms.js'; import { PLOT } from './outside.js';
 import { Player } from './player.js';
@@ -68,6 +68,12 @@ const api = {
   bell() { A.play('ting'); say('Ting. Nobody comes.'); }, tune() { A.play('tune'); },
   terminal() { A.play('print'); open(() => U.terminal(g, { begun() { A.play('print'); save(); }, done(id) { A.play('tally'); g.log.length = 0; U.hud(g); save(); say(UPGRADES.find(u => u[0] === id)[1] + ': installed.'); } })); },
   scratch() { if (playing || busy) A.play('pen'); },
+  turret() { const { c, r } = g.d.at, i = cornerOf(c, r); if (i < 0) return; A.play('door'); world.addEyrie(i); travel({ zone: 'turret', i, c, r }, () => { world.roofs(); world.refresh(); upTurret(); }, () => { if (!g.s.sawTurret) { g.s.sawTurret = 1; title('The Turret', 'Somebody has been up here to be by themselves.'); } }); },
+  leave() { const { c, r } = g.d.at; A.play('door'); travel({ zone: 'house', c, r }, () => { world.roofs(); world.refresh(); const [x, , z] = world.here.pos, a = Math.sign(x), b = z > -33 ? 1 : -1; player.put(x + a * 2.2, z + b * 2.2, Math.atan2(a, b)); }); },
+  flag(i) { if (g.s.flags[i]) { say(Object.keys(g.s.flags).length === 4 ? 'It’s still up. They all are.' : 'It’s up there somewhere, snapping at the wind.'); return; }
+    g.log.length = 0; const how = g.flag(i); A.play('great_door'); world.addEyrie(i); world.roofs(); world.refresh(); save(); const all = how === 'all';
+    say(all ? 'The last one goes up. Far down the valley, where there’s nothing at all, a small flag goes up in answer, and then comes down again.' : 'The cord runs, the roof creaks, and something heavy unrolls overhead with a clap.'); setTimeout(() => { A.play(all ? 'tally' : 'card'); told(all ? 'All four' : 'Pinned to the hem'); }, all ? 6000 : 3200); },
+  sit(i) { if (g.sit(i)) { A.play('take'); g.log.length = 0; U.hud(g); save(); say('You sit until your feet stop complaining. +4 steps'); } else say('You’ve had your sit-down up here today.'); },
   climb() { travel({ zone: 'pen' }, () => { world.addPen(); world.refresh(); player.put(TX[0] - 2.1, TX[1] + 3.5, -.5, -.12); }, () => { if (!g.s.sawPen) { g.s.sawPen = 1; title('The Garret', 'So this is where the house gets drawn.'); } }); },
   descend() { const { c, r } = TOWER; travel({ zone: 'house', c, r }, () => spawn()); },
   down() { if (!g.s.pen) { A.play('no'); say('Locked. There’s a draught under it, and it smells of coal smoke and baking.'); return; } travel({ zone: 'deep' }, () => player.put(DEEP_X - .3, 2.2, 0), () => { if (!g.s.docs.register) say('The stair goes on further than the house does.'); }); },
@@ -99,7 +105,7 @@ const press = (t, main = true) => { let b; const p = new Promise(r => { b = btn(
 async function travel(at, put, then) { if (busy) return; busy = true; player.on = false; await veil(); const spent = g.tired; g.enter(at); if (spent && at.zone === 'house') { busy = false; endDay(true); return; } world.refresh(); put(); $('veil').classList.remove('on'); busy = false; player.on = true; told(); air(); save(); then?.(); }
 
 let shown = 0;
-const air = () => A.air({ out: 1, pen: .5, road: .7 }[g.d.at.zone] || 0);
+const air = () => A.air({ out: 1, pen: .5, turret: .6, road: .7 }[g.d.at.zone] || 0);
 const WANT = { brick: 'It sounds hollow. Whoever bricked this up was in a hurry. You’d want something heavy, the sort a workshop keeps.', boards: 'Old boards and a great many nails, and a draught between them. You’d want something to lever them off.', vines: 'It’s grown right across an iron arch, as thick as your arm. Hands won’t do it.', cloth: 'A winch for the backdrop, with a square peg where the handle ought to be. The handle’s gone.', cold: 'Laid ready with dry logs and never lit. The hearthstone isn’t quite level with the floor.', doll: 'The front of a doll’s house, as tall as you are. There’s a keyhole in it far too big for a door. It’s the kind you’d wind.', worn: 'A shelf of manuals. The spines have been worn too faint to read, or somebody’s wearing them. You’d want a glass.' };
 function expanded(R, c, r) { const X = ROOMS[R.annex], k = R.way; U.hud(g); A.play({ brick: 'smash', boards: 'smash', vines: 'dig', cold: 'great_door', cloth: 'great_door', tun: 'stone', toll: 'coin' }[k] || 'unlock'); if (!/brick|boards|vines|cold|cloth/.test(k)) setTimeout(() => A.play('stone'), 250); world.reveal(c, r); setTimeout(() => A.play('pen'), 700);
   setTimeout(() => { title(X.name, `The ${R.name} has this now, every time you draw it.`, 4600); const n = Object.keys(g.s.grown).length; if (n === ANNEXED.length) { told('All twelve'); A.play('tally'); } else { g.log.length = 0; if (n === 1) say('That’s more room than there is behind the wall. The house doesn’t seem to mind.'); } }, 1600); save(); }
@@ -116,7 +122,8 @@ async function endDay(tired) { if (busy) return; busy = true; player.on = false;
 function begin() { U.hud.last = null; g.log.length = 0; world.load(g, api); spawn(); world.refresh();
   $('title').hidden = true; $('hud').hidden = false; $('veil').classList.remove('on'); playing = true; busy = false; player.on = true; U.hud(g); air();
   if (g.d.at.zone === 'out' && !g.d.crossed) { if (g.s.day === 1) title('Carrow House', 'Two floors, seventy-four rooms, and nothing in any of them.', 4600); else title(`Day ${g.s.day}`, '', 2200); if (g.d.post) setTimeout(() => say('There’s post on the mat inside.'), 1200); } }
-function spawn() { const z = g.d.at.zone; if (z === 'out') { player.put(g.d.crossed ? 0 : 1.4, g.d.crossed ? 11 : 30.5, g.d.crossed ? 0 : .04, .06); return; } if (z === 'deep' || z === 'road') { g.d.at = { zone: 'deep' }; player.put(DEEP_X - .3, 2.2, 0); return; } if (z === 'pen') { player.put(TX[0] - 2.1, TX[1] + 3.5, -.5); return; } if (z === 'lodge') { player.put(PLOT[0], PLOT[1] + 3.6, 0); return; }
+function upTurret() { const [x, , z] = world.eyrie.pos, a = -Math.sign(x), b = z > -33 ? -1 : 1; player.put(x + a * 1.05, z + b * 1.05, Math.atan2(a, b), -.04); } // with your back to the hatch, looking out
+function spawn() { const z = g.d.at.zone; if (z === 'out') { player.put(g.d.crossed ? 0 : 1.4, g.d.crossed ? 11 : 30.5, g.d.crossed ? 0 : .04, .06); return; } if (z === 'deep' || z === 'road') { g.d.at = { zone: 'deep' }; player.put(DEEP_X - .3, 2.2, 0); return; } if (z === 'turret') { upTurret(); return; } if (z === 'pen') { player.put(TX[0] - 2.1, TX[1] + 3.5, -.5); return; } if (z === 'lodge') { player.put(PLOT[0], PLOT[1] + 3.6, 0); return; }
   const v = world.here, D = [[0, -1], [1, 0], [0, 1], [-1, 0]], l = v.leaves.find(l => g.d.open[l.e]) || v.leaves[0], q = D[l?.d ?? 2]; player.put(v.pos[0] + q[0] * 3.6, v.pos[2] + q[1] * 3.6, Math.atan2(q[0], q[1])); }
 
 async function penScene() { busy = true; player.on = false; player.free(); A.play('engine'); save(); world.load(g, api); world.penT = world.now; player.put(TX[0] - .9, TX[1] + 3.1, -.2, -.42); const E = ENDINGS.pen; await wait(9500);
@@ -149,7 +156,7 @@ let last = 0, slow = 0, T = 0;
 function frame(ms) { const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; T += dt;
   if (world.titling) { const c = world.cam, a = world.calm ? 0 : Math.sin(T * .1), tall = innerWidth < innerHeight; c.position.set((tall ? 12 : -10) + a * 4, tall ? 13 : 15, tall ? 58 : 46); c.lookAt((tall ? 14 : -4) + a * 2, tall ? 1 : -3, -8); }
   else if (g) { player.step(dt); if (playing && !busy && !U.isOpen()) { const top = world.atTop(player); if (top) api[top](); const at = top ? null : world.where(player.x, player.z, player.y), now = g.d.at;
-      if (at && at.zone !== 'pen' && (at.zone !== now.zone || at.c !== now.c || at.r !== now.r)) { if (at.zone === 'deep' || at.zone === 'road') { g.d.at = at; world.refresh(); air(); if (at.zone === 'road' && !g.s.sawRoad) { g.s.sawRoad = 1; title('Carrow', 'Not on any map since 1898.', 5000); } } else arrive(at); } }
+      if (at && !/pen|turret/.test(at.zone) && (at.zone !== now.zone || at.c !== now.c || at.r !== now.r)) { if (at.zone === 'deep' || at.zone === 'road') { g.d.at = at; world.refresh(); air(); if (at.zone === 'road' && !g.s.sawRoad) { g.s.sawRoad = 1; title('Carrow', 'Not on any map since 1898.', 5000); } } else arrive(at); } }
     target = !playing || busy || U.isOpen() ? null : world.pick(); const p = $('prompt'); if (target && p._t !== target.text) { p._t = target.text; p.replaceChildren(target.text, el('small', { textContent: player.touch ? 'tap' : 'E' })); } p.classList.toggle('on', !!target); $('dot').classList.toggle('on', !!target); }
   if (raw > 34 && raw < 400) slow++; else slow = Math.max(0, slow - .4); if (slow > 50 && world.ratio > .7) { world.ratio = Math.max(.7, world.ratio * .8); world.size(); slow = 0; } // keep it smooth on slow machines
   world.frame(T, dt); // after any change of size, which wipes the picture

@@ -428,7 +428,7 @@ func enter(z: String, d: int) -> void:
 	if w != day or fill == Vector3.ZERO:
 		day = w
 		weather()
-	var out := z in ["title", "out", "pen", "road"]
+	var out := z in ["title", "out", "pen", "turret", "road"]
 	room = z.substr(5) if z.begins_with("room:") else ""
 	var open := false
 	for m in mats.values():

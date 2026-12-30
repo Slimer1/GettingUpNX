@@ -27,7 +27,7 @@ export class Player {
     const k = this.keys; let f = 0, s = 0;
     if (this.on) { f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (this.move) { f = -this.move.dy; s = this.move.dx; } const r = (k.ArrowRight || k.KeyL ? 1 : 0) - (k.ArrowLeft ? 1 : 0); this.yaw -= r * dt * 2; }
     const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-    const sp = (k.ShiftLeft || k.ShiftRight ? 5.8 : 3.8) * SPEED * (this.w.g?.d.at.zone === 'out' ? 1.45 : 1) * (this.w.g?.d.at.zone !== 'out' && this.w.g?.d.at.zone !== 'pen' && Math.abs(this.y - this.w.base) > .02 ? .42 : 1), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
+    const sp = (k.ShiftLeft || k.ShiftRight ? 5.8 : 3.8) * SPEED * (this.w.g?.d.at.zone === 'out' ? 1.45 : 1) * (this.w.g?.d.at.zone !== 'out' && !/pen|turret/.test(this.w.g?.d.at.zone) && Math.abs(this.y - this.w.base) > .02 ? .42 : 1), c = Math.cos(this.yaw), n = Math.sin(this.yaw);
     const tx = (s * c - f * n) * sp, tz = (-s * n - f * c) * sp, a = Math.min(1, dt * 11); this.vx += (tx - this.vx) * a; this.vz += (tz - this.vz) * a;
     const N = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vz) * dt / .12)), R = .3, walls = this.w.solids();
     for (let i = 0; i < N; i++) { this.x += this.vx * dt / N; this.z += this.vz * dt / N;

@@ -37,7 +37,7 @@ function shell(b, look, open, H = 4, o = {}) {
       wbox(b, d, u, 1.08, w, .09, .05, look.dado, { line: .8 }); wbox(b, d, u, 0, w, .2, .04, look.dado, { line: .7 }); if (o.sky) wbox(b, d, u, H, w + .1, .12, .42, 0xc9c5b4, { inset: -.36 }); 
       const n = Math.floor(w / .95); if (!o.sky) for (let k = 0; k < n; k++) { const uu = u0 + (k + .5) * w / n; wbox(b, d, uu, .32, w / n - .26, .6, .02, look.dado, { line: .5, jitter: .05 }); } };
     const solid = (u0, u1, a = -.3, c = 0) => { const [x0, z0] = at(d, u0, a), [x1, z1] = at(d, u1, c); b.solids.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); };
-    if (kd === 'none' || kd === 'field') continue; if (!o.sky) wbox(b, d, 0, H - .32, HALF * 2, .12, .06, look.dado, { line: .7 });
+    if (kd === 'none' || kd === 'field' || kd === 'pale') continue; if (!o.sky) wbox(b, d, 0, H - .32, HALF * 2, .12, .06, look.dado, { line: .7 });
     if (kd === 'wall' || kd === 'weak') { seg(-HALF, HALF); solid(-HALF, HALF); continue; }
     if (kd === 'niche') { solid(-HALF, HALF); // a doorway with a room behind it that has no door there: a recess with something in it, or in a garden a trellis, and nobody could take it for a way through
       if (o.sky) { seg(-HALF, HALF); const W = 0xe9e4d2; for (let i = 0; i < 6; i++) wbox(b, d, -.85 + i * .34, .1, .05, 2.75, .05, W, { inset: .06, line: .5 }); for (let i = 0; i < 7; i++) wbox(b, d, 0, .4 + i * .38, 1.95, .05, .04, W, { inset: .1, line: .5 }); for (let i = 0; i < 46; i++) { const [x, z] = at(d, Math.sin(i * 7.3) * (.95 - i * .008), .16); b.blob(x, .12 + i * .06, z, .13 + i * 5 % 4 * .03, i % 9 === 4 ? 0xd96c7c : LEAF[i % 4], { sy: .8, line: .6 }); } continue; }
@@ -104,13 +104,13 @@ function windingStair(b, X) { // round and round a post, up through the ceiling
 
 const xOf = (g, api, cell, R) => ({ g, api, cell, R, H: R.tall || 4 });
 export function buildRoom(X, open) {
-  const b = new Build(), R = ROOMS[X.cell.id], Z = xOf(X.g, X.api, X.cell, R), W = WELL[R.id] || WELL[R.landing], o = { sky: !!R.open, free: !!R.lodge, way: R.way, hole: R.well && W.hole, pit: R.landing && W.hole }; if (W) { Z.keep = R.well ? W.keep : W.over; Z.hole = !!R.well; b.well = R.well ? W.hole : null; } shell(b, R, open, Z.H, o); if (R.street) plate(b, R); if (R.well) { W.low(b, Z); lip(b, W.hole); } else if (W) W.high(b, Z);
-  if (R.id === 'hall') hall(b, Z); else if (R.id === 'stair') windingStair(b, Z); else { if (!R.open && !/bells|ballroom/.test(R.stuff.join()) && R.id !== 'greatstair') hang(b, R, Z.H, R.well ? 3.7 : R.landing ? 2.6 : undefined); furnish(b, Z, open.map(k => k === 'glassexit' ? 'exit' : k === 'niche' ? 'door' : k === 'field' ? 'arch' : k)); }
+  const b = new Build(), R = ROOMS[X.cell.id], Z = xOf(X.g, X.api, X.cell, R), W = WELL[R.id] || WELL[R.landing], o = { sky: !!R.open, free: !!R.lodge, way: R.way, hole: R.well && W.hole, pit: R.landing && W.hole }; if (W) { Z.keep = R.well ? W.keep : W.over; Z.hole = !!R.well; b.well = R.well ? W.hole : null; } if (R.nook) Z.keep = [[1.9, -4.5, 4.5, -1.9]]; shell(b, R, open, Z.H, o); if (R.street) plate(b, R); if (R.well) { W.low(b, Z); lip(b, W.hole); } else if (W) W.high(b, Z);
+  if (R.id === 'hall') hall(b, Z); else if (R.id === 'stair') windingStair(b, Z); else { if (!R.open && !/bells|ballroom/.test(R.stuff.join()) && R.id !== 'greatstair') hang(b, R, Z.H, R.well ? 3.7 : R.landing ? 2.6 : undefined); furnish(b, Z, open.map(k => k === 'glassexit' ? 'exit' : k === 'niche' ? 'door' : k === 'field' ? 'arch' : k === 'pale' ? 'glass' : k)); if (R.nook) nook(b, Z); }
   open.forEach((k, d) => { if (k === 'weak') R.way === 'brick' ? patch(b, d, X) : shut(b, d, Z); else if (k === 'breach' && R.annex && R.way !== 'brick') opened(b, d, Z); });
   if (R.lodge) { b.prism(0, 4.1, 0, 10.4, 2.6, 10.4, 0x6a4a40); b.box(2.6, 5, -2, .9, 2.4, .9, 0x9a7a66); for (const s of [-1, 1]) { b.box(s * 2.9, 1.2, 4.83, 1.2, 1.5, .06, 0x2f474f); b.box(s * 2.9, 1.1, 4.86, 1.5, .1, .16, TRIM); b.box(s * 2.9, 1.2, 4.87, .05, 1.5, .03, TRIM); b.box(s * 2.9, 1.9, 4.87, 1.2, .05, .03, TRIM); } b.box(0, 2.6, 4.95, 2.2, .1, .5, WOOD); }
   b.missed = Z.missed; return b; }
 export const openOf = (R, k = 0, seen = () => true, grow = 'weak') => [0, 1, 2, 3].map(d => { // what's on each wall. `seen` says whether there's house that way, or 'shut' for a neighbour with no door on that side
-  const o = R.out.filter(x => x.d === d).map(x => x.k), n = seen((d + k) % 4); if (R.open && (!n || o.length)) return 'field';
+  const o = R.out.filter(x => x.d === d).map(x => x.k), n = seen((d + k) % 4); if (R.open && (!n || o.length)) return R.out.length ? 'field' : 'pale';
   return R.doors.includes(d) ? (n === 'shut' ? 'niche' : n ? 'door' : 'window') : o.includes('exit') ? (o.includes('glass') ? 'glassexit' : 'exit') : o[0] || (d === R.grow ? grow : 'wall'); });
 const plans = {};
 export function planOf(id, g) { return plans[id] ||= buildRoom({ g, api: {}, cell: { id, k: 0, items: [] } }, openOf(ROOMS[id])).plan.map(([a, b, c, d]) => [a, b, c, d].map(v => Math.max(-4.3, Math.min(4.3, v)))); }
@@ -166,6 +166,35 @@ const KNOCK = ['“It’s open. Mind the %, I’ve only just had it back.”', '
 // ---- the house from outside. One bay to a square of the plan, so they can be counted.
 const PLASTER = 0xd9d3c0, QUOIN = 0xb7b1a0, TOP = 6.4;
 const place = (c, r) => [(c - START.c) * 11, -rowOf(r) * 11];
+// ---- the turrets
+function nook(b, X) { // a door in the stone where a turret comes through the corner of a room
+  const p = 3.39, S = 0xb9b3a2; b.at(p, -p, -PI / 4); for (const s of [-1, 1]) { b.box(s * .63, 0, -.14, .24, 2.12, .5, S, { jitter: .05 }); for (let i = 0; i < 4; i++) b.box(s * .63, .2 + i * .5, .112, .2, .34, .02, S, { jitter: .2, line: .5 }); } b.box(0, 2.12, -.14, 1.5, .3, .5, S); b.box(0, 2.42, -.16, 1.2, .16, .44, S); b.box(0, 2.14, .125, .24, .26, .05, 0xd2ccba); b.box(0, 0, -.1, 1.04, .07, .56, 0x9d9786);
+  b.box(0, .07, -.12, 1.02, 2.06, .1, 0x5d4a38); for (const u of [-.34, 0, .34]) b.box(u, .1, -.06, .3, 1.98, .02, 0x6f573f, { jitter: .1, line: .8 }); for (const y of [.45, 1.65]) b.box(-.08, y, -.04, .84, .09, .025, IRON); b.ring(.36, 1.08, -.03, .07, .014, IRON);
+  b.act(0, 1.15, .05, .7, 'Go up into the turret', () => X.api.turret()); b.home(); b.solids.push([2.95, -4.5, 4.5, -2.95]); }
+export const EYR = 3.1, EY = 7.2; // how wide a turret room is, and how high up
+export function buildEyrie(X, i, a0) { // the little room at the top of a turret. a0 is which way the house lies
+  const { g, api } = X, b = new Build(), up = !!g.s.flags[i], A = EYR, W = 2 * A * Math.tan(PI / 12), T = 2.75, col = [0xe9d8ae, 0xb9c39b, 0xe3b9a2, 0xaec4c8][i], dado = [0x7a5a3c, 0x5b6a4c, 0x7b3a30, 0x35566b][i], look = { type: 'pen', id: 'turret', wall: col, dado, acc: [0xb4472f, 0xd8a83a, 0x3f6f96, 0x3d7a55][i], lamp: 0xffe2b0, floor: ['board', 0xb58a5a] }, F = { ...X, R: look, H: 4 };
+  b.cyl(0, -.12, 0, A + .4, .12, 0xb58a5a, { seg: 24, line: 0 }); for (let k = 0; k < 13; k++) { const z = -A + .25 + k * .5, l = Math.sqrt(Math.max(0, A * A - z * z)); if (l > .3) b.line(-l, .004, z, l, .004, z, .7); }
+  b.cyl(0, .001, 0, 1.75, .014, look.acc, { seg: 28 }); b.cyl(0, .004, 0, 1.45, .018, 0xe6dcc2, { seg: 28 }); b.cyl(0, .008, 0, 1.3, .02, dado, { seg: 28 });
+  const spot = k => { const a = a0 + k * PI / 6, x = Math.cos(a), z = Math.sin(a); return [x, z, Math.atan2(-x, -z)]; };
+  for (let k = 0; k < 12; k++) { const [x, z, ry] = spot(k), win = k > 1 && k < 11 && k % 2 === 0; b.at(x * A, z * A, ry); const lo = win ? .95 : 0;
+    if (win) { b.box(0, 0, -.1, W, .95, .2, col, { line: 0 }); b.box(0, 2.35, -.1, W, T - 2.35, .2, col, { line: 0 }); for (const s of [-1, 1]) { b.box(s * (W / 2 - .12), .95, -.1, .24, 1.4, .2, col, { line: 0 }); b.box(s * (W / 2 - .27), .95, -.08, .08, 1.4, .26, TRIM); } b.box(0, 2.3, -.08, W - .4, .1, .26, TRIM); b.box(0, .9, 0, W - .3, .09, .42, TRIM); b.box(0, 1.04, -.12, .045, 1.26, .05, TRIM, { line: .6 }); b.box(0, 1.6, -.12, W - .6, .045, .05, TRIM, { line: .6 }); }
+    else b.box(0, 0, -.1, W, T, .2, col, { line: 0 });
+    b.box(0, 0, .015, W - .06, .8, .03, dado, { line: .8 }); b.box(0, .8, .025, W - .05, .07, .07, dado); b.box(0, 0, .03, W - .05, .14, .07, dado); b.box(0, T - .14, .02, W - .05, .14, .1, TRIM); b.home(); const q = a0 + (k + .5) * PI / 6, r = A / Math.cos(PI / 12); b.cyl(Math.cos(q) * r, 0, Math.sin(q) * r, .075, T, DARK, { seg: 8 }); }
+  // the inside of the roof
+  b.cyl(0, T + 1.75, 0, A + .28, 3.5, 0xc9ae80, { mid: true, top: .02, seg: 24, open: true, line: 0 }); for (let k = 0; k < 12; k++) { const q = a0 + (k + .5) * PI / 6, c = Math.cos(q), n = Math.sin(q), L = Math.hypot(A, 3.4); b.box(c * A * .5, T + 1.66, n * A * .5, .09, .09, L - .15, DARK, { ry: Math.atan2(-c, -n), rx: -Math.atan2(3.4, A), line: .8 }); }
+  // the mast, up through the roof, and the winch for the flag
+  b.cyl(0, 0, 0, .085, T + 3.3, 0x8a6a48, { seg: 10 }); b.cyl(0, 0, 0, .2, .16, IRON, { seg: 12 }); b.cyl(0, 1.0, 0, .12, .08, IRON, { seg: 12 }); b.solids.push([-.22, -.22, .22, .22]); { const [x, z] = [Math.cos(a0), Math.sin(a0)]; b.at(0, 0, Math.atan2(x, z)); b.box(0, .8, .15, .26, .32, .1, IRON); b.cyl(0, .96, .27, .1, .2, 0x8a6a48, { rx: PI / 2, mid: true, seg: 12 }); b.cyl(0, .96, .38, .13, .03, BRASS, { rx: PI / 2, mid: true, seg: 14 }); b.box(up ? .1 : -.1, .95, .41, .26, .03, .03, BRASS, { rz: up ? .5 : -.4 }); b.cyl(up ? .21 : -.21, up ? 1.02 : 1.0, .47, .022, .12, WOOD, { rx: PI / 2, mid: true, seg: 8 }); for (const s of [-.03, .03]) b.line(s, 1.04, .27, s, up ? T + 3 : 2.12, up ? .1 : .16, 1.4);
+    if (!up) { b.cyl(0, 2.2, .22, .1, .9, look.acc, { rz: PI / 2, mid: true, seg: 12 }); for (const s of [-.3, .3]) b.cyl(s, 2.2, .22, .11, .05, 0xe6dcc2, { rz: PI / 2, mid: true, seg: 12, line: .7 }); b.box(0, 2.16, .12, .1, .08, .2, IRON); } b.home();
+    b.act(x * .3, 1.2, z * .3, .6, () => up ? 'Look up the mast' : 'Wind up the flag', () => api.flag(i)); }
+  // the way down again
+  { const [x, z, ry] = spot(0); b.at(x * 2.3, z * 2.3, ry); b.box(0, 0, 0, 1.12, .03, 1.12, DARK); b.box(0, .03, 0, .98, .035, .98, 0x7d5f3c); for (const u of [-.32, 0, .32]) b.line(u, .068, -.48, u, .068, .48, .8); for (const v of [-.3, .3]) b.box(0, .065, v, .9, .02, .1, IRON, { line: .7 }); b.ring(0, .09, .1, .08, .014, IRON, { rx: PI / 2 }); b.act(0, .2, 0, .75, 'Go down', () => api.leave(), { far: 3.6 }); b.home(); }
+  // and whatever's been brought up here since
+  const put = (n, k, y = 0) => { const [x, z, ry] = spot(k), s = S[n], d = A - .1; b.at(x * d, z * d, ry); s[3](b, F); b.foot(0, s[1] / 2, s[0] * .8, s[1] * .8, 0, true, true); b.home(); };
+  const L = [[['armchair', 5], ['scope', 7], ['chair', 9], ['bookpile', 3]], [['armchair', 7], ['toybox', 5], ['basket', 9], ['plantstand', 3]], [['rocking', 5], ['birdcages', 7], ['urn', 9], ['plantstand', 3]], [['armchair', 7], ['globe', 5], ['lectern', 9], ['bookpile', 3]]][i]; for (const [n, k] of L) put(n, k);
+  { const [n, k] = L[0], [x, z] = spot(k); b.act(x * 2.55, .7, z * 2.55, .55, 'Sit and look out', () => api.sit(i), { far: 3.4 }); }
+  { const [x, z, ry] = spot(11); b.at(x * A, z * A, ry); b.box(0, 0, .28, .62, .84, .42, dado); b.box(0, .84, .27, .72, .05, .5, WOOD); letter(b, 0, .89, .28, .12); b.act(0, .95, .28, .5, 'Read the card', () => api.doc('flagnote')); b.foot(0, .28, .6, .5, 0, true, true); b.home(); }
+  return b; }
 export const TX = place(TOWER.c, TOWER.r), SH = 5, PEN_Y = 20 + SH;
 // the garret: a room too big for its tower, three crooked storeys up, with a quill for a weathervane
 export function buildTower() { const b = new Build(), W = [[0, FL + 4.36 - SH, 6.6, 10.4 - FL - 4.36 + SH, 0, 0xe0ae96], [.12, 10.3, 6, 4.6, .035, 0xe9d8ae], [-.1, 14.8, 5.5, 3.7, -.04, 0xcdbd99]];

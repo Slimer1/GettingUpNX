@@ -163,9 +163,9 @@ conservatory|Conservatory|SW+gn|1|1|tile/0|+ink|ferns palm plantbench ironbench|
 lookout|Lookout|S+gn|0|2|blue/5|+key,+coin|scope table chair|A telescope on the valley.|walk 6
 bayroom|Bay Room|SE+wn|0|1|sage/3|e:steps+2,+coin|sofa armchair rug / landscape|A window seat with someone’s place still marked.
 sunroom|Sun Room|SW+gn|0|1|straw/0|e:steps+3|ironbench palm palm rug|You only meant to sit for a minute.
-gardenroom|Garden Room|SE+xn|0|1|sage/5|+coin|gardenpots boots ironbench|There’s a door to the grounds.
+gardenroom|Garden Room|SE+gn|0|1|sage/5|+coin|gardenpots boots ironbench|There was a door here once. Somebody preferred the view.
 bootroom|Boot Room|SW+xn|0|1|slate/5|+spade|boots coats bench|A row of boots, and the way out.
-veranda|Veranda|SEW+an|1|1|tile/5|+food|ironbench rocking rocking gardenpots|Two rocking chairs, one still going.
+veranda|Veranda|SEW+gn|1|1|tile/5|+food|ironbench rocking rocking gardenpots|Two rocking chairs, one still going.
 terrace|Terrace|S+an|0|2|court|+coin*2,open|teatables gardenpots gardenpots|Steps down to the grass.
 porch|Side Porch|NS+ae|0|1|white/5||coats bench umbrella|In one side and out the other.
 stable|Stable|S+an|0|2|barn/5|+key,+food|stalls hay saddles|The horse has views on you.
@@ -176,7 +176,7 @@ turret|Turret Room|S+gn+ge|1|3|ink/2|+card,e:steps+3|armchair bigscope rug|You c
 musicterrace|Bandstand|S+an|1|3|court|e:steps+3,+coin*2,open|bandstand ironbench ironbench|The band’s on a break. It has been for some time.
 gatehouse|Gatehouse|S+xn|0|2|stone/4|+key*2|keyrack desk lantern|Keys to gates nobody’s built.
 solarium|Solarium|S+gn+ge|1|2|white/0|e:steps+9|ironbench palm palm palm|Everything in it has turned to face the glass. So have you.
-potager|Glasshouse|SW+gn+xw|1|2|tile/0|+food,+ink|plantbench plantbench ferns|Tomatoes in February.
+potager|Glasshouse|SW+gn+gw|1|2|tile/0|+food,+ink|plantbench plantbench ferns|Tomatoes in February.
 #fine
 parlour|Parlour|SEW|0|1|rose/3|+coin*2|sofa armchair rug / portrait|The good chairs.
 drawingroom|Drawing Room|NSE|1|1|sage/6|+ink,+coin|sofa sofa piano rug / landscape portrait|Where people withdraw to.
@@ -260,7 +260,7 @@ const PARSE = (src, lodge) => { let type, out = []; for (const line of src.trim(
   if (home) { const [s, n] = home.split(' '); r.street = s; r.no = +n; } out.push(r); } return out; };
 const special = (id, name, doors, pal, blurb, extra) => { const p = P[pal]; return { id, name, type: 'fine', doors, out: [], ink: 0, rar: 0, wall: p[0], dado: p[1], floor: [p[2], p[3]], lamp: p[4], acc: p[5], pat: 0, items: [], fx: [], flags: [], stuff: [], art: [], blurb, ...extra }; };
 // Cut from the deck, but still built if an older save has one on its plan.
-export const RETIRED = new Set('arcade lowpassage colonnade redcarpet smallroom sickroom napping larder smokehouse herbroom cobbler carpenter writing archive records draper kiosk corner solarium gym trophy harlequin lumber bailiff'.split(' '));
+export const RETIRED = new Set('arcade lowpassage colonnade redcarpet smallroom sickroom napping larder smokehouse herbroom cobbler carpenter writing archive records draper kiosk gym trophy harlequin lumber bailiff'.split(' '));
 const EVERY = PARSE(LIST);
 // What's lying about in a room is luck, except where the room is about the thing. A room that used to be sure of something is likelier to have something.
 const SURE = new Set('inkstore vault bank gatehouse dungeon pantry bakery orchardcourt lodgeink lodgetrade'.split(' '));
@@ -274,6 +274,9 @@ for (const r of EVERY) { r.well = STAIRS[r.id] ? r.id : undefined; r.low = !!(r.
 // no two gardens are laid out alike: what's underfoot, and what the walls round it are made of
 const GROUND = { courtyard: ['flag', 0xa5a798, 0xb8b38a], herbgarden: ['brick', 0xb06a4c, 0xa8705a], rosegarden: ['gravel', 0xd8c79a, 0xc99a86], orchardcourt: ['grass', 0x7f9a52, 0xa8705a], topiary: ['check', 0xd9d4c2, 0x8fa07c], beeyard: ['grass', 0x93a85c, 0xcdbb8c], sculpture: ['marble', 0xdedbd0, 0xc4c8c4], vegetable: ['dirt', 0x8d6a48, 0xb58a5e], cloistergarth: ['flag', 0xb4ae98, 0xc9c2a8], aviary: ['gravel', 0xcfc4a4, 0x7f9c94], sundial: ['gravel', 0xdccfa8, 0xd0b27a], swing: ['grass', 0x7fae5a, 0xd9cfae], croquet: ['mown', 0x7fb055, 0xe2d8b8], henyard: ['dirt', 0xb39a68, 0x9a6a50], archery: ['mown', 0x8aa858, 0x8a8f80], pumpkins: ['dirt', 0x7d5c40, 0xa5734e], rockery: ['gravel', 0xc3c2b4, 0x94988c], bonfire: ['dirt', 0x9a8c70, 0x868377], terrace: ['brick', 0xc08a62, 0xe0d3ac], musicterrace: ['check', 0xe4dcc4, 0xc7a58c] };
 for (const r of EVERY) if (GROUND[r.id]) { const [k, f, w] = GROUND[r.id]; r.floor = [k, f]; r.wall = w; }
+for (const r of EVERY) r.leads = r.out.some(o => /exit|arch/.test(o.k)); // the few that let you out
+for (const r of EVERY) r.nook = /^(corner|solarium|turret)$/.test(r.id); // rooms for the corners of the house, with a door through into the turret there
+export const cornerOf = (c, r) => [[WEST, 0], [EAST, 0], [EAST, ROWS - 1], [WEST, ROWS - 1]].findIndex(p => p[0] === c && p[1] === r); // which turret stands on this square, if any
 export const DECK = EVERY.filter(r => !RETIRED.has(r.id)), LODGES = PARSE(LODGE, true);
 export const ROOMS = Object.fromEntries([...EVERY, ...LODGES, ...PARSE(ANNEX),
   special('hall', 'Entrance Hall', [0, 1, 3], 'straw', 'Where you come in.', { out: [{ k: 'exit', d: 2 }], tall: 5.8, pat: 6, wall: 0xd9cba6, dado: 0x5b3b2a, floor: ['marble', 0xd8d5c8] }),
@@ -288,7 +291,7 @@ export const amt = (t, n) => ITEMS[t] ? ITEMS[t][1] : t === 'ink' ? `${n} ink` :
 export function effectText(r) { // written from the same data the rules use, so a card can't lie
   const o = [], c = {}; for (const i of r.items) c[i.t] = (c[i.t] || 0) + i.n; const has = Object.entries(c).map(([t, n]) => amt(t, n)); if (r.sure && has.length) o.push(`Holds ${has.join(', ')}.`);
   for (const f of r.fx) { const g = `${f.n > 0 ? 'gain' : 'lose'} ${amt(f.t, Math.abs(f.n))}`; o.push(f.per ? `First visit: ${g} for each ${TYPES[f.per].toLowerCase()} room today.` : f.on === 'd' ? `When drawn, ${g}.` : f.on === 'e' ? `First visit: ${g}.` : `Every visit: ${g}.`); }
-  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); else if (r.open) o.push('Open to the grounds, if it’s on an outside wall.'); if (r.id === 'stair') o.push('Leads to the garret.'); if (r.well) o.push('Goes up to the second floor.'); return o.join(' '); }
+  for (const p of r.flags) o.push(RULES[p]); if (r.shop) o.push('Something for sale.'); if (r.term) o.push('Has a terminal.'); if (r.out.some(x => /exit|arch/.test(x.k))) o.push('Opens on the grounds.'); if (r.nook) o.push('A door into the turret.'); if (r.id === 'stair') o.push('Leads to the garret.'); if (r.well) o.push('Goes up to the second floor.'); return o.join(' '); }
 
 // Permanent improvements, bought at a terminal with punch cards. [id, name, what it does, cost per level]
 export const UPGRADES = [
@@ -472,6 +475,22 @@ I bricked up the cooks and the glass cases, and then I was out of brick. The sle
 After that he wanted them clever. A backdrop for the players, and I have lost the handle. A doll’s house front, clockwork. Two bookcases. Two hearths, one that wants lighting and one that wants manners. The great cask, with one tap that isn’t for show. And a man in a frame who takes money.
 
 I have told him nobody will find the half of them. He says that is not the same as nobody looking.` },
+  flagnote: { title: 'Card in a turret', where: 'The turrets', body:
+`TO CLOSE A SURVEY
+
+One flag at each corner of the work, so that whoever is standing at the far end of the valley can see that all four corners hold.
+
+Raise them in any order. They stay up.
+
+Under that, in seven different hands:
+
+Not yet.
+Not yet.
+Not this year.
+No.
+I went up and looked at it for a while.
+Not by me.
+It’s such a good flag, too.` },
   gatenote: { title: 'Plate on the lodge gate', where: 'The grounds', body:
 `FOUR NUMBERS, IN THIS ORDER.
 
@@ -563,6 +582,7 @@ export const LOOSE = [
   { when: s => s.statues && !s.docs.plinthnote, done: () => false, text: 'A drawer has come out of the plinth of a statue. What’s in it?' },
   { when: s => s.docs.plinthnote || s.sawPosts || Object.keys(s.posts || {}).length, done: s => Object.keys(s.posts).length === 4, text: 'Rows of coloured stone posts in a gap in the north wall of the east garden. As many doors of that colour in the house, on one day, sends a row down.' },
   { when: s => Object.keys(s.posts || {}).length === 4, done: s => s.crossed, text: 'All the stone posts are down. What were they keeping people out of?' },
+  { when: s => s.docs.flagnote || Object.keys(s.flags || {}).length, done: s => Object.keys(s.flags || {}).length === 4, text: 'Four turrets, and a flag rolled up in each. Which corner rooms have a door into them?' },
   { when: s => s.docs.gatenote, done: s => s.lodge, text: 'The lodge gate wants four numbers: chimneys, stones, yews, benches.' },
   { when: s => s.docs.register, done: s => s.great, text: 'Eight lines in the register. Seven tallies, and one name nobody left.' },
   { when: s => s.great, done: s => s.home, text: 'Some windows in Carrow are lit and some are dark.' },
