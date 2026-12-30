@@ -68,7 +68,7 @@ func _draw() -> void:
 						draw_circle(o[1][0], o[3] / 2, o[2])
 						draw_circle(o[1][-1], o[3] / 2, o[2])
 			"t": # str x y size colour align baseline italic weight turn max
-				var f := font("bold" if o[9] == 1 else "mono" if o[9] == 2 else "italic" if o[8] else "text")
+				var f := font("hand" if o[9] == 3 else "bold" if o[9] == 1 else "mono" if o[9] == 2 else "italic" if o[8] else "text")
 				var z := 64
 				var s: float = o[4] / z
 				var w := f.get_string_size(o[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z).x

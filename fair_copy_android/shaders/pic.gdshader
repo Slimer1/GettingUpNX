@@ -8,4 +8,4 @@ void fragment() {
 #ifdef PORTS
 	if (shut_out(vW, CAMERA_POSITION_WORLD)) discard;
 #endif
-	vec4 t = texture(tex, UV); if (t.a < .3) discard; float w = reveal > 50. ? 1. : 1. - smoothstep(-.2, .2, distance(vW, origin) - reveal * 17. + 3.); vec3 c = mix(vec3(.80, .79, .72), t.rgb, w); ALBEDO = c; ROUGHNESS = .7; EMISSION = c * (amb + glow * w); }
+	vec4 t = texture(tex, UV); if (t.a < .3) discard; float w = reveal > 50. ? 1. : 1. - smoothstep(-.2, .2, distance(vW, origin) - reveal * 17. + 3.); vec2 g = UV * vec2(textureSize(tex, 0)); float gr = fract(sin(dot(floor(g * .8), vec2(12.99, 78.23))) * 43758.5); vec3 c = mix(vec3(.80, .79, .72), t.rgb * (.95 + .08 * gr), w); ALBEDO = c; ROUGHNESS = .7; EMISSION = c * (amb + glow * w); }

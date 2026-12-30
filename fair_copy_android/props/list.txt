@@ -96,7 +96,8 @@ skull H/**/skull.gltf
 shrine H/**/shrine.gltf as=*:S
 fence N/tiny-treats/fence.glb as=orange:W
 books N/tiny-treats/book-stack.glb as=orange:a,blue:b,pink:W,purple:W
-bookset N/kaykit-furniture/book-set.glb
+bookset N/kaykit-furniture/book-set.glb as=orange:a,red:a,brown:a,yellow:b,tan:b,blue:W
+wardrobe N/kenney-furniture/wardrobe.glb as=tan:W,brown:W,orange:W,white:B,grey:B
 teddy N/tiny-treats/teddy-bear.glb as=brown:raw
 flowers N/tiny-treats/flower-vase.glb as=blue:a,teal:a,white:b,grey:b
 potplant N/tiny-treats/pothos.glb as=green:L,grey:b,white:b,brown:raw,yellow:L
@@ -119,7 +120,7 @@ mirror N/tiny-treats/picture.glb as=orange:W,blue:raw
 radio N/*/radio.glb as=tan:W,brown:W
 coatstand N/*/coat-stand.glb as=*:W
 bin N/tiny-treats/outdoor-bin.glb as=blue:raw
-curtain N/tiny-treats/curtain.glb as=white:a,pink:a,tan:a,grey:a,orange:B
+drape N/tiny-treats/curtain.glb as=white:a,pink:a,tan:a,grey:a drop=brown,orange,blue edge=50
 radiator N/tiny-treats/radiator.glb as=blue:raw
 pumpkin H/**/pumpkin_orange.gltf
 torso H/**/post_lantern.gltf
