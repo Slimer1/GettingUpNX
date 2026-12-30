@@ -1,5 +1,10 @@
 .godot/
 build/
 data/
+sound/
 *.import
+*.uid
 *.keystore
+addon/linux/
+addon/arm64/
+addon/arm32/

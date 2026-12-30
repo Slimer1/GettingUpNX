@@ -1,4 +1,0 @@
-shader_type sky;
-uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-void sky() { vec3 d = EYEDIR; float y = max(d.y, 0.); vec3 c = mix(vec3(.80, .86, .84), vec3(.16, .40, .62), pow(smoothstep(0., .8, y), .7)); vec2 q = d.xz / (.18 + y); float a = texture(noise_tex, q * .06 + TIME * .0008).r * .65 + texture(noise_tex, q * .17 + TIME * .001).g * .35, b = texture(noise_tex, q * .06 + TIME * .0008 + LIGHT0_DIRECTION.xz * .02).r;
-	float m = smoothstep(.5, .72, a) * smoothstep(.03, .22, d.y); c = mix(c, mix(vec3(.98, .95, .88), vec3(.62, .70, .78), clamp((b - .45) * 2.2, 0., 1.)), m * .85); float s = max(dot(d, LIGHT0_DIRECTION), 0.); c += vec3(1., .82, .5) * (pow(s, 24.) * .16 + smoothstep(.9993, .9997, s) * 6.); COLOR = d.y < 0. ? mix(vec3(.80, .86, .84), vec3(.35, .42, .3), smoothstep(0., -.2, d.y)) : c; }

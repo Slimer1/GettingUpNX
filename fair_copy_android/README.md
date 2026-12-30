@@ -1,9 +1,12 @@
-# Fair Copy for Android (preview)
+# Fair Copy for Android
 
-Godot 4.4.1 version of the browser game in `../fair_copy`. So far it is a place to walk about in: eleven rooms on two floors, and the grounds.
+The whole of the browser game in `../fair_copy`, on Godot 4.4.1. The game's own code runs unchanged inside a JavaScript engine in the app, and Godot does everything you see, hear and touch.
 
-- `tools/bake.mjs` takes the rooms out of the browser game and writes `data/` (not kept in git): `node tools/bake.mjs`
-- `main.gd` builds the house from `data/`, lights it, and does the walking and touch controls
-- `*.gdshader` hold the look: materials and wallpaper, pen lines, pictures, grass, sky
-- Export: `godot --headless --path . --export-debug Android build/fair-copy.apk`, with the Android SDK, a JDK and a debug keystore set in Godot's editor settings
-- Checks: `godot --headless --path . -- --shots=list.json`, where the list holds `walk`, `thumbs` or picture entries (see `take()` in `main.gd`)
+- `js/` stands in for a web page: it listens to the game and passes on what there is to draw, say and play. `node tools/bundle.mjs` packs it with the game into `data/game.js`, in older JavaScript, which is all the phone's engine reads
+- `native/` is the plugin that holds JavaScriptCore; `native/build.sh` says what it needs and puts the results in `addon/` (libraries aren't kept in git)
+- `main.gd` builds the scene from what the game says, and does the light, sky, grass, sound, saving and touch
+- `looks.gd` is where rooms get their character: wallpaper, floor, colour of light, what drifts in the air, and the sky for each day. `fx.gd` puts it up
+- `ui.gd` and `paint.gd` are the menus and the drawn pictures; `shaders/` is the look
+- `node tools/bake.mjs` writes the lawns and every sound effect (`data/`, `sound/`, not kept in git)
+- Export: `godot --headless --path . --export-debug Android build/fair-copy.apk`, with the Android SDK, a JDK and a debug keystore set in Godot's editor settings. 64-bit phones only
+- Checks: `godot --headless --path . -- --test=list.json` plays a list of steps; `test/drive.gd` says what they can be

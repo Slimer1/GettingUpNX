@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "js_init"
+compatibility_minimum = "4.4"
+[libraries]
+linux.x86_64 = "res://addon/linux/libjs.so"
+android.arm64 = "res://addon/arm64/libjs.so"
+[dependencies]
+android.arm64 = { "res://addon/arm64/libjsc.so" : "" }
