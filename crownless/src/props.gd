@@ -11,7 +11,18 @@ static func mat(kind := "") -> ShaderMaterial:
 	if kind == "snow": m.set_shader_parameter("snow", .9)
 	if kind == "red": m.set_shader_parameter("tint", Color(1.0,.80,.70))
 	if kind == "tree_red": m.set_shader_parameter("wind", .045); m.set_shader_parameter("autumn", .9)
+	var leaf: Dictionary = {"tree_moor":Color(.62,.36,.70),"tree_slate":Color(.22,.27,.24),"tree_fen":Color(.12,.62,.50)}
+	if leaf.has(kind): m.set_shader_parameter("wind", .045); m.set_shader_parameter("leaf", leaf[kind]); m.set_shader_parameter("leaf_k", 1.0)
+	if kind == "slate": m.set_shader_parameter("tint", Color(.55,.55,.62))
 	mats[kind] = m; return m
+## Buildings of a realm, or your own: four colours are modelled, any other is painted over the blue set.
+static func realm_pal(f: String) -> String: return "blue" if f == "player" or Db.FACTIONS[f].pal == "" else Db.FACTIONS[f].pal
+static func realm_mat(f: String, snowy: bool) -> ShaderMaterial:
+	if f != "player" and Db.FACTIONS[f].pal != "": return mat("snow" if snowy else "")
+	var c: Color = Game.banner if f == "player" else Db.FACTIONS[f].color; var key := "roof%s%s" % [c.to_html(), snowy]
+	if not mats.has(key):
+		var m: ShaderMaterial = mat("snow" if snowy else "").duplicate(); m.set_shader_parameter("roof", c); m.set_shader_parameter("roof_k", 1.0); mats[key] = m
+	return mats[key]
 static func mesh(n: String) -> ArrayMesh: return Db.lib.props[n]
 static func one(n: String, p: Vector3, rot := 0.0, s := 1.0, kind := "") -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = mesh(n); m.material_override = mat(kind); m.position = p; m.rotation.y = rot; m.scale = Vector3.ONE*s; return m

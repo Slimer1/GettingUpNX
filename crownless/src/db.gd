@@ -29,15 +29,8 @@ const SKILLS := {
 }
 const COMBAT_IDS := ["onehand","twohand","polearm","marksman","shield","evasion","light","heavy","strength","toughness","agility","fire","frost","storm","restoration"]
 
-const FACTIONS := {
-	"vale": {"name":"Valemark", "adj":"Vale", "color":Color(.16,.36,.78), "pal":"blue", "style":["iron","leather"], "desc":"Your father's crown. Sworn shields and long memories."},
-	"sun": {"name":"Sunmere League", "adj":"Sunmere", "color":Color(.93,.66,.14), "pal":"yellow", "style":["studded","iron"], "desc":"Merchant princes of the southern coast. Everything has a price, including peace."},
-	"sylv": {"name":"Sylvane", "adj":"Sylvane", "color":Color(.12,.55,.30), "pal":"green", "style":["leather","fur"], "desc":"The free holds of the western wood. Slow to trust, slower to forget."},
-	"korr": {"name":"Korrath Dominion", "adj":"Korrath", "color":Color(.76,.14,.16), "pal":"red", "style":["fur","iron"], "desc":"Hill warlords who broke Valemark's army at the Red Pass six years ago."},
-	"bandit": {"name":"Outlaws", "adj":"Outlaw", "color":Color(.36,.29,.24), "pal":"", "style":["cloth","leather"], "desc":"Hungry men with nothing left to lose."},
-	"hollow": {"name":"The Hollow", "adj":"Hollow", "color":Color(.42,.24,.62), "pal":"", "style":[], "desc":"The dead of the Red Pass, walking."},
-	"player": {"name":"Your company", "adj":"Your", "color":Color(.16,.36,.78), "pal":"blue", "style":["leather"], "desc":""},
-}
+const REALMS := Factions.REALMS
+const FACTIONS := Factions.ALL
 
 const M_IRON := Color(.60,.62,.66); const M_STEEL := Color(.86,.91,1.0); const M_BLACK := Color(.20,.21,.27); const M_GOLD := Color(1.0,.76,.30); const M_RUST := Color(.52,.38,.30)
 ## material: [display, part source, armour value, weight, tier, price, metal tint, leather tint]
@@ -241,10 +234,15 @@ const ARCH := {
 	"spear": {"skills":["polearm","evasion"],"title":["Levy","Spearman","Pikeman","Halberdier","Champion"]},
 	"xbow": {"skills":["marksman","agility"],"title":["Poacher","Crossbowman","Marksman","Sharpshooter","Deadeye"]},
 	"rogue": {"skills":["onehand","evasion"],"title":["Cutpurse","Skirmisher","Duelist","Bladedancer","Shadow"]},
-	"fire": {"skills":["fire"],"title":["Hedge Mage","Ember Adept","Battlemage","Pyromancer","Archmage"]},
-	"frost": {"skills":["frost"],"title":["Hedge Mage","Rime Adept","Battlemage","Cryomancer","Archmage"]},
-	"storm": {"skills":["storm"],"title":["Hedge Mage","Storm Adept","Battlemage","Stormcaller","Archmage"]},
-	"heal": {"skills":["restoration"],"title":["Acolyte","Mender","Chaplain","Lifebinder","Saint"]},
+	"mage": {"skills":["fire","frost","storm","restoration"],"title":["Hedge Mage","Adept","Battlemage","Magister","Archmage"]},
+}
+## A mage can learn every one of these. The wand or staff in hand decides which is cast, and only casting it teaches it.
+## Any of these ids can be asked of make_unit in place of "mage", for one who starts in that element.
+const ELEM := {
+	"fire": {"name":"fire","skill":"fire","title":["Hedge Mage","Ember Adept","Battlemage","Pyromancer","Archmage"]},
+	"frost": {"name":"frost","skill":"frost","title":["Hedge Mage","Rime Adept","Battlemage","Cryomancer","Archmage"]},
+	"storm": {"name":"storm","skill":"storm","title":["Hedge Mage","Storm Adept","Battlemage","Stormcaller","Archmage"]},
+	"heal": {"name":"healing","skill":"restoration","title":["Acolyte","Mender","Chaplain","Lifebinder","Saint"]},
 }
 ## What each class may wear. Weapons go by skill, armour by weight: robe, light or heavy.
 const CLASSES := {
@@ -253,12 +251,9 @@ const CLASSES := {
 	"spear": {"name":"Lancer","icon":"spears","col":Color(.20,.56,.52),"wpn":"polearm","armour":["light","heavy"],"desc":"Spears and halberds, any mail or plate"},
 	"xbow": {"name":"Ranger","icon":"crossbow","col":Color(.26,.55,.24),"wpn":"marksman","armour":["light"],"desc":"Crossbows and light armour"},
 	"rogue": {"name":"Duelist","icon":"daggers","col":Color(.45,.36,.50),"wpn":"onehand","armour":["light"],"desc":"Swords and daggers, light armour, no shield"},
-	"fire": {"name":"Pyromancer","icon":"fire-ray","col":Color(.88,.42,.12),"wpn":"fire","armour":["robe"],"desc":"Fire wands and staves, tomes and robes"},
-	"frost": {"name":"Cryomancer","icon":"ice-bolt","col":Color(.22,.60,.82),"wpn":"frost","armour":["robe"],"desc":"Frost wands and staves, tomes and robes"},
-	"storm": {"name":"Stormcaller","icon":"lightning-arc","col":Color(.52,.36,.78),"wpn":"storm","armour":["robe"],"desc":"Storm wands and staves, tomes and robes"},
-	"heal": {"name":"Healer","icon":"healing","col":Color(.78,.60,.16),"wpn":"restoration","armour":["robe"],"desc":"Healing wands and staves, tomes and robes"},
+	"mage": {"name":"Mage","icon":"wizard","col":Color(.52,.36,.78),"wpn":"","armour":["robe"],"desc":"Any wand or staff, tomes and robes. Learns whichever element the weapon casts"},
 }
-const HEIR_CLASS := {"soldier":"sword","hunter":"xbow","scholar":"fire","courtier":"rogue"}
+const HEIR_CLASS := {"soldier":"sword","hunter":"xbow","scholar":"mage","courtier":"rogue"}
 const STORY_ITEMS := ["oathkeeper","kingsbane","crown_head"]
 
 func can_use(arch: String, id: String) -> bool:
@@ -266,7 +261,7 @@ func can_use(arch: String, id: String) -> bool:
 	match d.kind:
 		"weapon":
 			if arch == "rogue": return d.skill == "onehand" and d.part in ["w_dagger","w_sword_1handed","w_skeleton_blade"]
-			return d.skill == c.wpn
+			return d.type in ["fire","frost","storm","heal","shadow"] and d.ranged if caster else d.skill == c.wpn
 		"shield": return caster if id == "tome" else arch == "sword"
 		"cape":
 			if id == "magecape": return caster
@@ -278,11 +273,11 @@ func users_text(id: String) -> String:
 	return "Any class" if u.size() == CLASSES.size() else ", ".join(u.map(func(a): return CLASSES[a].name))
 
 ## The finest things made for a class, all Legendary. Story relics are not for sale or issue.
-func best_kit(arch: String) -> Dictionary:
+func best_kit(arch: String, el := "fire") -> Dictionary:
 	var o := {}
 	for id in items:
 		var d: Dictionary = items[id]; var it := {"id":id,"q":4,"royal":true}
-		if id in STORY_ITEMS or not can_use(arch, id): continue
+		if id in STORY_ITEMS or not can_use(arch, id) or (arch == "mage" and d.kind == "weapon" and d.skill != ELEM[el].skill): continue
 		if not o.has(d.slot) or d.tier*1e5 + d.price > items[o[d.slot].id].tier*1e5 + items[o[d.slot].id].price: o[d.slot] = it
 	if items[o.main.id].hands == 2: o.erase("off")
 	return o
@@ -297,38 +292,52 @@ const ARCH_WPN := {
 	"storm": [["wand_spark"],["wand_spark"],["staff_storm"],["staff_storm"],["staff_storm"]],
 	"heal": [["wand_mercy"],["wand_mercy"],["staff_dawn"],["staff_dawn"],["staff_dawn"]],
 }
+## The element a mage is casting, or knows best when empty-handed.
+func element(h: Hero) -> String:
+	var b := "fire"
+	for e in ELEM:
+		if h.equip.has("main") and items[h.equip.main.id].skill == ELEM[e].skill: return e
+		if h.sk(ELEM[e].skill) > h.sk(ELEM[b].skill): b = e
+	return b
+## The skills a soldier leans on, best first.
+func main_skills(h: Hero) -> Array: return [ELEM[element(h)].skill] if h.arch == "mage" else ARCH[h.arch].skills
+func class_text(h: Hero) -> String: return "Mage of %s" % ELEM[element(h)].name if h.arch == "mage" else CLASSES[h.arch].name
+func first_arms(h: Hero) -> String: return ARCH_WPN[element(h) if h.arch == "mage" else h.arch][0][0]
 const ARCH_OFF := {"sword":["buckler","roundshield","heater","tower","spiked"]}
 
 ## Build a soldier. tier 1..5.
 func make_unit(fac: String, arch: String, tier: int) -> Hero:
-	var h := Hero.new()
+	var h := Hero.new(); var el := arch
+	if arch == "mage": el = ELEM.keys().pick_random()
+	elif ELEM.has(arch): arch = "mage"
 	h.fac = fac; h.arch = arch
 	h.female = randf() < .45
 	h.name = rand_name(h.female)
 	h.head = (["Rogue_Head","Mage_Head"] if h.female else ["Knight_Head","Barbarian_Head","Knight_Head","Mage_Head"]).pick_random()
 	h.skin = randi() % SKIN.size(); h.hair = randi() % HAIR.size()
-	h.title = ARCH[arch].title[tier-1]
+	h.title = (ELEM[el] if arch == "mage" else ARCH[arch]).title[tier-1]
 	var base := 4.0 + (tier-1) * 14.0
 	for s in COMBAT_IDS: h.skills[s] = maxf(1.0, base*.38 + randf_range(-2, 3))
 	for s in ["strength","toughness","agility","evasion","light","heavy"]: h.skills[s] = maxf(1.0, base*.75 + randf_range(-3, 4))
-	for s in ARCH[arch].skills: h.skills[s] = maxf(3.0, base + randf_range(0, 9))
+	for s in ([ELEM[el].skill] if arch == "mage" else ARCH[arch].skills): h.skills[s] = maxf(3.0, base + randf_range(0, 9))
 	for s in ["leadership","tactics","medicine","scouting","barter"]: h.skills[s] = randf_range(1, 6)
 	if fac == "hollow": _dress_hollow(h, arch, tier)
-	else: _dress(h, fac, arch, tier)
+	else: _dress(h, fac, arch, tier, el)
 	h.hp = h.max_hp()
 	return h
 
 func _q(tier: int) -> int: return 0 if randf() < .35 - tier*.05 else 1
 
-func _dress(h: Hero, fac: String, arch: String, tier: int):
-	h.equip["main"] = {"id":ARCH_WPN[arch][tier-1].pick_random(),"q":_q(tier)}
+func _dress(h: Hero, fac: String, arch: String, tier: int, el: String):
+	h.equip["main"] = {"id":ARCH_WPN[el][tier-1].pick_random(),"q":_q(tier)}
 	if ARCH_OFF.has(arch) and randf() < .55 + tier*.12 and item(h.equip.main.id).hands == 1:
-		h.equip["off"] = {"id":ARCH_OFF[arch][tier-1] if fac != "korr" or tier > 2 else "hillshield","q":_q(tier)}
-	var caster: bool = arch in ["fire","frost","storm","heal"]
+		h.equip["off"] = {"id":ARCH_OFF[arch][tier-1] if not fac in ["korr","isen"] or tier > 2 else "hillshield","q":_q(tier)}
+	var caster := arch == "mage"
 	var mats: Array = [["cloth"],["leather"],["studded","iron"],["steel"],["black"]][tier-1]
 	if caster: mats = ["robe"] if tier < 4 else ["arch"]
 	elif arch in ["xbow","rogue"]: mats = [["cloth"],["leather"],["studded"],["studded"],["studded"]][tier-1]
-	elif fac == "korr" and tier <= 2: mats = ["fur"]
+	elif fac in ["korr","isen"] and tier <= 2: mats = ["fur"]
+	elif fac == "drak" and tier == 2: mats = ["iron"]
 	elif fac == "sylv" and tier == 2: mats = ["leather","fur"]
 	elif tier == 2 and FACTIONS[fac].style.has("iron") and arch == "sword": mats = ["leather","iron"]
 	var full := .35 + tier*.16
@@ -336,10 +345,10 @@ func _dress(h: Hero, fac: String, arch: String, tier: int):
 	for s in ["legs","arms","head"]:
 		if randf() < full: h.equip[s] = {"id":mats.pick_random()+"_"+s,"q":_q(tier)}
 	if fac == "korr" and tier >= 3 and arch == "great": h.equip["head"] = {"id":"horned_head","q":1}
-	if tier >= 3 and randf() < .5: h.equip["cape"] = {"id":"magecape" if caster and tier >= 4 else "furcape" if fac == "korr" else "warcape" if arch in ["sword","great","spear"] else "cape","q":1}
+	if tier >= 3 and randf() < .5: h.equip["cape"] = {"id":"magecape" if caster and tier >= 4 else "furcape" if fac in ["korr","isen"] else "warcape" if arch in ["sword","great","spear"] else "cape","q":1}
 
 func _dress_hollow(h: Hero, arch: String, tier: int):
-	h.kind = ["minion","rogue","warrior","warrior","warrior"][tier-1] if not arch in ["fire","frost","storm","heal"] else "mage"
+	h.kind = ["minion","rogue","warrior","warrior","warrior"][tier-1] if arch != "mage" else "mage"
 	h.name = ["Risen","Hollow","Barrow","Gravebound"].pick_random() + " " + {"minion":"Thrall","rogue":"Stalker","warrior":"Guard","mage":"Caller"}[h.kind]
 	h.title = h.name; h.female = false
 	if h.kind == "mage": h.equip["main"] = {"id":"staff_bone" if tier >= 4 else "wand_rime","q":1}
@@ -351,14 +360,11 @@ func _dress_hollow(h: Hero, arch: String, tier: int):
 
 ## Compose a warband: roughly `n` soldiers whose tiers centre on `tier`.
 func make_band(fac: String, n: int, tier: float) -> Array:
-	var mix := {
-		"bandit":["great","rogue","xbow","sword","spear","sword"], "vale":["sword","sword","spear","xbow","sword","heal","great"],
-		"sun":["xbow","spear","rogue","xbow","storm","sword"], "sylv":["xbow","xbow","rogue","great","heal","frost","spear"],
-		"korr":["great","great","sword","spear","fire","xbow"], "hollow":["sword","sword","sword","xbow","frost","sword"]}
+	var mix: Array = FACTIONS[fac].band; var every: int = FACTIONS[fac].get("mages", 3)
 	var o := []
 	for i in n:
 		var t := clampi(roundi(tier + randfn(0, .55)), 1, 5)
-		var a: String = mix[fac][(i + randi()%2) % mix[fac].size()]
-		if a in ["fire","frost","storm","heal"] and i % 3: a = mix[fac][0]
+		var a: String = mix[(i + randi()%2) % mix.size()]
+		if (a == "mage" or ELEM.has(a)) and i % every: a = mix[0]
 		o.append(make_unit(fac, a, t))
 	return o

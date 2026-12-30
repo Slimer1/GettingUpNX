@@ -14,7 +14,7 @@ var gold := 200; var food := 30.0; var renown := 0; var morale := 70.0
 var time := 8.0                # hours since the campaign began
 var pos := Vector2(-113, 118)
 var banner := Color(.16,.36,.78)
-var rel := {"vale":30,"sun":0,"sylv":0,"korr":-20}
+var rel := {}
 var wars: Array = []
 var towns := {}
 var parties: Array = []
@@ -40,6 +40,15 @@ func save_settings():
 const BACKGROUNDS := {
 	"soldier":{"onehand":14,"shield":10,"toughness":10,"tactics":8},"hunter":{"marksman":15,"agility":12,"scouting":12,"light":8},
 	"scholar":{"fire":13,"restoration":10,"medicine":10,"tactics":6},"courtier":{"leadership":14,"barter":14,"onehand":8,"evasion":8}}
+func _first_rel() -> Dictionary:
+	var o := {}
+	for f in Db.REALMS: o[f] = Db.FACTIONS[f].rel
+	return o
+## A mage heir carries the finest staff of every other element too, and may take up any of them.
+func _heir_staves():
+	if me.arch != "mage" or flags.has("staves"): return
+	flags.staves = true
+	for e in ["frost","storm","heal"]: inv.append(Db.best_kit("mage", e).main)
 func new_game(h: Hero, col: Color, back: String):
 	banner = col; me = h; h.fac = "player"; h.special = "heir"; h.title = "Crownless Heir"
 	for s in Db.SKILLS: h.skills[s] = maxf(h.skills.get(s, 1.0), 3.0)
@@ -47,8 +56,8 @@ func new_game(h: Hero, col: Color, back: String):
 	h.arch = Db.HEIR_CLASS[back]; h.equip = Db.best_kit(h.arch)
 	h.hp = h.max_hp()
 	army = [h]; inv = []; goods = {}; gold = 200 if back != "courtier" else 320; food = 36; renown = 0; morale = 70; time = 8; pos = World.gate("highcrown") + Vector2(1,1)
-	rel = {"vale":30,"sun":0,"sylv":0,"korr":-20}; wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []
-	stats = {"won":0,"lost":0,"slain":0,"fallen":0}
+	rel = _first_rel(); wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []
+	stats = {"won":0,"lost":0,"slain":0,"fallen":0}; _heir_staves()
 	for a in ["sword","spear","xbow"]: join(Db.make_unit("vale", a, 1))
 	towns = {}
 	_found_towns()
@@ -58,11 +67,11 @@ func new_game(h: Hero, col: Color, back: String):
 	note("Your father has sent you out of Highcrown with three soldiers and two hundred crowns.")
 
 ## How many warbands roam: the same density as one per few towns, whatever the size of the map.
-const BANDITS := 84; const PATROLS := 12; const HOLLOW := 18
+const BANDITS := 190; const PATROLS := 12; const HOLLOW := 18
 func _found_towns(): for t in Db.TOWNS: if not towns.has(t): towns[t] = {"fac":Db.TOWNS[t].fac,"stock":[],"recruits":[],"garr":[],"board":[]}
 func _populate():
 	for i in BANDITS - 6: spawn_bandits()
-	for f in ["vale","sun","sylv","korr"]: for i in PATROLS: spawn_patrol(f)
+	for f in Db.REALMS: for i in PATROLS: spawn_patrol(f)
 	for i in HOLLOW: spawn_hollow()
 
 func join(h: Hero):
@@ -123,8 +132,8 @@ func restock(t: String):
 		for w in ["sword","spear","xbow_light","buckler"]: if randf() < .6: s.stock.append(Db.make_item(w))
 		s.stock.sort_custom(func(a, b): return Db.items[a.id].slot + str(1e6-Db.item_price(a)) < Db.items[b.id].slot + str(1e6-Db.item_price(b)))
 	var f: String = d.fac
-	for i in ((4 + d.size) if d.type == "city" else 4 + randi()%2):
-		var arch: String = {"vale":["sword","sword","spear","xbow","great","heal"],"sun":["xbow","spear","rogue","storm","sword"],"sylv":["xbow","rogue","heal","frost","great"],"korr":["great","great","sword","fire","spear"]}[f].pick_random()
+	for i in ((4 + d.size) if d.type == "city" else 5):
+		var arch: String = Db.FACTIONS[f].hire.pick_random()
 		s.recruits.append(Db.make_unit(f, arch, 1 if d.type == "village" or randf() < .62 else 2 if randf() < .85 else 3))
 	if s.board.size() < 2: s.board.append(make_quest(t))
 
@@ -186,11 +195,12 @@ func auto_equip():
 
 func gear_value(h: Hero, it: Dictionary) -> float:
 	var d: Dictionary = Db.items[it.id]; var s := Db.item_score(it)
-	var caster: bool = h.arch in ["fire","frost","storm","heal"]
+	var caster := h.arch == "mage"
 	match d.kind:
 		"weapon":
 			s *= .35 + h.sk(d.skill)/45.0
 			if d.hands == 2 and h.equip.has("off"): s *= .8
+			if caster and h.equip.has("main") and d.skill != h.weapon().skill: s *= .3   # never talk a mage out of the element you chose
 		"shield":
 			if h.weapon().hands == 2: return 0.0
 			if d.id == "tome": return s if caster else 0.0
@@ -237,7 +247,7 @@ func new_day():
 	for i in clampi(6 - by, 0, 3): spawn_bandits(75.0)   # cleared country fills again around you first
 	for i in clampi(BANDITS - nb, 0, 11): spawn_bandits()
 	for i in clampi((HOLLOW if not Story.past("risen") else HOLLOW + 10) - nh, 0, 5): spawn_hollow()
-	for f in ["vale","sun","sylv","korr"]:
+	for f in Db.REALMS:
 		for i in clampi(PATROLS - np.get(f, 0), 0, 3): if holds(f) > 0: spawn_patrol(f)
 	if me: me.train("leadership", 1.0 + army.size()*.12)
 	check_story(); changed.emit(); save_game("auto")
@@ -273,8 +283,10 @@ func muster(p: Party):
 		"hollow": n = clampi(int(k*maxi(10, army.size())), 8, 44); tier = 1.4 + minf(2.0, renown/200.0)
 		_: n = int(k) + mini(20, renown/25); tier = 1.9 + minf(1.6, renown/320.0)
 	p.units = Db.make_band(p.fac, n, tier); p.speed = clampf(5.6 - n*.03, 3.6, 5.6)
+var lived := []
 func spawn_bandits(within := 1e9):
-	var c := Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin" and Db.TOWNS[x].pos.distance_to(pos) < within)
+	if lived.is_empty(): lived = Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin")
+	var c := lived if within > 1e8 else lived.filter(func(x): return Db.TOWNS[x].pos.distance_to(pos) < within)
 	if c.is_empty(): return
 	var t: Dictionary = Db.TOWNS[c.pick_random()]
 	var p := spawn_roaming(t.pos, 12, 26, "bandit", {"k":randf_range(.45, 1.15),"t":randf_range(.6,1.1)}, ["Footpads","Outlaws","Deserters","Highwaymen","Reavers"].pick_random())
@@ -284,7 +296,7 @@ func spawn_patrol(f: String):
 	if c.is_empty(): return
 	var t: String = c.pick_random(); spawn_roaming(Db.TOWNS[t].pos, 6, 14, f, {"k":randi_range(14, 24),"t":1.0}, Db.FACTIONS[f].adj + " patrol").home = t
 func spawn_hollow():
-	var t: String = Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type == "ruin").pick_random()
+	var t: String = Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type == "ruin" and WorldData.region(Db.TOWNS[x].pos) == "ash").pick_random()   # they roam the dead lands; other ruins keep theirs in
 	spawn_roaming(Db.TOWNS[t].pos, 8, 55, "hollow", {"k":randf_range(.6,1.2),"t":1.0}, "The Hollow")
 
 func story_party(tag: String) -> Party:
@@ -437,7 +449,7 @@ func garrison(t: String) -> Array:
 func path(slot: String) -> String: return "user://save_%s.dat" % slot
 func has_save(slot: String) -> bool: return FileAccess.file_exists(path(slot))
 const PLAIN := ["inv","goods","gold","food","renown","morale","time","pos","banner","rel","wars","next_id","stage","flags","quests","journal","stats"]
-const MAP := 2                 # saves from before the great map are moved onto it
+const MAP := 3                 # saves from smaller maps are moved onto this one
 func save_game(slot := "auto") -> bool:
 	if not active: return false
 	var d := {"v":VERSION,"map":MAP,"army":army.map(func(h): return h.to_dict()),"parties":parties.map(func(p): return p.to_dict()),"towns":{}, "when":Time.get_datetime_string_from_system()}
@@ -459,6 +471,7 @@ func fit_classes():
 		flags.royal_kit = true; me.arch = Db.HEIR_CLASS[flags.get("back","soldier")]
 		for s in me.equip: inv.append(me.equip[s])
 		me.equip = Db.best_kit(me.arch); say("The royal armoury has sent you the finest arms of your class.", "crown")
+	_heir_staves()
 	for h: Hero in army: _strip(h, true)
 	for t in towns: for h: Hero in towns[t].recruits: _strip(h, false)
 func _strip(h: Hero, keep: bool):
@@ -467,11 +480,10 @@ func _strip(h: Hero, keep: bool):
 		if Db.can_use(h.arch, h.equip[s].id) or (h == me and h.equip[s].id == "crown_head"): continue
 		if keep: inv.append(h.equip[s])
 		h.equip.erase(s)
-	if armed and not h.equip.has("main"): h.equip.main = {"id":Db.ARCH_WPN[h.arch][0][0],"q":1}
-const OLD_POS := {"highcrown":Vector2(-52,46),"thornwick":Vector2(-14,60),"crossmere":Vector2(-4,14),"goldhaven":Vector2(62,58),"saltmere":Vector2(74,18),"eldergrove":Vector2(-66,-20),"mosswatch":Vector2(-40,-58),"ironpass":Vector2(28,-22),"karrgard":Vector2(66,-46),"millbrook":Vector2(-34,30),"fenwick":Vector2(18,50),"oakhollow":Vector2(-78,8),"wyrmrest":Vector2(-36,-28),"dunmarket":Vector2(44,34),"redhollow":Vector2(48,-22),"barrow":Vector2(6,-76)}
-func _move_to_great_map():
+	if armed and not h.equip.has("main"): h.equip.main = {"id":Db.first_arms(h),"q":1}
+func _move_to_great_map(old: Dictionary):
 	var near := "highcrown"
-	for t in OLD_POS: if Db.TOWNS[t].type != "ruin" and OLD_POS[t].distance_to(pos) < OLD_POS[near].distance_to(pos): near = t
+	for t in old: if Db.TOWNS[t].type != "ruin" and old[t].distance_to(pos) < old[near].distance_to(pos): near = t
 	pos = World.gate(near); parties = []; _found_towns(); _populate(); active = true
 	for q in quests:
 		if q.kind == "deliver": q.due += 8
@@ -487,6 +499,7 @@ func load_game(slot: String) -> bool:
 	parties = d.parties.map(func(p): return Party.from_dict(p)); towns = {}
 	for t in d.towns:
 		towns[t] = d.towns[t]; towns[t].recruits = towns[t].recruits.map(func(h): return Hero.from_dict(h)); towns[t].garr = towns[t].garr.map(func(h): return Hero.from_dict(h))
-	if d.get("map", 1) < MAP: _move_to_great_map()
+	var r := _first_rel(); r.merge(rel, true); rel = r
+	if d.get("map", 1) < MAP: _move_to_great_map(OldPlaces.FIRST if d.get("map", 1) == 1 else OldPlaces.SECOND)
 	drop_old_story_parties(); fit_classes(); active = true; changed.emit()
 	return true

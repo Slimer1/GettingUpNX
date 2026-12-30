@@ -68,12 +68,12 @@ func _keep():
 func _recruit():
 	body.add_child(UI.label("Recruits   %d of %d places filled" % [Game.army.size(), Game.capacity()], 25, UI.DIM)); var l := UI.v([], 8)
 	for h: Hero in s.recruits:
-		var c := h.hire_cost(); var top := []; for k in Db.ARCH[h.arch].skills: top.append("%s %d" % [Db.SKILLS[k][0], int(h.sk(k))])
+		var c := h.hire_cost(); var top := []; for k in Db.main_skills(h): top.append("%s %d" % [Db.SKILLS[k][0], int(h.sk(k))])
 		var b := UI.button(str(c), func():
 			if Game.army.size() >= Game.capacity(): Game.say("You can lead no more yet. Raise Leadership or renown.", "rally-the-troops"); return
 			if Game.gold < c: Game.say("Not enough coin.", "two-coins"); return
 			Game.gold -= c; s.recruits.erase(h); Game.join(h); Sfx.ui("equip"); Game.check_story(); draw_page(), "two-coins", true); b.custom_minimum_size.x = 130
-		l.add_child(UI.panel(UI.h([UI.class_badge(h.arch, 52), UI.grow(UI.v([UI.label(h.name, 24, UI.TEXT, "bold"), UI.label("%s, level %d   %s" % [Db.CLASSES[h.arch].name, h.level(), top[0]], 20, UI.DIM)], 0)), b], 14), 10, "card"))
+		l.add_child(UI.panel(UI.h([UI.class_badge(h.arch, 52), UI.grow(UI.v([UI.label(h.name, 24, UI.TEXT, "bold"), UI.label("%s, level %d   %s" % [Db.class_text(h), h.level(), top[0]], 20, UI.DIM)], 0)), b], 14), 10, "card"))
 	if s.recruits.is_empty(): l.add_child(UI.para("No one left to ask. Come back in a few days.", 24, UI.DIM))
 	body.add_child(UI.scroll(l))
 func _companion() -> String:
@@ -82,7 +82,7 @@ func _companion() -> String:
 static func companion_hero(id: String) -> Hero:
 	var c: Dictionary = Story.COMPANIONS[id]; seed(hash(id)); var h := Db.make_unit("player", c.arch, c.tier); randomize()
 	h.name = c.name; h.title = c.title; h.female = c.female; h.head = c.head; h.hair = c.hair; h.skin = c.skin; h.special = id; h.equip.erase("head")
-	for k in Db.ARCH[c.arch].skills: h.skills[k] = maxf(h.skills[k], 34.0)
+	for k in Db.main_skills(h): h.skills[k] = maxf(h.skills[k], 34.0)
 	h.skills[{"amity":"medicine","bjarke":"toughness","sefa":"barter","tobias":"scouting","ilse":"agility","dregan":"tactics"}[id]] = 32.0; h.hp = h.max_hp(); return h
 func _tavern():
 	var id := _companion()
@@ -94,7 +94,7 @@ func _tavern():
 			if Game.gold < c.cost: Game.say("Not enough coin.", "two-coins"); return
 			Game.gold -= c.cost; Game.flags["comp_"+id] = true; h.fac = "player"; Game.join(h); Game.note(c.name + " joined your company."); Sfx.ui("level"); draw_page(), "conversation", true))
 	else:
-		var r := ["They say the Dominion pays double for smiths this year.","A pedlar swears the dead near Mosswatch march in step.","Buy salt in Goldhaven, sell it to the wood-folk. That's the whole secret. That's all my father ever knew.","Plate stops a sword. It does not stop lightning. Ask me how I know.","The old king hasn't opened the north shutters in six years.","Lead with shields, kill with crossbows. My gran could do it.","If a village likes you, hire there. Farmers grow into soldiers if you let them live."]
+		var r := ["They say the Dominion pays double for smiths this year.","A pedlar swears the dead near Mosswatch march in step.","Buy salt in Goldhaven, sell it to the wood-folk. That's the whole secret. That's all my father ever knew.","Plate stops a sword. It does not stop lightning. Ask me how I know.","The old king hasn't opened the north shutters in six years.","Lead with shields, kill with crossbows. My gran could do it.","The Collegium will teach anyone who can lift a staff. Fire one year, frost the next. It is all in which stick you wave.","Jarls in the north, smiths in the black hills, pirates on the green coast. Eight crowns, and not one of them fits.","If a village likes you, hire there. Farmers grow into soldiers if you let them live."]
 		body.add_child(UI.icon("beer-stein", 90, UI.GOLD)); body.add_child(UI.para("\"%s\"" % r[(Game.day() + hash(t)) % r.size()], 27))
 	body.add_child(UI.tall(UI.gap()))
 	body.add_child(UI.button("Buy a round: %d crowns, lifts morale" % (Game.army.size()*2), func():

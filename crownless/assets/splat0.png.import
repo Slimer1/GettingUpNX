@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjay5dnavpsws"
-path="res://.godot/imported/splat.png-e34996eb33a9915030e3b715801840eb.ctex"
+uid="uid://bsxd7jxdixcwg"
+path="res://.godot/imported/splat0.png-d6fb3b30d89cc9cdb3b15e0fa0bfe173.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/splat.png"
-dest_files=["res://.godot/imported/splat.png-e34996eb33a9915030e3b715801840eb.ctex"]
+source_file="res://assets/splat0.png"
+dest_files=["res://.godot/imported/splat0.png-d6fb3b30d89cc9cdb3b15e0fa0bfe173.ctex"]
 
 [params]
 

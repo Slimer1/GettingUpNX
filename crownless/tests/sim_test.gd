@@ -48,6 +48,7 @@ func _ready():
 		run("vale90 v korr60", band("vale",90,2.8), band("korr",60,3.2), 6)
 		run("vale55 v bandit42", band("vale",55,2.6), band("bandit",42,2.8), 6)
 	if part.begins_with("m"): seed(77 + part.length()); run("mirror sword", arch("vale","sword",3,10), arch("vale","sword",3,10), 700)
+	if part == "r": for f in ["coll","drak","isen","mara","sylv"]: run(f + "30 v vale30", band(f,30,2.5), band("vale",30,2.5), 14)
 	if part == "n": seed(78); run("mirror band", band("vale",14,2.0), band("vale",14,2.0), 400)
 	if part == "e":
 		for z in ["sword","great","spear"]: run("mirror "+z, arch("vale",z,3,12), arch("vale",z,3,12), 60)

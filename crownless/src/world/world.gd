@@ -81,10 +81,10 @@ func ground(p: Vector2) -> Vector3:
 func _ready():
 	wd = Game.wd(); add_child(sky); cam.fov = 34; cam.near = .5; cam.far = 260; add_child(cam)
 	var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/terrain.gdshader")
-	tm.set_shader_parameter("splat", load("res://assets/splat.png")); tm.set_shader_parameter("noise", Props.noise())
+	tm.set_shader_parameter("roads", load("res://assets/roads.png")); tm.set_shader_parameter("land0", load("res://assets/splat0.png")); tm.set_shader_parameter("land1", load("res://assets/splat1.png")); tm.set_shader_parameter("noise", Props.noise())
 	for c in wd.chunks:
 		var m := MeshInstance3D.new(); m.mesh = c; m.material_override = tm; add_child(m)
-	var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1500,1500); w.mesh = pm
+	var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(2200,2200); w.mesh = pm
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); wm.set_shader_parameter("noise", Props.noise()); wm.set_shader_parameter("height", wd.height_tex)
 	w.material_override = wm; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(w)
 	_marker(); _snow()
@@ -102,12 +102,15 @@ func _stream(now := false):
 	var c := Vector2(focus.x, focus.z); now = now or c.distance_to(last_c) > 30.0; last_c = c   # a jump, not a ride
 	if not builds.is_empty() and not now: _build(1); return
 	var R := _reach(); var best = null; var bd := 1e9
-	for i in WorldData.CELLS*WorldData.CELLS:
-		var o := Vector2(i % WorldData.CELLS, i/WorldData.CELLS)*47.0 - Vector2.ONE*WorldData.HALF; var d := c.distance_to(c.clamp(o, o + Vector2(47,47)))
-		if d < R and not cells.has(i):
+	var a := Vector2i(((c - Vector2.ONE*(R - WorldData.HALF))/47.0).floor()).clampi(0, WorldData.CELLS-1); var b := Vector2i(((c + Vector2.ONE*(R + WorldData.HALF))/47.0).floor()).clampi(0, WorldData.CELLS-1)
+	for y in range(a.y, b.y+1): for x in range(a.x, b.x+1):
+		var i := y*WorldData.CELLS + x
+		if cells.has(i): continue
+		var d := _to_cell(c, i)
+		if d < R:
 			if now: _cell(i)
 			elif d < bd: bd = d; best = i
-		elif d > R + 40.0 and cells.has(i): cells[i].queue_free(); cells.erase(i)
+	for i in cells.keys(): if _to_cell(c, i) > R + 40.0: cells[i].queue_free(); cells.erase(i)
 	for t in Db.TOWNS:
 		var d: float = c.distance_to(Db.TOWNS[t].pos)
 		if d < R + 8.0 and not town_nodes.has(t):
@@ -117,19 +120,15 @@ func _stream(now := false):
 	if best is int: _cell(best)
 	elif best is String: _town(best, false)
 
+func _to_cell(c: Vector2, i: int) -> float:
+	var o := Vector2(i % WorldData.CELLS, i/WorldData.CELLS)*47.0 - Vector2.ONE*WorldData.HALF; return c.distance_to(c.clamp(o, o + Vector2(47,47)))
 func _cell(k: int):
 	var root := Node3D.new(); add_child(root); cells[k] = root; var rn := RandomNumberGenerator.new(); rn.seed = k
 	for nm in wd.cells[k]:
-		var a: PackedFloat32Array = wd.cells[k][nm]; var buckets := {}
+		var a: PackedFloat32Array = wd.cells[k][nm]; var list := []; var what: String = nm.get_slice("|", 0)
 		for i in range(0, a.size(), 5):
-			var p := Vector2(a[i], a[i+2]); var y := a[i+1]; var reg := WorldData.region(p); var b := ""
-			var cold: bool = reg == "ash" or y > 5.0
-			if nm.begins_with("tree"): b = "tree_snow" if cold else "tree_red" if reg == "red" else "tree"
-			elif cold: b = "snow"
-			elif reg == "red": b = "red"
-			if not buckets.has(b): buckets[b] = []
-			buckets[b].append(Transform3D(Basis(Vector3.UP, a[i+3]).scaled(Vector3(a[i+4], a[i+4]*rn.randf_range(.9,1.15), a[i+4])), Vector3(p.x, y, p.y)))
-		for b in buckets: root.add_child(Props.many(nm, buckets[b], b, not nm.begins_with("water")))
+			list.append(Transform3D(Basis(Vector3.UP, a[i+3]).scaled(Vector3(a[i+4], a[i+4]*rn.randf_range(.9,1.15), a[i+4])), Vector3(a[i], a[i+1], a[i+2])))
+		root.add_child(Props.many(what, list, nm.get_slice("|", 1), not what.begins_with("water")))
 	for b in wd.bridges: if WorldData.cell(Vector2(b[0].x, b[0].z)) == k: _bridge(b[0], b[1], root)
 
 func _bridge(a: Vector3, b: Vector3, into: Node3D):
@@ -155,7 +154,7 @@ func _town(t: String, now := true):
 	var d: Dictionary = Db.TOWNS[t]; var c: Vector2 = d.pos; var base := wd.height(c.x, c.y)
 	if town_nodes.has(t): town_nodes[t].queue_free()
 	var f: String = Game.towns[t].fac if Game.towns.has(t) else d.fac
-	var pal: String = "blue" if f == "player" else Db.FACTIONS[f].pal
+	var pal := Props.realm_pal(f)
 	var root := Node3D.new(); root.position = Vector3(c.x, base, c.y); add_child(root); town_nodes[t] = root
 	var r := RandomNumberGenerator.new(); r.seed = hash(t); var it := []
 	var g := gate(t) - c; var ga := atan2(g.y, g.x)
@@ -179,7 +178,7 @@ func _town(t: String, now := true):
 			put.call(ring[i]+pal, a, R*(.66 if i % 2 else .56), .82, PI, .15)
 		for i in 5 + size: put.call("home_B_"+pal if i % 2 else "home_A_"+pal, ga + .5 + i*TAU/(6.0+size), R + 1.7 + r.randf()*.5, .7, PI, .5)
 		put.call("windmill_"+pal, ga + 1.1, R + 2.2, .85, .4)
-		if d.fac in ["vale","sun"]: for i in 3: put.call("grain", ga - 1.2 - i*.5, R + 2.3, .8, r.randf())
+		if d.fac in ["vale","sun","coll","mara"]: for i in 3: put.call("grain", ga - 1.2 - i*.5, R + 2.3, .8, r.randf())
 	elif d.type == "village":
 		put.call("tavern_"+pal, ga + 2.4, 1.1, .9, PI); put.call("well_"+pal, 0.0, 0.1, .8)
 		for i in 7: put.call(["home_A_","home_B_","home_A_","lumbermill_","home_B_","home_A_","mine_"][i]+pal if i != 6 or f == "korr" else "home_B_"+pal, ga + .7 + i*(TAU-1.4)/6.0, 2.3 + r.randf()*.5, .78, PI, .4)
@@ -189,7 +188,7 @@ func _town(t: String, now := true):
 	else:
 		for i in 9: put.call(["destroyed","rock_single_E","mountain_A","rock_single_C","destroyed","mountain_B","rock_single_E","rock_single_D","mountain_C"][i], i*TAU/9.0 + .3, 3.2 + r.randf()*.8, [1.0,3.0,.9][i%3], r.randf()*3)
 		for i in 8: it.append(["tower_base_red", Transform3D(Basis(Vector3.UP, r.randf()*3).scaled(Vector3(.42, .7 + r.randf()*.7, .42)), Vector3(cos(i*TAU/8)*2.1, -.1, sin(i*TAU/8)*2.1))])
-	var mt := Props.mat("snow" if WorldData.region(c) == "ash" else "")
+	var mt := Props.realm_mat(f, WorldData.cold(WorldData.region(c)))
 	for i in range(0, it.size(), 9): builds.append([root, it.slice(i, i+9), mt])
 	if now: _build(999)
 	var l := OmniLight3D.new(); l.light_color = Color(1,.62,.3) if d.type != "ruin" else Color(.6,.25,1); l.omni_range = 9 if d.type == "city" else 6.5; l.position.y = 3.0; l.light_energy = 0; root.add_child(l); l.name = "L"
@@ -285,7 +284,7 @@ func _process(dt: float):
 			l.modulate = Color(1,.62,.52) if Game.hostile(p.fac) else Color(.85,.95,.85)
 			l.visible = dist < 62
 	for t in town_labels: town_labels[t].visible = not busy
-	snow.position = focus + Vector3(-2,9,0); snow.emitting = WorldData.region(Vector2(focus.x, focus.z)) == "ash"
+	snow.position = focus + Vector3(-2,9,0); snow.emitting = WorldData.cold(WorldData.region(Vector2(focus.x, focus.z)))
 	if follow and town_view == "": var gp := ground(Game.pos); focus = gp if focus.distance_to(gp) > 90.0 else focus.lerp(gp, 1.0 - exp(-dt*4.0))
 	_place_cam(1.0 - exp(-dt*5.0))
 
@@ -322,8 +321,8 @@ func _advance(dt: float):
 		Game.me.train("agility", dt*.01); 
 		if target_town != "" and Game.pos.distance_to(Db.TOWNS[target_town].pos) < radius(target_town) + 1.3: var t := target_town; halt(); arrived.emit(t); return
 		if path.is_empty() and moving and chase == null: halt()
-	for p: Party in Game.parties.duplicate():
-		_think(p, dt, hrs)
+	for p: Party in Game.parties.filter(func(q): return q == chase or q.pos.distance_squared_to(Game.pos) < 3600.0):   # beyond sight the world holds still
+		if p in Game.parties: _think(p, dt, hrs)
 		if busy: return
 
 func _terrain_k(p: Vector2) -> float: return [.9,1.25,1.0,.74,.62][wd.walk_at(p.x, p.y)]
@@ -332,7 +331,6 @@ func _face(n: Node3D, d: Vector2, dt: float):
 
 func _think(p: Party, dt: float, hrs: float):
 	var d := p.pos.distance_to(Game.pos)
-	if d > 60.0 and p != chase: return   # beyond sight the world holds still
 	p.think -= hrs; p.cool -= hrs
 	if d < 1.25 and (chase == p or (p.cool <= 0 and Game.hostile(p.fac))):
 		p.cool = 5.0; halt(); met.emit(p); return
@@ -391,7 +389,7 @@ func _unhandled_input(e: InputEvent):
 		if touches.size() == 1 and not pinched and drag > 16.0:
 			follow = false; var k := dist*tan(deg_to_rad(cam.fov*.5))*2.0/get_viewport().get_visible_rect().size.y
 			var r := Vector3(cos(cyaw),0,-sin(cyaw)); var f := Vector3(sin(cyaw),0,cos(cyaw))
-			focus -= r*e.relative.x*k + f*e.relative.y*k*1.25; focus.x = clampf(focus.x,-265,265); focus.z = clampf(focus.z,-265,265); focus.y = lerpf(focus.y, maxf(0, wd.height(focus.x,focus.z)), .3)
+			focus -= r*e.relative.x*k + f*e.relative.y*k*1.25; focus.x = clampf(focus.x,-405,405); focus.z = clampf(focus.z,-405,405); focus.y = lerpf(focus.y, maxf(0, wd.height(focus.x,focus.z)), .3)
 		elif touches.size() == 2:
 			var s := _span()
 			if pinch > 1: zoom(pinch/s)

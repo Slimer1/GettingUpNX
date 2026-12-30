@@ -38,14 +38,14 @@ func _ground():
 		var k := j*(X+1)+i
 		for q in [k,k+1,k+X+2,k,k+X+2,k+X+1]: st.add_index(q)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/terrain.gdshader"); tm.set_shader_parameter("noise", Props.noise()); tm.set_shader_parameter("local", 1.0); tm.set_shader_parameter("detail", 1.9)
-	tm.set_shader_parameter("mixv", {"vale":Vector4(0,0,0,0),"wood":Vector4(0,.05,0,.05),"sand":Vector4(.8,0,0,0),"red":Vector4(0,0,0,.9),"ash":Vector4(0,0,.85,0)}[region]); m.material_override = tm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	tm.set_shader_parameter("mix0", {"sand":Vector3(.8,0,0),"moor":Vector3(0,.9,0),"snow":Vector3(0,0,.85),"ash":Vector3(0,0,.62)}.get(region, Vector3())); tm.set_shader_parameter("mix1", {"red":Vector3(.9,0,0),"slate":Vector3(0,.9,0),"fen":Vector3(0,0,.9),"ash":Vector3(0,.75,0)}.get(region, Vector3())); m.material_override = tm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 
 func _scenery():
 	var r := RandomNumberGenerator.new(); r.seed = 8 if kind != "field" else randi(); var by := {}
 	var add := func(n: String, x: float, z: float, s: float, rot := -1.0, sink := 0.0):
 		if not by.has(n): by[n] = []
 		by[n].append(Transform3D(Basis(Vector3.UP, r.randf()*TAU if rot < 0 else rot).scaled(Vector3.ONE*s), Vector3(x, gy(x,z)-sink, z)))
-	var dens: float = {"vale":95,"wood":210,"sand":26,"red":110,"ash":60}[region]
+	var dens: float = {"vale":95,"wood":210,"sand":26,"red":110,"ash":60,"snow":95,"slate":60,"moor":80,"fen":125}[region]
 	for i in int(dens):
 		var x := r.randf_range(-58,58); var z := r.randf_range(-54,28)
 		if absf(x) < 31 and z > -20 and z < 19: continue
@@ -53,10 +53,9 @@ func _scenery():
 		add.call("tree_single_B" if r.randf() < .45 else "tree_single_A", x, z, r.randf_range(3.6,6.6))
 	for i in 34: var z := r.randf_range(-40,22); add.call(["rock_single_A","rock_single_C","rock_single_E","rock_single_D"][i%4], r.randf_range(-45,45), z, r.randf_range(1.2,2.6) if absf(z) < 18 else r.randf_range(4,9))
 	for i in 11: add.call(["mountain_A","mountain_B","mountain_C"][i%3], -60 + i*12 + r.randf()*5, -57 - r.randf()*7, r.randf_range(9,15), -1.0, 3.0)
-	var cold := region == "ash"
-	for n in by: add_child(Props.many(n, by[n], ("tree_snow" if cold else "tree_red" if region == "red" else "tree") if n.begins_with("tree") else "snow" if cold else "red" if region == "red" else ""))
-	var pal: String = Db.FACTIONS[Game.towns.get(Game.get_meta("siege_town",""),{}).get("fac","vale")].get("pal","blue") if kind == "siege" else "blue"
-	if pal == "": pal = "blue"
+	var cold := WorldData.cold(region)
+	for n in by: add_child(Props.many(n, by[n], ("tree_snow" if cold else "tree_"+region if region in ["red","moor","slate","fen"] else "tree") if n.begins_with("tree") else "snow" if cold else region if region in ["red","slate"] else ""))
+	var lord: String = Game.towns.get(Game.get_meta("siege_town",""),{}).get("fac","vale") if kind == "siege" else "vale"; var pal := Props.realm_pal(lord)
 	var it := []
 	var put := func(n: String, x: float, z: float, s: float, rot := 0.0): it.append([n, Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE*s), Vector3(x, gy(x,z)-.1, z))])
 	match kind:
@@ -77,7 +76,7 @@ func _scenery():
 			for s in [-1,1]:
 				for i in 4: put.call("tent", s*(32 + (i%2)*4), i*6.5 - 13, 4.0, PI/2*s)
 				for i in 4: put.call(["barrel","crate_A_big","weaponrack","sack"][i], s*(29.5 + i%2), i*6 - 10, 3.0, i*1.3)
-	if not it.is_empty(): var m := MeshInstance3D.new(); m.mesh = Props.weld(it); m.material_override = Props.mat("snow" if cold else ""); add_child(m)
+	if not it.is_empty(): var m := MeshInstance3D.new(); m.mesh = Props.weld(it); m.material_override = Props.realm_mat(lord, cold); add_child(m)
 	for s in 2: for i in 2: var b := Props.banner(cols[s], 6.5, 2.4); var x: float = -24.0 if s == 0 else 24.0; var z := -7.0 + i*14; b.position = Vector3(x, gy(x,z), z); add_child(b)
 	_grass(r)
 	if cold:
@@ -92,9 +91,9 @@ func _grass(r: RandomNumberGenerator):
 	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled, specular_disabled; varying vec3 c; varying float k;
 void vertex(){ k=UV.y; c=INSTANCE_CUSTOM.rgb; vec3 o=MODEL_MATRIX[3].xyz; VERTEX.xz += k*vec2(.13,.07)*sin(TIME*2.2+o.x*.5+o.z*.3); NORMAL=vec3(0.0,1.0,0.0); }
 void fragment(){ ALBEDO=pow(c,vec3(2.2))*(.55+.75*k); ROUGHNESS=1.0; NORMAL=normalize((VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz); }"
-	var m := ShaderMaterial.new(); m.shader = sh; var n := 2600 if Game.settings.quality > 1 else 1500; if region in ["sand","ash"]: n /= 4
+	var m := ShaderMaterial.new(); m.shader = sh; var n := 2600 if Game.settings.quality > 1 else 1500; if region in ["sand","ash","snow","slate"]: n /= 4
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = st.commit(); mm.instance_count = n
-	var base: Color = {"vale":Color(.48,.62,.28),"wood":Color(.36,.54,.28),"sand":Color(.72,.66,.36),"red":Color(.72,.47,.24),"ash":Color(.62,.62,.58)}[region]
+	var base: Color = {"vale":Color(.48,.62,.28),"wood":Color(.36,.54,.28),"sand":Color(.72,.66,.36),"red":Color(.72,.47,.24),"ash":Color(.62,.62,.58),"snow":Color(.66,.68,.62),"slate":Color(.38,.42,.32),"moor":Color(.62,.46,.66),"fen":Color(.36,.62,.50)}[region]
 	for i in n:
 		var x := r.randf_range(-36,36); var z := r.randf_range(-26,20)
 		if noise_t.get_noise_2d(x*2.4, z*2.4) < -.08: x = r.randf_range(-36,36); z = r.randf_range(-26,-14)

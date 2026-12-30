@@ -106,5 +106,6 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> Hero:
 	var h := Hero.new()
 	for k in d: h.set(k, d[k])
+	if Db.ELEM.has(h.arch): h.arch = "mage"   # saves from when each element was its own class
 	return h
 func copy() -> Hero: return Hero.from_dict(to_dict().duplicate(true))

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Bakes the continent. Usage: xvfb-run godot --path crownless -s tools/bake_world.gd
-const HALF := 282
-const N := 565
-const K := 2.45            # the outline below is drawn at 1/K of the real size
+const HALF := 423
+const N := 847
+const K := 3.675           # the outline below is drawn at 1/K of the real size
 const RANGES := [
 	[[Vector2(-14,-46),Vector2(2,-40),Vector2(12,-30),Vector2(20,-25)], 7.5, 6.5],
 	[[Vector2(36,-17),Vector2(46,-9),Vector2(60,-4),Vector2(78,-4),Vector2(104,-8)], 7.5, 6.5],
@@ -44,7 +44,7 @@ func height(p: Vector2) -> float:
 	edge = minf(edge, (q.distance_to(Vector2(4,106)) - 24.0)/90.0)
 	edge = minf(edge, (q.distance_to(Vector2(112,-24)) - 14.0)/90.0)
 	edge = minf(edge, (q.distance_to(Vector2(-104,-78)) - 26.0)/90.0)
-	edge = minf(edge, (262.0 - maxf(absf(p.x), absf(p.y)) + lw.x*18.0)/200.0)
+	edge = minf(edge, (403.0 - maxf(absf(p.x), absf(p.y)) + lw.x*18.0)/200.0)
 	edge += n1.get_noise_2d(p.x*1.4+300, p.y*1.4)*.035
 	var land := sm(-.01, .028, edge)
 	var inland := sm(.02, .10, edge)
@@ -67,11 +67,11 @@ func scatter_land(named: Array):
 	var r := RandomNumberGenerator.new(); r.seed = 40
 	var clear := func(p: Vector2, d: float, l: Array) -> bool: return l.all(func(q): return q.distance_to(p) > d)
 	var used := []
-	while hills.size() < 44:
-		var c := Vector2(r.randf_range(-240,240), r.randf_range(-240,240)); if not clear.call(c, 24.0, named) or not clear.call(c, 44.0, used): continue
+	while hills.size() < 100:
+		var c := Vector2(r.randf_range(-365,365), r.randf_range(-365,365)); if not clear.call(c, 24.0, named) or not clear.call(c, 44.0, used): continue
 		var d := Vector2.from_angle(r.randf()*TAU)*r.randf_range(6,15); hills.append([[c-d, c, c+d.rotated(r.randf_range(-.7,.7))], r.randf_range(3.6,6.4), r.randf_range(3.6,5.6)]); used.append(c)
-	while ponds.size() < 16:
-		var c := Vector2(r.randf_range(-230,230), r.randf_range(-230,230)); if not clear.call(c, 26.0, named) or not clear.call(c, 24.0, used): continue
+	while ponds.size() < 36:
+		var c := Vector2(r.randf_range(-350,350), r.randf_range(-350,350)); if not clear.call(c, 26.0, named) or not clear.call(c, 24.0, used): continue
 		ponds.append([c, r.randf_range(4.5,8.5)]); used.append(c)
 
 ## Runs f(row) for every row on all cores and returns what each row made.
@@ -87,20 +87,24 @@ func base_height():
 		for i in N: o[i] = height(Vector2(i-HALF, j-HALF))
 		return o
 	for r in rows(N, line): h.append_array(r)
+var near_by := {}               # towns by 32-unit square
 func towns_near(p: Vector2, d: float) -> Array:
-	var o := []; for t in towns: if absf(towns[t].pos.x-p.x) < d and absf(towns[t].pos.y-p.y) < d: o.append(towns[t])
+	var o := []; var c := Vector2i((p/32.0).floor())
+	for y in range(-1,2): for x in range(-1,2): for t in near_by.get(c + Vector2i(x,y), []): if absf(t.pos.x-p.x) < d and absf(t.pos.y-p.y) < d: o.append(t)
 	return o
 ## Join each pair of towns that has no third town closer to both: a sparse web that still connects everything.
 func road_pairs() -> Array:
 	var o := []; var ids: Array = towns.keys()
 	for i in ids.size(): for j in range(i+1, ids.size()):
-		var a: Vector2 = towns[ids[i]].pos; var b: Vector2 = towns[ids[j]].pos; var d := a.distance_to(b)
+		var a: Vector2 = towns[ids[i]].pos; var b: Vector2 = towns[ids[j]].pos; var d := a.distance_to(b); if d > 200.0: continue
 		if ids.all(func(k): return k == ids[i] or k == ids[j] or maxf(a.distance_to(towns[k].pos), b.distance_to(towns[k].pos)) >= d): o.append([ids[i], ids[j], d])
 	o.sort_custom(func(x, y): return x[2] < y[2]); return o
 
 func _initialize():
 	base_height(); seed(77)
 	towns = load("res://src/settlements.gd").all()
+	for t in towns: var q := Vector2i((towns[t].pos/32.0).floor()); if not near_by.has(q): near_by[q] = []
+	for t in towns: near_by[Vector2i((towns[t].pos/32.0).floor())].append(towns[t])
 	for t in towns:
 		var c: Vector2 = towns[t].pos; var r: float = {"city":5.0+towns[t].get("size",2)*.7,"village":4.2,"ruin":4.5}[towns[t].type]
 		var lvl := maxf(.9, h[(int(c.y)+HALF)*N+int(c.x)+HALF]); lvl = minf(lvl, 2.6)
@@ -146,8 +150,8 @@ func _initialize():
 			hh[q.y*N+q.x] = lerpf(h[q.y*N+q.x], s/c, .8)
 	h = hh
 	wd.road_lines = lines
-	# splat: r sand, g road, b snow/ash, a autumn-red
-	var S := 2048
+	# roads in one sharp channel; the lands themselves in two softer pictures
+	var S := 3072
 	var road := PackedFloat32Array(); road.resize(S*S); road.fill(9.0)
 	var sc := float(S)/float(N-1)
 	for pl in lines:
@@ -157,14 +161,24 @@ func _initialize():
 				if x < 0 or y < 0 or x >= S or y >= S: continue
 				var p := Vector2(x,y); road[y*S+x] = minf(road[y*S+x], p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))/sc)
 	var line := func(y: int) -> PackedByteArray:
-		var buf := PackedByteArray(); buf.resize(S*4); var near := []
+		var buf := PackedByteArray(); buf.resize(S); var near := []
 		for x in S:
 			if x % 64 == 0: near = towns_near(Vector2(x+32,y)/sc - Vector2(HALF,HALF), 24.0)
-			_splat(x, y, sc, S, road, near, buf)
+			buf[x] = _road(Vector2(x,y)/sc - Vector2(HALF,HALF), road[y*S+x], near)
 		return buf
-	var bytes := PackedByteArray(); for q in rows(S, line): bytes.append_array(q)
-	Image.create_from_data(S, S, false, Image.FORMAT_RGBA8, bytes).save_png("res://assets/splat.png")
-	paint_map(bytes, S)
+	var rb := PackedByteArray(); for q in rows(S, line): rb.append_array(q)
+	Image.create_from_data(S, S, false, Image.FORMAT_L8, rb).save_png("res://assets/roads.png")
+	var L := 1024; var land := func(y: int) -> PackedByteArray:
+		var buf := PackedByteArray(); buf.resize(L*6)
+		for x in L: _lands(Vector2(x+.5,y+.5)/L*(N-1.0) - Vector2(HALF,HALF), buf, x*6)
+		return buf
+	var lb := PackedByteArray(); for q in rows(L, land): lb.append_array(q)
+	for k in 2:
+		var one := PackedByteArray(); one.resize(L*L*3)
+		for i in L*L: for c in 3: one[i*3+c] = lb[i*6+k*3+c]
+		Image.create_from_data(L, L, false, Image.FORMAT_RGB8, one).save_png("res://assets/splat%d.png" % k)
+	print("painted ", Time.get_ticks_msec())
+	paint_map(lb, L, rb, S)
 	# walkability
 	wd.walk.resize(N*N)
 	for j in N: for i in N:
@@ -203,35 +217,42 @@ func _initialize():
 	print(tot)
 	quit()
 
-func _splat(x: int, y: int, sc: float, S: int, road: PackedFloat32Array, near: Array, buf: PackedByteArray):
-	var p := Vector2(x,y)/sc - Vector2(HALF,HALF); var nn := n2.get_noise_2d(p.x*1.5, p.y*1.5); var y0 := raw(p)
-	var sand := maxf(sm(30, 46, p.x/K + nn*7)*sm(0, 14, p.y/K + nn*6), 1.0 - sm(.35, .75, y0 + nn*.25))
-	var snow := maxf(1.0 - sm(-68, -56, p.y/K + nn*9), sm(5.2, 6.6, y0 + nn*1.2))
-	var red := sm(8, 24, p.x/K + nn*8) * (1.0 - sm(-12, 2, p.y/K + nn*7))
-	var rd := 1.0 - sm(.30, .62, road[y*S+x] + n3.get_noise_2d(p.x*7, p.y*7)*.22)
+func _road(p: Vector2, d0: float, near: Array) -> int:
+	if d0 > 1.0 and near.is_empty(): return 0
+	var rd := 1.0 - sm(.30, .62, d0 + n3.get_noise_2d(p.x*7, p.y*7)*.22); var nn := n2.get_noise_2d(p.x*1.5, p.y*1.5)
 	for t in near:
 		var d: float = p.distance_to(t.pos) + nn*2.0
 		var R: float = 3.2 if t.type != "city" else 3.6 + t.size*.8
 		if d < R+1.5: rd = maxf(rd, (1.0 - sm(R-1.0, R+1.0, d))*.8)
-	buf[x*4] = int(clampf(sand,0,1)*255); buf[x*4+1] = int(clampf(rd,0,1)*255); buf[x*4+2] = int(clampf(snow,0,1)*255); buf[x*4+3] = int(clampf(red,0,1)*255)
+	return int(clampf(rd,0,1)*255)
+## sand, moor, snow, red, slate, fen
+const LOOK := {"vale":{},"wood":{},"sand":{0:1.0},"moor":{1:1.0},"snow":{2:1.0},"red":{3:1.0},"slate":{4:1.0},"fen":{5:1.0},"ash":{2:.62,4:.75}}
+func _lands(p: Vector2, buf: PackedByteArray, at: int):
+	var l: Array = W.lands(p + Vector2(n2.get_noise_2d(p.x*1.5, p.y*1.5), n2.get_noise_2d(p.x*1.5+300, p.y*1.5))*16.0); var w := .5 + .5*sm(0, 4.5, l[2])
+	var v := [0.0,0.0,0.0,0.0,0.0,0.0]
+	for c in LOOK[l[0]]: v[c] += LOOK[l[0]][c]*w
+	for c in LOOK[l[1]]: v[c] += LOOK[l[1]][c]*(1.0-w)
+	for c in 6: buf[at+c] = int(clampf(v[c],0,1)*255)
 
 ## The parchment map screen's picture.
-func paint_map(sp: PackedByteArray, S: int):
-	var M := 1410; var line := func(y: int) -> PackedByteArray:
+const INKS := [Color(.90,.79,.52),Color(.71,.58,.76),Color(.92,.94,.96),Color(.82,.56,.36),Color(.47,.47,.50),Color(.47,.73,.62)]
+func paint_map(lb: PackedByteArray, L: int, rb: PackedByteArray, S: int):
+	var M := 2048; var line := func(y: int) -> PackedByteArray:
 		var o := PackedByteArray(); o.resize(M*3)
 		for x in M:
 			var p := Vector2(x+.5, y+.5)/M*(N-1.0) - Vector2(HALF,HALF); var v := raw(p); var c: Color
-			var k := (int((y+.5)/M*S)*S + int((x+.5)/M*S))*4
+			var k := (int((y+.5)/M*L)*L + int((x+.5)/M*L))*6
 			if v < .08:
 				c = Color(.36,.62,.66).lerp(Color(.22,.45,.55), sm(.1,2.4,-v)); if fposmod(v*2.2, 1.0) < .12 and v < -.3 and v > -2.7: c = c.lightened(.14)
 			else:
-				c = Color(.71,.76,.44); var f := forest(p)
-				c = c.lerp(Color(.90,.79,.52), sp[k]/255.0).lerp(Color(.82,.56,.36), sp[k+3]/255.0*.8).lerp(Color(.90,.92,.93), sp[k+2]/255.0)
-				if f > .26 and v > .45 and v < 4.4: c = c.lerp(Color(.35,.55,.32) if sp[k+2] < 128 else Color(.55,.66,.66), .55 + .25*n3.get_noise_2d(p.x*6, p.y*6))
+				c = Color(.71,.76,.44); var white := maxf(lb[k+2]/255.0, sm(5.2,6.6,v))
+				for i in 6: c = c.lerp(INKS[i], lb[k+i]/255.0 if i != 2 else white)
+				if v < .5: c = c.lerp(INKS[0], .6*(1.0-white))
+				if v > .45 and v < 4.4 and forest(p) > .26: c = c.lerp((Color(.55,.66,.66) if white > .5 else Color(.46,.36,.55) if lb[k+1] > 128 else Color(.28,.31,.32) if lb[k+4] > 128 else Color(.25,.54,.47) if lb[k+5] > 128 else Color(.35,.55,.32)), .55 + .25*n3.get_noise_2d(p.x*6, p.y*6))
 				var sh := clampf((raw(p+Vector2(.7,.7)) - raw(p-Vector2(.7,.7)))*.30, -.32, .32); c = c.lightened(-sh) if sh < 0 else c.darkened(sh)
 				if v > 3.6: c = c.lerp(Color(.62,.55,.50), .45)
 				if v < .30: c = c.darkened(.28)
-				if sp[k+1] > 90: c = c.lerp(Color(.56,.36,.22), .75)
+				if rb[int((y+.5)/M*S)*S + int((x+.5)/M*S)] > 90: c = c.lerp(Color(.56,.36,.22) if lb[k+4] < 128 or white > .4 else Color(.80,.66,.48), .75)
 			o[x*3] = int(clampf(c.r,0,1)*255); o[x*3+1] = int(clampf(c.g,0,1)*255); o[x*3+2] = int(clampf(c.b,0,1)*255)
 		return o
 	var b := PackedByteArray(); for q in rows(M, line): b.append_array(q)
@@ -247,13 +268,14 @@ func forest(p: Vector2) -> float:
 	var f := n1.get_noise_2d(p.x*2.6+40, p.y*2.6-70) + n2.get_noise_2d(p.x*1.7, p.y*1.7+200)*.5
 	# sample a jittered point, so one land's woods thin into the next
 	var g: String = W.region(p + Vector2(n3.get_noise_2d(p.x*2.2, p.y*2.2), n3.get_noise_2d(p.x*2.2+99, p.y*2.2))*42.0)
-	f += {"wood":.34,"sand":-.5,"ash":-.1,"red":.05,"vale":0.0}[g]
+	f += {"wood":.34,"sand":-.5,"ash":-.16,"red":.05,"vale":0.0,"snow":.02,"slate":-.10,"moor":-.08,"fen":.10}[g]
 	return f
 
 func place(wd, road: PackedFloat32Array, S: int, sc: float):
 	wd.cells.clear(); for i in W.CELLS*W.CELLS: wd.cells.append({})
 	var add := func(nm: String, p: Vector2, s: float, sink := 0.0):
-		var c: Dictionary = wd.cells[W.cell(p)]
+		var c: Dictionary = wd.cells[W.cell(p)]; var g: String = W.region(p); var cold: bool = W.cold(g) or raw(p) > 5.0; var tree := nm.begins_with("tree")
+		nm += "|" + (("tree_snow" if cold else "tree_"+g if g in ["red","moor","slate","fen"] else "tree") if tree else "snow" if cold else g if g in ["red","slate"] else "")
 		if not c.has(nm): c[nm] = PackedFloat32Array()
 		c[nm].append_array([p.x, raw(p) - sink, p.y, randf()*TAU, s])
 	var clear := func(p: Vector2, r: float) -> bool:
@@ -262,7 +284,7 @@ func place(wd, road: PackedFloat32Array, S: int, sc: float):
 			if p.distance_to(t.pos) < R + r: return false
 		var x := clampi(int((p.x+HALF)*sc),0,S-1); var y := clampi(int((p.y+HALF)*sc),0,S-1)
 		return road[y*S+x] > r + .35 if road[y*S+x] < 8 else true
-	for k in 312000:
+	for k in 702000:
 		var p := Vector2(randf_range(-HALF+6,HALF-6), randf_range(-HALF+6,HALF-6)); var y := raw(p)
 		if y < .45 or y > 4.6: continue
 		var f := forest(p) + randf_range(-.08,.08)
@@ -271,7 +293,7 @@ func place(wd, road: PackedFloat32Array, S: int, sc: float):
 		var reg: String = W.region(p)
 		if f > .26:
 			var nm: String = ["tree_single_A","tree_single_A","tree_single_B"].pick_random() if reg != "red" else "tree_single_B"
-			if reg == "ash": nm = ["tree_single_A","tree_single_A_cut"].pick_random()
+			if reg == "ash" or reg == "slate": nm = ["tree_single_A","tree_single_A_cut"].pick_random()
 			add.call(nm, p, randf_range(.85,1.5), 0.0)
 		elif randf() < .035: add.call(["rock_single_A","rock_single_B","rock_single_C","rock_single_D","rock_single_E"].pick_random(), p, randf_range(1.0,2.6))
 		elif randf() < .012 and reg != "sand": add.call("tree_single_B" if randf() < .7 else "tree_single_A", p, randf_range(1.0,1.6))
@@ -285,14 +307,14 @@ func place(wd, road: PackedFloat32Array, S: int, sc: float):
 				if raw(p) < 2.6 or not clear.call(p, 2.6): continue
 				add.call(["mountain_A","mountain_B","mountain_C"].pick_random(), p, randf_range(1.5,3.0), .9)
 	# reeds
-	for k in 32000:
-		var p := Vector2(randf_range(-250,250), randf_range(-250,250)); var y := raw(p)
-		if y > -.05 and y < .22 and p.y > -135: add.call(["waterplant_A","waterplant_B","waterplant_C"].pick_random(), p, randf_range(1.4,2.2))
-		elif y < -.2 and y > -.9 and p.x < 95 and randf() < .10: add.call("waterlily_B", p, 2.2); wd.cells[W.cell(p)]["waterlily_B"][-4] = .03
+	for k in 74000:
+		var p := Vector2(randf_range(-380,380), randf_range(-380,380)); var y := raw(p)
+		if y > -.05 and y < .22 and not W.cold(W.region(p)): add.call(["waterplant_A","waterplant_B","waterplant_C"].pick_random(), p, randf_range(1.4,2.2))
+		elif y < -.2 and y > -.9 and randf() < (.30 if W.region(p) == "fen" else .08) and W.region(p) in ["vale","wood","fen","moor"]: add.call("waterlily_B", p, 2.2); wd.cells[W.cell(p)]["waterlily_B|"][-4] = .03
 
 func mesh(wd):
 	var C := 47
-	for cj in 12: for ci in 12:
+	for cj in W.CELLS: for ci in W.CELLS:
 		var v := PackedVector3Array(); var n := PackedVector3Array(); var ix := PackedInt32Array()
 		var top := -9.0
 		for j in C+1: for i in C+1:

@@ -23,7 +23,7 @@ func _task():
 	elif at != "": sel = at; look(Db.TOWNS[at].pos); _card()
 	else: Game.say(Story.stage().get("hint", Story.stage().goal), "scroll-unfurled")
 func scr(p: Vector2) -> Vector2: return (p - eye)*zoom + view.size*.5
-func set_zoom(z: float): zoom = clampf(z, 1.5, 7.0); view.queue_redraw()
+func set_zoom(z: float): zoom = clampf(z, .85, 7.0); view.queue_redraw()
 func _bound():
 	var m := view.size/zoom*.5; var h := float(WorldData.HALF)
 	eye = Vector2(clampf(centre.x, minf(0, m.x-h), maxf(0, h-m.x)), clampf(centre.y, minf(0, m.y-h), maxf(0, h-m.y)))
@@ -31,6 +31,7 @@ func _bound():
 func _text(p: Vector2, s: String, sz: int, col: Color):
 	var f := UI.serif(); var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; p.x -= w*.5
 	view.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 8, UI.INK); view.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+func _stone(p: Vector2, r: float, c: Color): view.draw_colored_polygon(PackedVector2Array([p + Vector2(0,-r), p + Vector2(r,0), p + Vector2(0,r), p + Vector2(-r,0)]), c)
 func _pin(p: Vector2, ic: String, sz: float): view.draw_texture_rect(UI.tex(ic), Rect2(p - Vector2(sz, sz)*.5, Vector2(sz, sz)), false)
 func _paint():
 	_bound(); view.draw_rect(Rect2(Vector2(), view.size), Color(.22,.45,.55)); var H := Vector2.ONE*WorldData.HALF
@@ -44,9 +45,10 @@ func _paint():
 		if not frame.has_point(p): continue
 		var f: String = Game.towns[t].fac; var c: Color = Game.banner if f == "player" else Db.FACTIONS[f].color; var r: float = 13.0 if d.type == "city" else 8.0
 		if f == "player": view.draw_circle(p, r + 9.0, UI.INK, true, -1, true); view.draw_circle(p, r + 7.0, UI.SUN, true, -1, true)
-		view.draw_circle(p, r + 3.0, UI.INK, true, -1, true); view.draw_circle(p, r, c.lightened(.1), true, -1, true)
-		if d.type == "city": view.draw_circle(p, 5.0, UI.CREAM, true, -1, true)
-		if d.type == "ruin": view.draw_circle(p, 3.0, UI.INK, true, -1, true)
+		if zoom < 1.6: r *= .72
+		if d.type == "ruin": _stone(p, r + 5.0, UI.INK); _stone(p, r + 1.5, c.lightened(.1))
+		else: view.draw_circle(p, r + 3.0, UI.INK, true, -1, true); view.draw_circle(p, r, c.lightened(.1), true, -1, true)
+		if d.type == "city": view.draw_circle(p, r*.38, UI.CREAM if c.get_luminance() < .6 else UI.INK, true, -1, true)
 		if t == sel: view.draw_arc(p, r + 10.0, 0, TAU, 32, UI.INK, 9.0, true); view.draw_arc(p, r + 10.0, 0, TAU, 32, UI.SUN, 5.0, true)
 		if t == sel or marks.has(t): labels.push_front([t, p, r])
 		elif d.type == "city" and zoom >= 2.0 or zoom >= 2.9: labels.append([t, p, r])
@@ -83,7 +85,7 @@ func _card():
 	UI.clear(card)
 	if sel == "":
 		card.add_child(UI.label("Where to?", 32, UI.GOLD, "serif")); card.add_child(UI.para("Tap a place to read about it and march there. Drag to look around.", 24, UI.DIM)); card.add_child(UI.rule())
-		for f in ["vale","sun","sylv","korr"]: card.add_child(_key(f, Db.FACTIONS[f].name + (", at war with you" if f in Game.wars else "")))
+		for f in Db.REALMS: card.add_child(_key(f, Db.FACTIONS[f].name + (", at war with you" if f in Game.wars else "")))
 		if Game.towns.values().any(func(x): return x.fac == "player"): card.add_child(_key("player", "Held by you"))
 		card.add_child(_key("hollow", "Ruins and the dead"))
 	else:
@@ -96,7 +98,7 @@ func _card():
 	if sel == "": card.add_child(UI.tall(UI.gap()))
 	card.add_child(UI.h([UI.grow(UI.button("Closer", func(): set_zoom(zoom*1.4))), UI.grow(UI.button("Further", func(): set_zoom(zoom/1.4)))], 10))
 func _key(f: String, s: String) -> Control:
-	var dot := PanelContainer.new(); var c: Color = Game.banner if f == "player" else Db.FACTIONS[f].color; dot.add_theme_stylebox_override("panel", UI.box(c.lightened(.1), UI.BAR if f == "player" else UI.INK, 6 if f == "player" else 3, 14, 0)); dot.custom_minimum_size = Vector2(28,28); dot.size_flags_vertical = SIZE_SHRINK_CENTER; return UI.h([dot, UI.label(s, 22)], 10)
+	var dot := PanelContainer.new(); var c: Color = Game.banner if f == "player" else Db.FACTIONS[f].color; dot.add_theme_stylebox_override("panel", UI.box(c.lightened(.1), UI.BAR if f == "player" else UI.INK, 6 if f == "player" else 3, 14, 0)); dot.custom_minimum_size = Vector2(28,28); dot.size_flags_vertical = SIZE_SHRINK_CENTER; return UI.h([dot, UI.label(s, 21)], 10)
 func _hours() -> float:
 	var r := World.route(Game.pos, World.gate(sel)); if r.size() < 2: return 0.0 if Game.pos.distance_to(Db.TOWNS[sel].pos) < 12.0 else -1.0
 	var h := 0.0; for i in r.size()-1: h += r[i].distance_to(r[i+1])/(Game.march_speed()*1.5*world._terrain_k(r[i]))

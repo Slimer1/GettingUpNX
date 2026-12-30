@@ -31,6 +31,10 @@ const CAST := {
 	"ilario": {"name":"Merchant-Prince Ilario Vance","head":"Mage_Head","hair":3,"skin":3,"gear":["robe_body","robe_legs","robe_arms","magecape"],"fac":"sun"},
 	"ysolde": {"name":"Warden Ysolde","head":"Rogue_Head","hair":6,"skin":4,"gear":["leather_body","fur_arms","leather_legs","furcape","staff_dawn"],"fac":"sylv"},
 	"vashka": {"name":"Warlord Vashka Dren","head":"Rogue_Head","hair":3,"skin":2,"gear":["black_body","black_arms","black_legs","furcape","blackaxe"],"fac":"korr"},
+	"sorrel": {"name":"Archmagister Sorrel Vane","head":"Mage_Head","hair":5,"skin":1,"gear":["arch_body","arch_arms","arch_legs","magecape","staff_storm"],"fac":"coll"},
+	"hadrak": {"name":"Forge-King Hadrak Mourn","head":"Barbarian_Head","hair":3,"skin":2,"gear":["black_body","black_arms","black_legs","warcape","maul"],"fac":"drak"},
+	"sigrun": {"name":"Jarl Sigrun Ice-Reader","head":"Rogue_Head","hair":6,"skin":0,"gear":["fur_body","steel_arms","fur_legs","furcape","pike"],"fac":"isen"},
+	"neris": {"name":"Tide-Marshal Neris Arrow","head":"Mage_Head","hair":2,"skin":4,"gear":["studded_body","studded_arms","leather_legs","cape","cutlass"],"fac":"mara"},
 	"corvin": {"name":"Corvin, the Hollow Prince","kind":"warrior","gear":["kingsbane","barrow"],"fac":"hollow"},
 	"wounded": {"name":"A dying scout","head":"Knight_Head","hair":2,"skin":1,"gear":["leather_body","leather_legs"],"fac":"vale"},
 }
@@ -40,7 +44,7 @@ const COMPANIONS := {
 	"bjarke": {"name":"Bjarke Half-Ear","arch":"great","tier":3,"town":"mosswatch","cost":220,"female":false,"head":"Barbarian_Head","hair":4,"skin":0,"title":"Bear's Bastard","bio":"Lost the ear to a bear and the bear to a bad temper. Laughs in battle, weeps at weddings.","say":"The dead broke my door. I broke them back, but there's a lot of them and one door. You fighting them? Good. I'm coming."},
 	"sefa": {"name":"Sefa Quickhand","arch":"rogue","tier":3,"town":"saltmere","cost":200,"female":true,"head":"Rogue_Head","hair":3,"skin":3,"title":"Duellist","bio":"Eleven duels, eleven wins, nine cities she can no longer enter.","say":"A crownless heir with an army of farmhands. That's either the worst wager in the League or the best. I'm a gambler. Deal me in."},
 	"tobias": {"name":"Old Tobias Wren","arch":"xbow","tier":3,"town":"thornwick","cost":150,"female":false,"head":"Knight_Head","hair":6,"skin":1,"title":"Royal Forester","bio":"Taught your brother to shoot. He will not say why he left the king's service, only when: the winter after the Red Pass.","say":"I had a prince in my charge once. Fine shot. I'd like another try at keeping one alive."},
-	"ilse": {"name":"Ilse Varr","arch":"storm","tier":3,"town":"goldhaven","cost":320,"female":true,"head":"Rogue_Head","hair":5,"skin":0,"title":"Stormcaller","bio":"Expelled from the collegium for what she calls a demonstration and they call the east wing.","say":"They told me lightning was not a serious discipline. I would like to be taken somewhere with a great many armoured men."},
+	"ilse": {"name":"Ilse Varr","arch":"storm","tier":3,"town":"goldhaven","cost":320,"female":true,"head":"Rogue_Head","hair":5,"skin":0,"title":"Stormcaller","bio":"Expelled from the collegium for what she calls a demonstration and they call the eighth tower.","say":"They told me lightning was not a serious discipline. I would like to be taken somewhere with a great many armoured men."},
 	"dregan": {"name":"Dregan Ashmantle","arch":"fire","tier":3,"town":"dunmarket","cost":300,"female":false,"head":"Mage_Head","hair":3,"skin":4,"title":"Exile of Karrgard","bio":"Korrath's best fire-worker until he refused to burn a village with the people still in it.","say":"I know what my people do in a pass. I can teach yours to survive it. I ask for bread, wages, and no questions about the scars."},
 }
 
@@ -215,6 +219,10 @@ const IDLE := {
 	"maren": ["Feet apart. Eyes up. You're not at court.","Rest them before you fight them. Tired men die of small mistakes.","Look at your crossbows. Now look at what's in front of them. Is it enough?"],
 	"ilario": ["Prices are up. Prices are always up. It is what makes them prices.","I have insured your life. Do not take that as a compliment, take it as a stake."],
 	"ysolde": ["The oak dropped a branch last night with no wind. I am trying not to read anything into it.","Walk softly. Not for our sake."],
+	"sorrel": ["You may touch anything in this room that is not humming.","One element is a talent. Four is a career. Pick up a different staff now and then, it will not bite. That one might."],
+	"hadrak": ["Your sword was made by a child or a Valeman. Which?","We sell to every side. It is the only honest neutrality."],
+	"sigrun": ["The ice says you will go home by a different road. The ice says that to everyone.","Eat. Sit. Then talk. Then eat."],
+	"neris": ["High water at six. Whatever you came to say, say it before then or say it on the stairs.","Pirates? I know several. We have dinner."],
 	"vashka": ["You are bold to stand in this hall. I like bold. I bury a lot of it."],
 }
 

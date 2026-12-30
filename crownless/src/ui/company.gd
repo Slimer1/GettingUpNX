@@ -18,10 +18,10 @@ func _list():
 	UI.clear(list)
 	for h: Hero in Game.army:
 		var hurt := h.hp < h.max_hp()*.98; var nm := UI.label(h.name, 24, UI.GOLD if h.special != "" else UI.TEXT, "bold"); nm.clip_text = true; UI.grow(nm)
-		var c := UI.v([UI.h([nm, UI.label("Lv %d" % h.level(), 21, UI.DIM)]), UI.label(Db.CLASSES[h.arch].name, 20, UI.DIM), UI.bar(h.hp/h.max_hp(), UI.GOOD if not hurt else UI.BAR if h.hp > h.max_hp()*.4 else UI.BAD, 10)], 3)
+		var c := UI.v([UI.h([nm, UI.label("Lv %d" % h.level(), 21, UI.DIM)]), UI.label(Db.class_text(h), 20, UI.DIM), UI.bar(h.hp/h.max_hp(), UI.GOOD if not hurt else UI.BAR if h.hp > h.max_hp()*.4 else UI.BAD, 10)], 3)
 		list.add_child(UI.card(UI.h([UI.class_badge(h.arch, 50), UI.grow(c)], 10), func(): sel = h; pick = -1; _list(); _mid(); _right(), h == sel, 10))
 func _mid():
-	UI.clear(mid); mid.add_child(UI.label(sel.name, 30, UI.TEXT, "serif")); mid.add_child(UI.h([UI.class_badge(sel.arch, 46), UI.v([UI.label("%s, level %d" % [Db.CLASSES[sel.arch].name, sel.level()], 25, UI.TEXT, "bold"), UI.label(sel.title, 20, UI.DIM)], 0)], 10))
+	UI.clear(mid); mid.add_child(UI.label(sel.name, 30, UI.TEXT, "serif")); mid.add_child(UI.h([UI.class_badge(sel.arch, 46), UI.v([UI.label("%s, level %d" % [Db.class_text(sel), sel.level()], 25, UI.TEXT, "bold"), UI.label(sel.title, 20, UI.DIM)], 0)], 10))
 	var f := UI.figure(sel, Vector2(350, 330)); mid.add_child(f)
 	var st := GridContainer.new(); st.columns = 2; st.add_theme_constant_override("h_separation", 18); st.add_theme_constant_override("v_separation", 0)
 	for x in [["Health","%d / %d" % [int(sel.hp), int(sel.max_hp())]],["Armour",str(int(sel.armour()))],["Damage",str(int(sel.damage()))],["Every","%.1f s" % sel.interval()],["Speed","%.1f m/s" % sel.speed()],["Block, dodge","%d%%, %d%%" % [int(sel.block_chance()*100), int(sel.dodge_chance()*100)]],["Kills",str(sel.kills)],["Battles",str(sel.battles)]]:
@@ -75,7 +75,9 @@ func _gear():
 	var side := UI.v([], 8); side.custom_minimum_size.x = 218
 	if pick >= 0 and pick < Game.inv.size():
 		var it: Dictionary = Game.inv[pick]; var sl: String = Db.item(it.id).slot
-		var dd := Bag.detail(it, sel.equip.get(sl)); side.add_child(UI.scroll(dd)); side.add_child(UI.button("Equip", func(): Game.inv.remove_at(pick); Game.inv.append_array(sel.put(it)); Game.flags.equipped = true; Game.changed.emit(); Game.check_story(); pick = -1; Sfx.ui("equip"); draw_all(), "", true))
+		var dd := Bag.detail(it, sel.equip.get(sl))
+		if sl == "main": var sk: String = Db.item(it.id).skill; dd.add_child(UI.label("%s skill: %d" % [Db.SKILLS[sk][0], int(sel.sk(sk))], 21, UI.TEXT, "bold"))
+		side.add_child(UI.scroll(dd)); side.add_child(UI.button("Equip", func(): Game.inv.remove_at(pick); Game.inv.append_array(sel.put(it)); Game.flags.equipped = true; Game.changed.emit(); Game.check_story(); pick = -1; Sfx.ui("equip"); draw_all(), "", true))
 	elif slot != "" and sel.equip.has(slot):
 		side.add_child(UI.scroll(Bag.detail(sel.equip[slot]))); side.add_child(UI.button("Remove", func(): Game.inv.append(sel.equip[slot]); sel.equip.erase(slot); Game.changed.emit(); Sfx.ui("equip"); draw_all()))
 	else: side.add_child(UI.para(Db.CLASSES[sel.arch].desc + ".\n\nOnly gear this class can use is shown.", 22, UI.DIM))
