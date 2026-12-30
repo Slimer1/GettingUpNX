@@ -138,8 +138,8 @@ func build_hud():
 	H.qt = UI.label("", 28, UI.GOLD, "serif"); H.qg = UI.para("", 22); var qc := UI.v([H.qt, H.qg], 2); qc.custom_minimum_size.x = 440
 	var q := UI.card(qc, _go_quest, false, 20); UI.paint(q, "plate", 0); q.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); q.offset_left = 30; q.offset_bottom = -28; q.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(q)
 	H.wait = UI.button("Rest", func(): world.halt(); world.waiting = not world.waiting if not world.waiting else false, "campfire"); H.wait.pressed.connect(_hud_refresh)
-	H.sp = UI.button("%d×" % int(Game.settings.speed), func(): Game.settings.speed = {1.0:2.0,2.0:3.0,3.0:1.0}.get(Game.settings.speed, 1.0); H.sp.text = "%d×" % int(Game.settings.speed); Game.save_settings(), "fast-forward-button")
-	var row := UI.h([UI.iconbtn("position-marker", func(): world.follow = true), H.wait, H.sp, UI.button("Journal", journal, "scroll-unfurled"), UI.button("Company", company, "rally-the-troops", true)], 12); row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); row.offset_right = -30; row.offset_bottom = -28; row.grow_horizontal = Control.GROW_DIRECTION_BEGIN; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(row)
+	H.sp = UI.button("%d×" % int(Game.settings.speed), func(): Game.settings.speed = {1.0:2.0,2.0:4.0,4.0:1.0}.get(Game.settings.speed, 1.0); H.sp.text = "%d×" % int(Game.settings.speed); Game.save_settings(), "fast-forward-button")
+	var row := UI.h([UI.iconbtn("position-marker", func(): world.follow = true), UI.button("Map", big_map, "map"), H.wait, H.sp, UI.button("Journal", journal, "scroll-unfurled"), UI.button("Company", company, "rally-the-troops", true)], 12); row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); row.offset_right = -30; row.offset_bottom = -28; row.grow_horizontal = Control.GROW_DIRECTION_BEGIN; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; hud.add_child(row)
 	_hud_refresh()
 func _hud_refresh():
 	if not H.has("gold") or not Game.active or not is_instance_valid(H.gold): return
@@ -166,6 +166,7 @@ func _go_quest():
 
 # ---------------------------------------------------------------- towns and screens
 func enter_town(t: String):
+	Game.freshen(t)
 	cur_town = t; world.town_view = t; world.halt(); _autosave(); _music()
 	for q in Game.quests.duplicate(): if q.kind == "deliver" and q.to == t: Game.finish_quest(q)
 	_town_screen(t)
@@ -173,6 +174,7 @@ func _town_screen(t: String):
 	var s := TownScreen.new(); s.t = t; cur_town = t; world.town_view = t
 	s.closed.connect(func(): close_over(); _music(); _idle()); s.talk.connect(func(id): UI.clear(over); _scene(id)); s.assault.connect(_assault); s.market.connect(func(x): _market(x)); open_over(s)
 func _market(t: String): var m := MarketScreen.new(); m.t = t; m.closed.connect(func(): _town_screen(t)); open_over(m)
+func big_map(): var k := MapScreen.new(); k.world = world; k.closed.connect(func(): close_over(); _idle()); open_over(k)
 func company(): var c := CompanyScreen.new(); c.closed.connect(func(): close_over(); world.refresh(); _idle()); open_over(c)
 func _queue_scene(id: String):
 	if id in queue or id == playing: return
@@ -243,7 +245,12 @@ func fight(p: Party, skip: bool):
 	if p.tag == "prince": o.kind = "barrow"; o.region = "ash"; o.hour = 17.4
 	_start_battle(o, skip, func(r): _report(r, p, ctx))
 func _assault(t: String):
-	if Db.TOWNS[t].type == "ruin":
+	if Db.TOWNS[t].type == "ruin" and t != "barrow":
+		if Game.fit().is_empty(): Game.say("No one can stand.", "hearts"); return
+		var g0 := Game.ruin_guard(t)
+		if g0: UI.clear(over); cur_town = ""; world.town_view = ""; _party_box(g0, true)
+		return
+	if t == "barrow":
 		var p := Game.story_party("prince")
 		if p == null:
 			p = Party.new(); p.id = Game.next_id; Game.next_id += 1; p.name = "The Hollow Prince"; p.fac = "hollow"; p.tag = "prince"; p.pos = Db.TOWNS.barrow.pos; p.mode = "camp"; p.units = Db.make_band("hollow", 46, 3.1)

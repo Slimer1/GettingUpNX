@@ -30,6 +30,10 @@ func _row(ic: String, a: String, b: String, cb: Callable, hot := false):
 	body.add_child(UI.card(UI.h([UI.icon(ic, 58, UI.GOLD if hot else UI.DIM), UI.grow(UI.v([UI.label(a, 27, UI.GOLD if hot else UI.TEXT, "bold"), UI.label(b, 21, UI.DIM)], 0))], 18), cb, hot, 7))
 func _main():
 	if d.type == "ruin":
+		if t != "barrow":
+			if Game.day() - int(s.get("cleared", -99)) < 21: body.add_child(UI.para("You have broken the dead here and emptied the vaults. Something will find its way back in time.", 25, UI.DIM))
+			else: _row("crossed-swords", "Go in among the dead", "Good arms were buried here, and so were their owners", func(): assault.emit(t), true)
+			return
 		if Game.stage == "prince": _row("crossed-swords", "Enter the barrow", "Your brother is waiting. So are his.", func(): assault.emit(t), true)
 		else: body.add_child(UI.para("The doors of the barrow are shut and something behind them is not asleep. Not yet.", 25, UI.DIM))
 		return

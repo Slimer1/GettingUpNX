@@ -12,7 +12,7 @@ var inv: Array = []            # {id,q}
 var goods := {}
 var gold := 200; var food := 30.0; var renown := 0; var morale := 70.0
 var time := 8.0                # hours since the campaign began
-var pos := Vector2(-46, 48)
+var pos := Vector2(-113, 118)
 var banner := Color(.16,.36,.78)
 var rel := {"vale":30,"sun":0,"sylv":0,"korr":-20}
 var wars: Array = []
@@ -46,19 +46,24 @@ func new_game(h: Hero, col: Color, back: String):
 	for s in BACKGROUNDS[back]: h.skills[s] = float(BACKGROUNDS[back][s])
 	h.arch = Db.HEIR_CLASS[back]; h.equip = Db.best_kit(h.arch)
 	h.hp = h.max_hp()
-	army = [h]; inv = []; goods = {}; gold = 200 if back != "courtier" else 320; food = 36; renown = 0; morale = 70; time = 8; pos = Vector2(-45, 49)
+	army = [h]; inv = []; goods = {}; gold = 200 if back != "courtier" else 320; food = 36; renown = 0; morale = 70; time = 8; pos = World.gate("highcrown") + Vector2(1,1)
 	rel = {"vale":30,"sun":0,"sylv":0,"korr":-20}; wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []
 	stats = {"won":0,"lost":0,"slain":0,"fallen":0}
 	for a in ["sword","spear","xbow"]: join(Db.make_unit("vale", a, 1))
 	towns = {}
-	for t in Db.TOWNS: towns[t] = {"fac":Db.TOWNS[t].fac,"stock":[],"recruits":[],"garr":[],"board":[]}
-	for t in Db.TOWNS: restock(t)
-	for i in 13: spawn_bandits()
-	for f in ["vale","sun","sylv","korr"]: for i in 2: spawn_patrol(f)
-	for i in 3: spawn_hollow()
+	_found_towns()
+	_populate()
 	active = true
 	note("You ride out in the finest %s's arms the royal armoury holds." % Db.CLASSES[h.arch].name)
 	note("Your father has sent you out of Highcrown with three soldiers and two hundred crowns.")
+
+## How many warbands roam: the same density as one per few towns, whatever the size of the map.
+const BANDITS := 84; const PATROLS := 12; const HOLLOW := 18
+func _found_towns(): for t in Db.TOWNS: if not towns.has(t): towns[t] = {"fac":Db.TOWNS[t].fac,"stock":[],"recruits":[],"garr":[],"board":[]}
+func _populate():
+	for i in BANDITS - 6: spawn_bandits()
+	for f in ["vale","sun","sylv","korr"]: for i in PATROLS: spawn_patrol(f)
+	for i in HOLLOW: spawn_hollow()
 
 func join(h: Hero):
 	h.fac = "player"; army.append(h); changed.emit()
@@ -101,10 +106,13 @@ func good_price(t: String, g: String) -> int:
 func add_item(it: Dictionary): inv.append(it); changed.emit()
 func sort_inv(): inv.sort_custom(func(a, b): return Db.item_price(a) > Db.item_price(b))
 
+## Shelves, recruits and notices change every three days, but only where you go to see them.
+func freshen(t: String):
+	if day() - int(towns[t].get("day", -9)) >= 3: restock(t)
 func restock(t: String):
 	var d: Dictionary = Db.TOWNS[t]; var s: Dictionary = towns[t]
 	if d.type == "ruin": return
-	s.stock = []; s.recruits = []
+	s.stock = []; s.recruits = []; s.day = day()
 	var lvl: float = 1.0 + d.get("size", 1)*.55 + minf(1.2, renown/250.0)
 	if d.type == "city":
 		for i in 9 + d.size*3:
@@ -129,7 +137,8 @@ func make_quest(t: String) -> Dictionary:
 			o.name = ["Red Jory's Boys","the Gallows Nine","the Ditch Wolves","Mother Skint's lot","the Unpaid","the Tollmen","the Barefoot Company"].pick_random()
 			o.title = "Bounty: " + o.name; o.text = "About %d outlaws are robbing the roads near %s. Bring proof they have stopped." % [o.n, Db.TOWNS[t].name]
 		"deliver":
-			var c := Db.TOWNS.keys().filter(func(x): return x != t and Db.TOWNS[x].type != "ruin" and not towns[x].fac in wars)
+			var c := Db.TOWNS.keys().filter(func(x): return x != t and Db.TOWNS[x].type != "ruin" and not towns[x].fac in wars and Db.TOWNS[x].pos.distance_to(Db.TOWNS[t].pos) < 125.0)
+			if c.is_empty(): c = [t]
 			o.to = c.pick_random(); var dist: float = Db.TOWNS[t].pos.distance_to(Db.TOWNS[o.to].pos); o.gold = 40 + int(dist*1.5); o.renown = 4; o.due = 0
 			o.days = 3 + int(dist/22.0); o.title = "Dispatch to " + Db.TOWNS[o.to].name; o.text = "A sealed chest must reach %s within %d days. Do not open it. Do not ask." % [Db.TOWNS[o.to].name, o.days]
 		"levy":
@@ -140,10 +149,12 @@ func make_quest(t: String) -> Dictionary:
 func accept_quest(q: Dictionary):
 	quests.append(q); towns[q.from].board.erase(q)
 	if q.kind == "bounty":
-		var p := spawn_near(Db.TOWNS[q.from].pos, 13, 24, "bandit", q.n, 1.0 + minf(2.2, renown/170.0), q.name)
-		p.quest = q.id; p.mode = "camp"
+		_bounty_camp(q)
 	if q.kind == "deliver": q.due = day() + q.days
 	note("Took work: " + q.title); changed.emit()
+
+func _bounty_camp(q: Dictionary):
+	var p := spawn_near(Db.TOWNS[q.from].pos, 13, 24, "bandit", q.n, 1.0 + minf(2.2, renown/170.0), q.name); p.quest = q.id; p.mode = "camp"
 
 func finish_quest(q: Dictionary):
 	quests.erase(q); gold += q.gold; add_renown(q.renown)
@@ -214,7 +225,6 @@ func new_day():
 	var tax := 0
 	for t in towns: if towns[t].fac == "player": tax += 45*Db.TOWNS[t].get("size", 1)
 	if tax: gold += tax; say("Your cities send %d crowns." % tax, "coins")
-	if day() % 3 == 0: for t in towns: restock(t)
 	for q in quests.duplicate():
 		if q.kind == "deliver" and day() > q.due: quests.erase(q); say("Too late: " + q.title, "scroll-unfurled")
 	var nb := 0; var nh := 0; var np := {}
@@ -223,10 +233,10 @@ func new_day():
 			if p.fac == "bandit": nb += 1
 			elif p.fac == "hollow": nh += 1
 			else: np[p.fac] = np.get(p.fac, 0) + 1
-	for i in clampi(14 - nb, 0, 3): spawn_bandits()   # replace losses over a few days
-	if nh < (3 if not Story.past("risen") else 5): spawn_hollow()
+	for i in clampi(BANDITS - nb, 0, 14): spawn_bandits()   # replace losses over a few days
+	for i in clampi((HOLLOW if not Story.past("risen") else HOLLOW + 10) - nh, 0, 5): spawn_hollow()
 	for f in ["vale","sun","sylv","korr"]:
-		if np.get(f, 0) < 2 and holds(f) > 0: spawn_patrol(f)
+		for i in clampi(PATROLS - np.get(f, 0), 0, 3): if holds(f) > 0: spawn_patrol(f)
 	if me: me.train("leadership", 1.0 + army.size()*.12)
 	check_story(); changed.emit(); save_game("auto")
 
@@ -244,26 +254,34 @@ func wd() -> WorldData:
 func open_spot(c: Vector2, r0: float, r1: float) -> Vector2:
 	for i in 400:
 		var p := c + Vector2.from_angle(randf()*TAU)*randf_range(r0, r1)
-		if absf(p.x) < 100 and absf(p.y) < 100 and wd().walk_at(p.x, p.y) in [1,2] and reachable(p): return p
+		if wd().walk_at(p.x, p.y) in [1,2]: return p   # the bake closes every pocket that cannot be reached
 	return c
-func reachable(p: Vector2) -> bool: return World.route(p, Db.TOWNS.crossmere.pos).size() > 1
 
 func spawn_near(c: Vector2, r0: float, r1: float, fac: String, n: int, tier: float, nm: String) -> Party:
 	var p := Party.new(); p.id = next_id; next_id += 1; p.name = nm; p.fac = fac; p.pos = open_spot(c, r0, r1); p.goal = p.pos
 	p.units = Db.make_band(fac, n, tier); p.speed = clampf(5.6 - n*.03, 3.6, 5.6); parties.append(p); return p
 
+## A roaming band whose soldiers are only drawn up when you come near, sized to the company you lead by then.
+func spawn_roaming(c: Vector2, r0: float, r1: float, fac: String, spec: Dictionary, nm: String) -> Party:
+	var p := Party.new(); p.id = next_id; next_id += 1; p.name = nm; p.fac = fac; p.pos = open_spot(c, r0, r1); p.goal = p.pos; p.spec = spec; parties.append(p); return p
+func muster(p: Party):
+	var k: float = p.spec.k; var q: float = p.spec.t; p.spec = {}; var n := 0; var tier := 1.0
+	match p.fac:
+		"bandit": n = clampi(int(k*maxi(7, army.size())), 3, 42); tier = 1.0 + minf(2.3, renown/170.0)*q
+		"hollow": n = clampi(int(k*maxi(10, army.size())), 8, 44); tier = 1.4 + minf(2.0, renown/200.0)
+		_: n = int(k) + mini(20, renown/25); tier = 1.9 + minf(1.6, renown/320.0)
+	p.units = Db.make_band(p.fac, n, tier); p.speed = clampf(5.6 - n*.03, 3.6, 5.6)
 func spawn_bandits():
 	var t: Dictionary = Db.TOWNS[Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin").pick_random()]
-	var n := clampi(int(randf_range(.45, 1.15)*maxi(7, army.size())), 3, 42)
-	var p := spawn_near(t.pos, 12, 26, "bandit", n, 1.0 + minf(2.3, renown/170.0)*randf_range(.6,1.1), ["Footpads","Outlaws","Deserters","Highwaymen","Reavers"].pick_random())
-	if active and p.pos.distance_to(pos) < 18: p.pos = open_spot(t.pos, 14, 30)
+	var p := spawn_roaming(t.pos, 12, 26, "bandit", {"k":randf_range(.45, 1.15),"t":randf_range(.6,1.1)}, ["Footpads","Outlaws","Deserters","Highwaymen","Reavers"].pick_random())
+	for i in 4: if p.pos.distance_to(pos) < 20: p.pos = open_spot(t.pos, 14, 34); p.goal = p.pos
 func spawn_patrol(f: String):
 	var c := towns.keys().filter(func(x): return towns[x].fac == f and Db.TOWNS[x].type == "city")
 	if c.is_empty(): return
-	var t: String = c.pick_random()
-	var p := spawn_near(Db.TOWNS[t].pos, 6, 12, f, randi_range(14, 24) + mini(20, renown/25), 1.9 + minf(1.6, renown/320.0), Db.FACTIONS[f].adj + " patrol"); p.home = t
+	var t: String = c.pick_random(); spawn_roaming(Db.TOWNS[t].pos, 6, 14, f, {"k":randi_range(14, 24),"t":1.0}, Db.FACTIONS[f].adj + " patrol").home = t
 func spawn_hollow():
-	spawn_near(Vector2(-10,-68), 6, 34, "hollow", clampi(int(randf_range(.6,1.2)*maxi(10, army.size())), 8, 44), 1.4 + minf(2.0, renown/200.0), "The Hollow")
+	var t: String = Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type == "ruin").pick_random()
+	spawn_roaming(Db.TOWNS[t].pos, 8, 55, "hollow", {"k":randf_range(.6,1.2),"t":1.0}, "The Hollow")
 
 func story_party(tag: String) -> Party:
 	for p: Party in parties: if p.tag == tag: return p
@@ -276,13 +294,13 @@ func ensure_story_party(tag: String):
 	if story_party(tag): return
 	var p: Party
 	match tag:
-		"crows": p = spawn_near(Vector2(4,54), 0, 6, "bandit", 7, 1.0, "The Crow Gang"); p.mode = "camp"
-		"reavers": p = spawn_near(Vector2(70,74), 0, 9, "bandit", 18, 1.9, "Salt Reavers"); p.mode = "camp"
-		"risen": p = spawn_near(Vector2(-22,-54), 0, 9, "hollow", 20, 2.0, "The Drilled Dead"); p.mode = "camp"
+		"crows": p = spawn_near(Db.TOWNS.thornwick.pos + Vector2(20,-8), 0, 7, "bandit", 7, 1.0, "The Crow Gang"); p.mode = "camp"
+		"reavers": p = spawn_near(Db.TOWNS.goldhaven.pos + Vector2(12,20), 0, 10, "bandit", 18, 1.9, "Salt Reavers"); p.mode = "camp"
+		"risen": p = spawn_near(Db.TOWNS.mosswatch.pos + Vector2(22,6), 0, 10, "hollow", 20, 2.0, "The Drilled Dead"); p.mode = "camp"
 		"vashka":
-			p = spawn_near(Vector2(22,-12), 0, 6, "korr", 31, 2.8, "Vashka Dren's host"); p.mode = "camp"
+			p = spawn_near(Db.TOWNS.ironpass.pos + Vector2(-8,14), 0, 7, "korr", 31, 2.8, "Vashka Dren's host"); p.mode = "camp"
 			var v := Db.make_unit("korr", "great", 5); var c := Story.cast_hero("vashka"); v.name = c.name; v.title = "Warlord"; v.head = c.head; v.hair = c.hair; v.skin = c.skin; v.equip = c.equip; v.skills.toughness = 80.0; v.hp = v.max_hp(); p.units[0] = v
-		"host": p = spawn_near(Vector2(-46,38), 0, 7, "hollow", 48, 2.8, "The Hollow host"); p.mode = "camp"
+		"host": p = spawn_near(Db.TOWNS.highcrown.pos + Vector2(8,-13), 0, 7, "hollow", 48, 2.8, "The Hollow host"); p.mode = "camp"
 	p.tag = tag
 
 # ---------------------------------------------------------------- story
@@ -368,6 +386,9 @@ func settle(res: Dictionary, p: Party, ctx := {}) -> Dictionary:
 			if p.fac in rel: rel[p.fac] = maxi(-100, rel[p.fac] - 4)
 			if p.fac in ["bandit","hollow"]:
 				for f in rel: rel[f] = mini(100, rel[f] + 1)
+			if p.fac == "hollow" and p.home != "":
+				towns[p.home].cleared = day(); for i in 3: var it := Db.random_item(4, .25); rep.loot.append(it); inv.append(it)
+				note("You broke the dead of %s and opened its vaults." % Db.TOWNS[p.home].name)
 			for q in quests.duplicate(): if q.kind == "bounty" and q.id == p.quest: finish_quest(q)
 			match p.tag:
 				"crows": set_stage("crows_done")
@@ -398,6 +419,12 @@ func _sum(d: Dictionary) -> int:
 	for k in d: s += d[k]
 	return s
 
+## The dead who keep a ruin. They gather again some weeks after being broken.
+func ruin_guard(t: String) -> Party:
+	if day() - int(towns[t].get("cleared", -99)) < 21: return null
+	for p: Party in parties: if p.home == t and p.fac == "hollow": return p
+	var p := spawn_near(Db.TOWNS[t].pos, 0, 1, "hollow", clampi(int(army.size()*1.15), 14, 60), 1.8 + minf(1.8, renown/260.0), "The dead of " + Db.TOWNS[t].name)
+	p.home = t; p.mode = "camp"; p.pos = Db.TOWNS[t].pos; return p
 func garrison(t: String) -> Array:
 	if towns[t].garr.is_empty(): towns[t].garr = Db.make_band(towns[t].fac, Db.TOWNS[t].get("garr", 12), 2.5)
 	return towns[t].garr
@@ -406,11 +433,12 @@ func garrison(t: String) -> Array:
 func path(slot: String) -> String: return "user://save_%s.dat" % slot
 func has_save(slot: String) -> bool: return FileAccess.file_exists(path(slot))
 const PLAIN := ["inv","goods","gold","food","renown","morale","time","pos","banner","rel","wars","next_id","stage","flags","quests","journal","stats"]
+const MAP := 2                 # saves from before the great map are moved onto it
 func save_game(slot := "auto") -> bool:
 	if not active: return false
-	var d := {"v":VERSION,"army":army.map(func(h): return h.to_dict()),"parties":parties.map(func(p): return p.to_dict()),"towns":{}, "when":Time.get_datetime_string_from_system()}
+	var d := {"v":VERSION,"map":MAP,"army":army.map(func(h): return h.to_dict()),"parties":parties.map(func(p): return p.to_dict()),"towns":{}, "when":Time.get_datetime_string_from_system()}
 	for k in PLAIN: d[k] = get(k)
-	for t in towns: d.towns[t] = {"fac":towns[t].fac,"stock":towns[t].stock,"board":towns[t].board,"recruits":towns[t].recruits.map(func(h): return h.to_dict()),"garr":towns[t].garr.map(func(h): return h.to_dict())}
+	for t in towns: d.towns[t] = {"fac":towns[t].fac,"day":towns[t].get("day",-9),"stock":towns[t].stock,"board":towns[t].board,"recruits":towns[t].recruits.map(func(h): return h.to_dict()),"cleared":towns[t].get("cleared",-99),"garr":towns[t].garr.map(func(h): return h.to_dict())}
 	# write beside, then swap, so a killed app never leaves half a save
 	var f := FileAccess.open(path(slot)+".tmp", FileAccess.WRITE)
 	if f == null: return false
@@ -430,11 +458,23 @@ func fit_classes():
 	for h: Hero in army: _strip(h, true)
 	for t in towns: for h: Hero in towns[t].recruits: _strip(h, false)
 func _strip(h: Hero, keep: bool):
+	var armed := h.equip.has("main")   # someone unarmed by choice stays unarmed
 	for s in h.equip.keys():
 		if Db.can_use(h.arch, h.equip[s].id) or (h == me and h.equip[s].id == "crown_head"): continue
 		if keep: inv.append(h.equip[s])
 		h.equip.erase(s)
-	if not h.equip.has("main"): h.equip.main = {"id":Db.ARCH_WPN[h.arch][0][0],"q":1}
+	if armed and not h.equip.has("main"): h.equip.main = {"id":Db.ARCH_WPN[h.arch][0][0],"q":1}
+const OLD_POS := {"highcrown":Vector2(-52,46),"thornwick":Vector2(-14,60),"crossmere":Vector2(-4,14),"goldhaven":Vector2(62,58),"saltmere":Vector2(74,18),"eldergrove":Vector2(-66,-20),"mosswatch":Vector2(-40,-58),"ironpass":Vector2(28,-22),"karrgard":Vector2(66,-46),"millbrook":Vector2(-34,30),"fenwick":Vector2(18,50),"oakhollow":Vector2(-78,8),"wyrmrest":Vector2(-36,-28),"dunmarket":Vector2(44,34),"redhollow":Vector2(48,-22),"barrow":Vector2(6,-76)}
+func _move_to_great_map():
+	var near := "highcrown"
+	for t in OLD_POS: if Db.TOWNS[t].type != "ruin" and OLD_POS[t].distance_to(pos) < OLD_POS[near].distance_to(pos): near = t
+	pos = World.gate(near); parties = []; _found_towns(); _populate(); active = true
+	for q in quests:
+		if q.kind == "deliver": q.due += 8
+		if q.kind == "bounty": _bounty_camp(q)
+	var at: String = Story.stage().at
+	if at.begins_with("#"): ensure_story_party(at.substr(1))
+	say("The realm has grown. You are outside %s." % Db.TOWNS[near].name, "treasure-map")
 func load_game(slot: String) -> bool:
 	var d := peek(slot)
 	if d.is_empty(): return false
@@ -443,5 +483,6 @@ func load_game(slot: String) -> bool:
 	parties = d.parties.map(func(p): return Party.from_dict(p)); towns = {}
 	for t in d.towns:
 		towns[t] = d.towns[t]; towns[t].recruits = towns[t].recruits.map(func(h): return Hero.from_dict(h)); towns[t].garr = towns[t].garr.map(func(h): return Hero.from_dict(h))
+	if d.get("map", 1) < MAP: _move_to_great_map()
 	drop_old_story_parties(); fit_classes(); active = true; changed.emit()
 	return true

@@ -140,25 +140,8 @@ const GOODS := {
 	"salt": ["Salt","powder",18,"Sunmere's white gold."], "silk": ["Silk","rolled-cloth",58,"Comes by ship; goes by cart."],
 }
 
-## Settlements. pos in world units (x east, z south, map spans -110..110).
-const TOWNS := {
-	"highcrown": {"name":"Highcrown","type":"city","fac":"vale","pos":Vector2(-52,46),"lord":"king","garr":46,"size":4,"spec":["iron","steel"],"makes":"grain","wants":"silk","desc":"Seat of House Aldermere. Six kings are buried under the hall you learned to walk in."},
-	"thornwick": {"name":"Thornwick","type":"city","fac":"vale","pos":Vector2(-14,60),"lord":"maren","garr":20,"size":2,"spec":["leather","iron"],"makes":"ale","wants":"iron_ore","desc":"A frontier garrison town where your father sends soldiers he means to make, or be rid of."},
-	"crossmere": {"name":"Crossmere","type":"city","fac":"vale","pos":Vector2(-4,14),"lord":"","garr":26,"size":3,"spec":["leather","studded"],"makes":"grain","wants":"furs","desc":"Four roads meet here, and so does every rumour in the realm."},
-	"goldhaven": {"name":"Goldhaven","type":"city","fac":"sun","pos":Vector2(62,58),"lord":"ilario","garr":38,"size":4,"spec":["studded","robe"],"makes":"salt","wants":"grain","desc":"Harbour lights, copper domes, and a clerk at every gate counting what you brought."},
-	"saltmere": {"name":"Saltmere","type":"city","fac":"sun","pos":Vector2(74,18),"lord":"","garr":26,"size":2,"spec":["studded","leather"],"makes":"silk","wants":"ale","desc":"White pans, white walls, and gulls that will take the bread out of your hand."},
-	"eldergrove": {"name":"Eldergrove","type":"city","fac":"sylv","pos":Vector2(-66,-20),"lord":"ysolde","garr":34,"size":3,"spec":["fur","robe"],"makes":"furs","wants":"salt","desc":"The hold is built around one oak. No one alive has seen all of it."},
-	"mosswatch": {"name":"Mosswatch","type":"city","fac":"sylv","pos":Vector2(-40,-58),"lord":"","garr":24,"size":2,"spec":["fur","leather"],"makes":"furs","wants":"iron_ore","desc":"The last hearth before the barrow country. They bar the doors at dusk now."},
-	"ironpass": {"name":"Ironpass","type":"city","fac":"korr","pos":Vector2(28,-22),"lord":"","garr":30,"size":2,"spec":["iron","fur"],"makes":"iron_ore","wants":"grain","desc":"A fortress built in the throat of the Red Pass out of the stones of a Vale one."},
-	"karrgard": {"name":"Karrgard","type":"city","fac":"korr","pos":Vector2(66,-46),"lord":"vashka","garr":42,"size":4,"spec":["steel","black"],"makes":"iron_ore","wants":"ale","desc":"Forges that have not gone cold in ninety years."},
-	"millbrook": {"name":"Millbrook","type":"village","fac":"vale","pos":Vector2(-34,30),"desc":"Wheat to the horizon and one very old windmill."},
-	"fenwick": {"name":"Fenwick","type":"village","fac":"vale","pos":Vector2(18,50),"desc":"Eel-catchers and peat-cutters, unimpressed by princes."},
-	"oakhollow": {"name":"Oakhollow","type":"village","fac":"sylv","pos":Vector2(-78,8),"desc":"Charcoal smoke, tall children, no walls."},
-	"wyrmrest": {"name":"Wyrmrest","type":"village","fac":"sylv","pos":Vector2(-36,-28),"desc":"They swear the hill is a sleeping dragon. It does look like one."},
-	"dunmarket": {"name":"Dunmarket","type":"village","fac":"sun","pos":Vector2(44,34),"desc":"Half the stalls are gone by noon and all the bargains by dawn."},
-	"redhollow": {"name":"Redhollow","type":"village","fac":"korr","pos":Vector2(48,-22),"desc":"Miners' cottages under red cliffs."},
-	"barrow": {"name":"The Barrow of Kings","type":"ruin","fac":"hollow","pos":Vector2(6,-76),"desc":"The first kings lie here. They used to lie still."},
-}
+## Every settlement, from src/settlements.gd.
+var TOWNS: Dictionary = Settlements.all()
 
 const FIRST_M := ["Aldric","Bram","Cedric","Doran","Edric","Finn","Garrick","Hale","Ivo","Jory","Kell","Leofric","Merek","Nils","Osgar","Perrin","Quill","Rolf","Stellan","Tobin","Ulric","Wat","Yorick","Alden","Corbin","Hob","Tam","Wulf","Eamon","Piers"]
 const FIRST_F := ["Ada","Brenna","Cerys","Dagny","Elspeth","Freya","Gwen","Hild","Isolde","Jocelyn","Kara","Linnet","Maud","Nessa","Oda","Petra","Rosalind","Sunniva","Thea","Una","Wynn","Ysmay","Alys","Bera","Edda","Greta","Ingrid","Mirren","Runa","Tilda"]

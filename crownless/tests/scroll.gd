@@ -27,7 +27,7 @@ func _ready():
 	Game.new_game(m.cr.h, Color.BLUE, "soldier"); Game.stage = "company"; Game.gold = 9000; m.start_world(); await w(20)
 	for i in 14: Game.join(Db.make_unit("player", ["sword","xbow","fire"][i % 3], 2))
 	for i in 60: Game.inv.append(Db.random_item(3))
-	var s: Dictionary = Game.towns.goldhaven
+	Game.freshen("goldhaven"); var s: Dictionary = Game.towns.goldhaven
 	for i in 30: s.stock.append(Db.random_item(3)); s.recruits.append(Db.make_unit("sun","spear",1)); s.board.append(s.board[0] if s.board else {"title":"Job","text":"Text","gold":1,"renown":1})
 	m.enter_town("goldhaven"); await w(20); m.over.get_child(-1).go("recruit"); await all("recruit"); m.over.get_child(-1).go("board"); await all("board")
 	m.close_over(); await w(3); var k := MarketScreen.new(); k.t = "goldhaven"; m.over.add_child(k); await all("market buy")

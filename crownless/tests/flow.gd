@@ -30,6 +30,7 @@ func _ready():
 	m.enter_town("goldhaven" if Db.TOWNS.has("goldhaven") else "highcrown"); await w(.6); await shot("town")
 	var t: TownScreen = m.over.get_child(-1); t.go("recruit"); await w(.3); await shot("recruit"); t.go("tavern"); await w(.3); await shot("tavern"); t.go("board"); await w(.3); await shot("board"); t.go("healer"); await w(.2); await shot("healer"); t.go("keep"); await w(.2); await shot("keep")
 	m._market(t.t); await w(.3); await shot("market"); var k: MarketScreen = m.over.get_child(-1); k.sel = 2; k.draw_all(); await w(.3); await shot("buy"); k.mode = "goods"; k.draw_all(); await w(.3); await shot("goods")
+	m.close_over(); Game.towns.crossmere.fac = "player"; m.big_map(); await w(.4); await shot("map"); var mp: MapScreen = m.over.get_child(-1); mp._tap(mp.scr(Db.TOWNS.goldhaven.pos)); mp._tap(mp.view.size*.5); mp.set_zoom(1.6); await w(.2); await shot("mapfar")
 	m.close_over(); m.company(); await w(.3); await shot("company"); var c: CompanyScreen = m.over.get_child(-1); c.slot = "main"; c.pick = Game.inv.find_custom(func(x): return Db.item(x.id).slot == "main" and Db.can_use(c.sel.arch, x.id)); c._right(); await w(.3); await shot("gear"); c.tab = "skills"; c._right(); await w(.3); await shot("skills")
 	m.close_over(); m._idle(); m.journal(); await w(.3); await shot("journal"); m.close_modal(); m.menu(); await w(.2); await shot("menu"); m.close_modal(); m.settings(); await w(.2); await shot("settings"); m.close_modal()
 	var p: Party

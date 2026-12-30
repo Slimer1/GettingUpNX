@@ -29,10 +29,14 @@ static func grid() -> AStarGrid2D:
 	var w := Game.wd(); var N := WorldData.N
 	astar = AStarGrid2D.new(); astar.region = Rect2i(0,0,N,N); astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE; astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE; astar.update()
-	for j in N: for i in N:
-		var v := w.walk[j*N+i]
-		if v == 0: astar.set_point_solid(Vector2i(i,j))
-		else: astar.set_point_weight_scale(Vector2i(i,j), [0,1.0,1.35,1.9,2.4][v])
+	for j in N:   # equal neighbours go in as one strip: far quicker than point by point
+		var a := 0
+		while a < N:
+			var v := w.walk[j*N+a]; var b := a + 1
+			while b < N and w.walk[j*N+b] == v: b += 1
+			if v == 0: astar.fill_solid_region(Rect2i(a, j, b-a, 1))
+			elif v > 1: astar.fill_weight_scale_region(Rect2i(a, j, b-a, 1), [0,1.0,1.35,1.9,2.4][v])
+			a = b
 	return astar
 static func snap(p: Vector2) -> Vector2i:
 	var g := grid(); var c := Vector2i(roundi(p.x), roundi(p.y)) + Vector2i(WorldData.HALF, WorldData.HALF)
@@ -55,7 +59,11 @@ static func route(a: Vector2, b: Vector2) -> PackedVector2Array:
 	return o
 static func radius(t: String) -> float:
 	var d: Dictionary = Db.TOWNS[t]; return 4.4 + d.get("size",1)*.75 if d.type == "city" else 3.4
+static var gates := {}
 static func gate(t: String) -> Vector2:
+	if not gates.has(t): gates[t] = _gate(t)
+	return gates[t]
+static func _gate(t: String) -> Vector2:
 	var c: Vector2 = Db.TOWNS[t].pos; var R := radius(t) + .8; var b := c + Vector2(0,R); var bd := 1e9
 	for pl in Game.wd().road_lines:
 		if pl[0].distance_to(c) > 1.5 and pl[-1].distance_to(c) > 1.5: continue
@@ -76,37 +84,56 @@ func _ready():
 	tm.set_shader_parameter("splat", load("res://assets/splat.png")); tm.set_shader_parameter("noise", Props.noise())
 	for c in wd.chunks:
 		var m := MeshInstance3D.new(); m.mesh = c; m.material_override = tm; add_child(m)
-	var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(700,700); w.mesh = pm
+	var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1500,1500); w.mesh = pm
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); wm.set_shader_parameter("noise", Props.noise()); wm.set_shader_parameter("height", wd.height_tex)
 	w.material_override = wm; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(w)
-	_scatter()
-	for t in Db.TOWNS: _town(t)
-	for b in wd.bridges: _bridge(b[0], b[1])
 	_marker(); _snow()
 	hero_tok = _token(Game.me if Game.me else Db.make_unit("vale","sword",2), Game.banner, ""); hero_tok.scale *= 1.15; add_child(hero_tok)
 	var l := OmniLight3D.new(); l.light_color = Color(1,.7,.4); l.omni_range = 7; l.position.y = 2.4; l.name = "torch"; l.light_energy = 0; hero_tok.add_child(l)
-	focus = ground(Game.pos); apply_quality(); refresh(); _place_cam(1.0)
+	focus = ground(Game.pos); apply_quality(); refresh(); _place_cam(1.0); _stream(true)
 
 func apply_quality(): sky.quality(Game.settings.quality, 75.0 if Game.settings.quality < 2 else 110.0)
 
-func _scatter():
-	seed(5)
-	for nm in wd.props:
-		var a: PackedFloat32Array = wd.props[nm]; var buckets := {}
-		for i in range(0, a.size(), 5):
-			var p := Vector2(a[i], a[i+2]); var y := a[i+1]; var reg := WorldData.region(p); var k := ""
-			var cold: bool = reg == "ash" or y > 5.0
-			if nm.begins_with("tree"): k = "tree_snow" if cold else "tree_red" if reg == "red" else "tree"
-			elif cold: k = "snow"
-			elif reg == "red" or (nm.begins_with("mountain") and p.x > 10 and p.y < 5): k = "red"
-			var key := [int((p.x+115)/46), int((p.y+115)/46), k]
-			if not buckets.has(key): buckets[key] = []
-			buckets[key].append(Transform3D(Basis(Vector3.UP, a[i+3]).scaled(Vector3(a[i+4], a[i+4]*randf_range(.9,1.15), a[i+4])), Vector3(p.x, y, p.y)))
-		for key in buckets: add_child(Props.many(nm, buckets[key], key[2], not nm.begins_with("water")))
-	randomize()
+# Only the country around the camera exists: scenery squares, bridges and towns come and go as you travel.
+var cells := {}
+func _reach() -> float: return 78.0 + dist*.95
+var last_c := Vector2(1e6,0)
+func _stream(now := false):
+	var c := Vector2(focus.x, focus.z); now = now or c.distance_to(last_c) > 30.0; last_c = c   # a jump, not a ride
+	if not builds.is_empty() and not now: _build(1); return
+	var R := _reach(); var best = null; var bd := 1e9
+	for i in WorldData.CELLS*WorldData.CELLS:
+		var o := Vector2(i % WorldData.CELLS, i/WorldData.CELLS)*47.0 - Vector2.ONE*WorldData.HALF; var d := c.distance_to(c.clamp(o, o + Vector2(47,47)))
+		if d < R and not cells.has(i):
+			if now: _cell(i)
+			elif d < bd: bd = d; best = i
+		elif d > R + 40.0 and cells.has(i): cells[i].queue_free(); cells.erase(i)
+	for t in Db.TOWNS:
+		var d: float = c.distance_to(Db.TOWNS[t].pos)
+		if d < R + 8.0 and not town_nodes.has(t):
+			if now: _town(t)
+			elif d < bd: bd = d; best = t
+		elif d > R + 50.0 and town_nodes.has(t) and t != town_view: town_nodes[t].queue_free(); town_nodes.erase(t); town_labels.erase(t)
+	if best is int: _cell(best)
+	elif best is String: _town(best, false)
 
-func _bridge(a: Vector3, b: Vector3):
-	var n := Node3D.new(); var d := b - a; var L := d.length(); n.position = (a+b)*.5; n.position.y = .42; add_child(n)
+func _cell(k: int):
+	var root := Node3D.new(); add_child(root); cells[k] = root; var rn := RandomNumberGenerator.new(); rn.seed = k
+	for nm in wd.cells[k]:
+		var a: PackedFloat32Array = wd.cells[k][nm]; var buckets := {}
+		for i in range(0, a.size(), 5):
+			var p := Vector2(a[i], a[i+2]); var y := a[i+1]; var reg := WorldData.region(p); var b := ""
+			var cold: bool = reg == "ash" or y > 5.0
+			if nm.begins_with("tree"): b = "tree_snow" if cold else "tree_red" if reg == "red" else "tree"
+			elif cold: b = "snow"
+			elif reg == "red": b = "red"
+			if not buckets.has(b): buckets[b] = []
+			buckets[b].append(Transform3D(Basis(Vector3.UP, a[i+3]).scaled(Vector3(a[i+4], a[i+4]*rn.randf_range(.9,1.15), a[i+4])), Vector3(p.x, y, p.y)))
+		for b in buckets: root.add_child(Props.many(nm, buckets[b], b, not nm.begins_with("water")))
+	for b in wd.bridges: if WorldData.cell(Vector2(b[0].x, b[0].z)) == k: _bridge(b[0], b[1], root)
+
+func _bridge(a: Vector3, b: Vector3, into: Node3D):
+	var n := Node3D.new(); var d := b - a; var L := d.length(); n.position = (a+b)*.5; n.position.y = .42; into.add_child(n)
 	n.rotation.y = -atan2(d.z, d.x)
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(.50,.34,.22); var dk := StandardMaterial3D.new(); dk.albedo_color = Color(.34,.23,.16)
 	var mm := func(sz: Vector3, p: Vector3, m): 
@@ -117,7 +144,14 @@ func _bridge(a: Vector3, b: Vector3):
 		mm.call(Vector3(L,.07,.07), Vector3(0,.42,s*.62), dk)
 		for i in 5: mm.call(Vector3(.1,1.5,.1), Vector3((i/4.0-.5)*L,-.28,s*.62), dk)
 
-func _town(t: String):
+## Towns go up a few buildings a frame, so riding never stutters.
+var builds := []
+func _build(n: int):
+	while n > 0 and not builds.is_empty():
+		var b: Array = builds.pop_front(); n -= 1
+		if not is_instance_valid(b[0]) or b[0].is_queued_for_deletion(): continue
+		var m := MeshInstance3D.new(); m.mesh = Props.weld(b[1]); m.material_override = b[2]; b[0].add_child(m)
+func _town(t: String, now := true):
 	var d: Dictionary = Db.TOWNS[t]; var c: Vector2 = d.pos; var base := wd.height(c.x, c.y)
 	if town_nodes.has(t): town_nodes[t].queue_free()
 	var f: String = Game.towns[t].fac if Game.towns.has(t) else d.fac
@@ -155,12 +189,14 @@ func _town(t: String):
 	else:
 		for i in 9: put.call(["destroyed","rock_single_E","mountain_A","rock_single_C","destroyed","mountain_B","rock_single_E","rock_single_D","mountain_C"][i], i*TAU/9.0 + .3, 3.2 + r.randf()*.8, [1.0,3.0,.9][i%3], r.randf()*3)
 		for i in 8: it.append(["tower_base_red", Transform3D(Basis(Vector3.UP, r.randf()*3).scaled(Vector3(.42, .7 + r.randf()*.7, .42)), Vector3(cos(i*TAU/8)*2.1, -.1, sin(i*TAU/8)*2.1))])
-	var m := MeshInstance3D.new(); m.mesh = Props.weld(it); m.material_override = Props.mat("snow" if c.y < -64 else ""); root.add_child(m)
+	var mt := Props.mat("snow" if WorldData.region(c) == "ash" else "")
+	for i in range(0, it.size(), 9): builds.append([root, it.slice(i, i+9), mt])
+	if now: _build(999)
 	var l := OmniLight3D.new(); l.light_color = Color(1,.62,.3) if d.type != "ruin" else Color(.6,.25,1); l.omni_range = 9 if d.type == "city" else 6.5; l.position.y = 3.0; l.light_energy = 0; root.add_child(l); l.name = "L"
 	if f != "hollow":
 		var bn := Props.banner(Game.banner if f == "player" else Db.FACTIONS[f].color, 4.2 if d.type == "city" else 2.6, 1.3 if d.type == "city" else .9); var bp := Vector2.from_angle(ga + .35)*radius(t)
 		bn.position = Vector3(bp.x, wd.height(c.x+bp.x, c.y+bp.y)-base, bp.y); root.add_child(bn)
-	var lb := _label(d.name, 34 if d.type == "city" else 26); lb.position.y = 6.6 if d.type == "city" else 3.8; root.add_child(lb); town_labels[t] = lb
+	var lb := _label(d.name, 34 if d.type == "city" else 26); lb.position.y = 6.6 if d.type == "city" else 3.8; root.add_child(lb); town_labels[t] = lb; root.set_meta("fac", f)
 
 func _label(txt: String, sz: int) -> Label3D:
 	var l := Label3D.new(); l.text = txt; l.font = UI.serif(); l.font_size = sz; l.outline_size = 10; l.outline_modulate = Color(.05,.05,.08,.85); l.modulate = Color(.97,.93,.84)
@@ -177,7 +213,7 @@ func _marker():
 	marker = Node3D.new(); add_child(marker); marker.visible = false
 	var t := TorusMesh.new(); t.inner_radius = .42; t.outer_radius = .56; t.rings = 24; t.ring_segments = 6
 	var m := MeshInstance3D.new(); m.mesh = t; m.scale.y = .3; m.name = "ring"; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(1,.82,.4); sm.emission_enabled = true; sm.emission = Color(1,.7,.25); sm.emission_energy_multiplier = 1.4; m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; marker.add_child(m)
-	trail = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var s := CylinderMesh.new(); s.height = .04; s.top_radius = .11; s.bottom_radius = .11; s.radial_segments = 8; mm.mesh = s; mm.instance_count = 160; mm.visible_instance_count = 0
+	trail = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var s := CylinderMesh.new(); s.height = .04; s.top_radius = .11; s.bottom_radius = .11; s.radial_segments = 8; mm.mesh = s; mm.instance_count = 420; mm.visible_instance_count = 0
 	trail.multimesh = mm; trail.material_override = sm; trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(trail)
 
 func _snow():
@@ -187,20 +223,28 @@ func _snow():
 
 ## Rebuild anything that depends on campaign state.
 func refresh():
+	first_tokens = true
 	if not Game.active: hero_tok.visible = false; return
 	hero_tok.visible = true
-	for p in tokens.keys():
-		if not p in Game.parties: tokens[p].queue_free(); tokens.erase(p)
-	for p: Party in Game.parties:
-		if tokens.has(p) or p.units.is_empty(): continue
-		var top: Hero = p.units[0]
-		for u: Hero in p.units: if u.level() > top.level() + 3: top = u
-		var n := _token(top, Db.FACTIONS[p.fac].color if p.fac != "bandit" else Color(.18,.15,.14), str(p.units.size())); add_child(n); tokens[p] = n; n.position = ground(p.pos)
+	_tokens(); first_tokens = false
 	hero_tok.get_node("actor").dress(Game.me)
 	hero_tok.position = ground(Game.pos)
-	for t in Db.TOWNS:
-		if town_nodes[t].has_meta("fac") and town_nodes[t].get_meta("fac") != Game.towns[t].fac: _town(t)
-		town_nodes[t].set_meta("fac", Game.towns[t].fac)
+	for t in town_nodes.keys(): if Game.towns.has(t) and town_nodes[t].get_meta("fac") != Game.towns[t].fac: _town(t)
+
+## Figures for the warbands you could see from here, and for the ones you are looking for.
+func _shown(p: Party, slack := 0.0) -> bool:
+	if p.pos.distance_to(Game.pos) < Game.sight() + slack: return true
+	return (p.tag != "" or p.quest >= 0) and p.pos.distance_to(Vector2(focus.x, focus.z)) < _reach()
+func _tokens():
+	for p in tokens.keys():
+		if not p in Game.parties or not _shown(p, 14.0): tokens[p].queue_free(); tokens.erase(p)
+	for p: Party in Game.parties:
+		if tokens.has(p) or not _shown(p, 4.0) or p.units.is_empty(): continue
+		var top: Hero = p.units[0]
+		for u: Hero in p.units: if u.level() > top.level() + 3: top = u
+		var n := _token(top, Db.FACTIONS[p.fac].color if p.fac != "bandit" else Color(.18,.15,.14), str(p.units.size())); add_child(n); tokens[p] = n; n.position = ground(p.pos); n.visible = _shown(p)
+		if not first_tokens: return   # one at a time while riding
+var first_tokens := true; var tick := 0
 
 # ------------------------------------------------------------ orders
 func go_to(p: Vector2, town := "", who: Party = null):
@@ -216,12 +260,14 @@ func _draw_trail():
 	var mm := trail.multimesh; var n := 0; var acc := 0.0; var last := Game.pos
 	for q in path:
 		acc += last.distance_to(q); last = q
-		if acc > 1.1 and n < 160: acc = 0; var g := ground(q); mm.set_instance_transform(n, Transform3D(Basis(), g + Vector3(0,.1,0))); n += 1
+		if acc > 1.1 and n < 420: acc = 0; var g := ground(q); mm.set_instance_transform(n, Transform3D(Basis(), g + Vector3(0,.1,0))); n += 1
 	mm.visible_instance_count = n
 
 # ------------------------------------------------------------ frame
 func _process(dt: float):
-	dt = minf(dt, .1)
+	dt = minf(dt, .1); tick += 1
+	if tick % 3 == 0: _stream()
+	if tick % 12 == 0 and Game.active: _tokens()
 	if not busy and (moving or waiting): _advance(dt*Game.settings.speed)
 	var h := Game.hour(); sky.at(h)
 	for t in town_nodes: 
@@ -232,15 +278,15 @@ func _process(dt: float):
 	var hd := focus.distance_to(Vector3(Game.pos.x,0,Game.pos.y))
 	for p in tokens:
 		var n: Node3D = tokens[p]; var d: float = p.pos.distance_to(Game.pos); var vis: bool = d < Game.sight() or p.tag != "" or p.quest >= 0
-		n.visible = vis and not (busy and town_view == "" and false)
+		n.visible = vis
 		if vis:
 			var a: Actor = n.get_node("actor"); var go: bool = (moving or waiting) and not busy and not p.path.is_empty(); a.play("Walking_A" if go else "Idle", 1.3 if go else 1.0)
 			var l: Label3D = n.get_node("label"); l.text = str(p.units.size()) if p.tag == "" else "%s  %d" % [p.name, p.units.size()]
 			l.modulate = Color(1,.62,.52) if Game.hostile(p.fac) else Color(.85,.95,.85)
 			l.visible = dist < 62
 	for t in town_labels: town_labels[t].visible = not busy
-	snow.position = focus + Vector3(-2,9,0); snow.emitting = focus.z < -50
-	if follow and town_view == "": focus = focus.lerp(ground(Game.pos), 1.0 - exp(-dt*4.0))
+	snow.position = focus + Vector3(-2,9,0); snow.emitting = WorldData.region(Vector2(focus.x, focus.z)) == "ash"
+	if follow and town_view == "": var gp := ground(Game.pos); focus = gp if focus.distance_to(gp) > 90.0 else focus.lerp(gp, 1.0 - exp(-dt*4.0))
 	_place_cam(1.0 - exp(-dt*5.0))
 
 var cpitch := .92; var cyaw := YAW; var side := 0.0
@@ -249,7 +295,7 @@ func _place_cam(k: float):
 	if town_view != "":
 		var c: Vector2 = Db.TOWNS[town_view].pos; tf = Vector3(c.x, wd.height(c.x,c.y) + 1.4, c.y); td = 21.0 if Db.TOWNS[town_view].type == "city" else 16.0; tp = .50; ts = 1.0
 		var g := gate(town_view) - c; ty = atan2(g.x, g.y) + .35 + sin(Time.get_ticks_msec()*.0001)*.16
-		cyaw = lerp_angle(cyaw, ty, k*.6); focus = focus.lerp(tf, k*.7)
+		cyaw = lerp_angle(cyaw, ty, k*.6); focus = tf if focus.distance_to(tf) > 60.0 else focus.lerp(tf, k*.7)
 	else: cyaw = lerp_angle(cyaw, ty, k)
 	dist = lerpf(dist, td, k); cpitch = lerpf(cpitch, clampf(tp, .3, 1.2), k); side = lerpf(side, ts, k)
 	var dir := Vector3(sin(cyaw)*cos(cpitch), sin(cpitch), cos(cyaw)*cos(cpitch))
@@ -279,15 +325,15 @@ func _advance(dt: float):
 	for p: Party in Game.parties.duplicate():
 		_think(p, dt, hrs)
 		if busy: return
-	if tokens.size() != Game.parties.size(): refresh()
 
 func _terrain_k(p: Vector2) -> float: return [.9,1.25,1.0,.74,.62][wd.walk_at(p.x, p.y)]
 func _face(n: Node3D, d: Vector2, dt: float):
 	if d.length_squared() > .0001: var a: Node3D = n.get_node("actor"); a.rotation.y = lerp_angle(a.rotation.y, atan2(d.x, d.y), minf(1, dt*8))
 
 func _think(p: Party, dt: float, hrs: float):
-	p.think -= hrs; p.cool -= hrs
 	var d := p.pos.distance_to(Game.pos)
+	if d > 60.0 and p != chase: return   # beyond sight the world holds still
+	p.think -= hrs; p.cool -= hrs
 	if d < 1.25 and (chase == p or (p.cool <= 0 and Game.hostile(p.fac))):
 		p.cool = 5.0; halt(); met.emit(p); return
 	if p.mode == "camp": return
@@ -300,7 +346,7 @@ func _think(p: Party, dt: float, hrs: float):
 		if p.mode == "roam":
 			if p.path.is_empty() and randf() < .4:
 				var c: Vector2 = Db.TOWNS[p.home].pos if p.home != "" else p.pos
-				if p.fac == "hollow": c = c.lerp(Vector2(-10,-66), .3)
+				if p.fac == "hollow": c = p.goal
 				p.path = route(p.pos, Game.open_spot(c, 4, 24 if p.home != "" else 16))
 			for o: Party in Game.parties:   # patrols hunt outlaws and the dead
 				if o != p and p.home != "" and o.fac in ["bandit","hollow"] and o.tag == "" and o.quest < 0 and o.pos.distance_to(p.pos) < 7:
@@ -345,7 +391,7 @@ func _unhandled_input(e: InputEvent):
 		if touches.size() == 1 and not pinched and drag > 16.0:
 			follow = false; var k := dist*tan(deg_to_rad(cam.fov*.5))*2.0/get_viewport().get_visible_rect().size.y
 			var r := Vector3(cos(cyaw),0,-sin(cyaw)); var f := Vector3(sin(cyaw),0,cos(cyaw))
-			focus -= r*e.relative.x*k + f*e.relative.y*k*1.25; focus.x = clampf(focus.x,-100,100); focus.z = clampf(focus.z,-100,100); focus.y = lerpf(focus.y, maxf(0, wd.height(focus.x,focus.z)), .3)
+			focus -= r*e.relative.x*k + f*e.relative.y*k*1.25; focus.x = clampf(focus.x,-265,265); focus.z = clampf(focus.z,-265,265); focus.y = lerpf(focus.y, maxf(0, wd.height(focus.x,focus.z)), .3)
 		elif touches.size() == 2:
 			var s := _span()
 			if pinch > 1: zoom(pinch/s)
@@ -372,7 +418,7 @@ func _tap(sp: Vector2):
 		if s < bd: bd = s; bestp = p
 	if bestp: Sfx.ui("tap"); picked_party.emit(bestp); return
 	var g := pick(sp); var q := Vector2(g.x, g.z)
-	for t in Db.TOWNS:
+	for t in town_nodes:
 		var c: Vector2 = Db.TOWNS[t].pos; var lb := cam.unproject_position(town_labels[t].global_position)
 		if q.distance_to(c) < radius(t) + 1.0 or lb.distance_to(sp) < 52: Sfx.ui("tap"); go_to(c, t); return
 	if wd.height(q.x, q.y) < .05: Game.say("You will need a road, not a boat.", "boot-prints"); return

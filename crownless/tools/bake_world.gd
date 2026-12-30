@@ -1,7 +1,8 @@
 extends SceneTree
 ## Bakes the continent. Usage: xvfb-run godot --path crownless -s tools/bake_world.gd
-const HALF := 115
-const N := 231
+const HALF := 282
+const N := 565
+const K := 2.45            # the outline below is drawn at 1/K of the real size
 const RANGES := [
 	[[Vector2(-14,-46),Vector2(2,-40),Vector2(12,-30),Vector2(20,-25)], 7.5, 6.5],
 	[[Vector2(36,-17),Vector2(46,-9),Vector2(60,-4),Vector2(78,-4),Vector2(104,-8)], 7.5, 6.5],
@@ -15,13 +16,17 @@ const RANGES := [
 const RIVERS := [
 	[Vector2(-10,-30),Vector2(-15,-14),Vector2(-20,2),Vector2(-16,20),Vector2(-22,38),Vector2(-32,58),Vector2(-30,80),Vector2(-36,112)],
 	[Vector2(36,-8),Vector2(29,8),Vector2(34,22),Vector2(31,44),Vector2(38,66),Vector2(32,112)],
-	[Vector2(-70,-60),Vector2(-56,-42),Vector2(-52,-20),Vector2(-56,2),Vector2(-60,16)]]
+	[Vector2(-70,-60),Vector2(-56,-42),Vector2(-52,-20),Vector2(-56,2),Vector2(-60,16)],
+	[Vector2(-84,-30),Vector2(-72,-20),Vector2(-60,-8),Vector2(-55,0)],
+	[Vector2(8,-18),Vector2(4,-2),Vector2(-8,8),Vector2(-18,12)],
+	[Vector2(62,10),Vector2(56,24),Vector2(44,34),Vector2(33,36)],
+	[Vector2(-60,68),Vector2(-46,60),Vector2(-32,56)],
+	[Vector2(-64,18),Vector2(-78,30),Vector2(-108,36)],
+	[Vector2(56,-68),Vector2(46,-56),Vector2(30,-48),Vector2(14,-52),Vector2(0,-60),Vector2(-6,-80),Vector2(-4,-112)],
+	[Vector2(84,44),Vector2(80,56),Vector2(88,70),Vector2(110,82)]]
 const LAKES := [[Vector2(-60,17), 7.0], [Vector2(56,-68), 4.5], [Vector2(84,44), 5.0]]
-const ROADS := [["highcrown","millbrook"],["millbrook","crossmere"],["highcrown","thornwick"],["thornwick","fenwick"],["thornwick","crossmere"],["fenwick","dunmarket"],["crossmere","dunmarket"],
-	["dunmarket","goldhaven"],["dunmarket","saltmere"],["goldhaven","saltmere"],["crossmere","ironpass"],["ironpass","redhollow"],["redhollow","karrgard"],["crossmere","wyrmrest"],["wyrmrest","eldergrove"],
-	["eldergrove","oakhollow"],["oakhollow","highcrown"],["wyrmrest","mosswatch"],["mosswatch","barrow"]]
 var n1 := FastNoiseLite.new(); var n2 := FastNoiseLite.new(); var n3 := FastNoiseLite.new()
-var h := PackedFloat32Array(); var towns := {}
+var h := PackedFloat32Array(); var towns := {}; var hills := []; var ponds := []
 var W = load("res://src/world/world_data.gd")
 
 func sm(a, b, x) -> float: return smoothstep(a, b, x)
@@ -31,36 +36,75 @@ func dseg(p: Vector2, pts: Array) -> float:
 	return d
 
 func height(p: Vector2) -> float:
-	var warp := Vector2(n1.get_noise_2d(p.x, p.y), n1.get_noise_2d(p.x+500, p.y-300))
-	var q := p + warp*9.0
-	var edge := 1.0 - pow(pow(absf(q.x)/107.0, 4) + pow(absf(q.y)/104.0, 4), .25) + n1.get_noise_2d(p.x*1.6+90, p.y*1.6)*.13
-	# a deep southern bay and a northern inlet break up the outline
+	var u := p/K
+	var warp := Vector2(n1.get_noise_2d(u.x, u.y), n1.get_noise_2d(u.x+500, u.y-300)); var lw := Vector2(n1.get_noise_2d(p.x+900, p.y), n1.get_noise_2d(p.x, p.y-900))
+	var q := u + warp*9.0 + lw*3.0
+	var edge := 1.0 - pow(pow(absf(q.x)/107.0, 4) + pow(absf(q.y)/104.0, 4), .25) + n1.get_noise_2d(u.x*1.6+90, u.y*1.6)*.13
+	# a deep southern bay and two inlets break up the outline
 	edge = minf(edge, (q.distance_to(Vector2(4,106)) - 24.0)/90.0)
 	edge = minf(edge, (q.distance_to(Vector2(112,-24)) - 14.0)/90.0)
 	edge = minf(edge, (q.distance_to(Vector2(-104,-78)) - 26.0)/90.0)
-	var land := sm(-.02, .06, edge)
-	var inland := sm(.05, .25, edge)
+	edge = minf(edge, (262.0 - maxf(absf(p.x), absf(p.y)) + lw.x*18.0)/200.0)
+	edge += n1.get_noise_2d(p.x*1.4+300, p.y*1.4)*.035
+	var land := sm(-.01, .028, edge)
+	var inland := sm(.02, .10, edge)
 	var y := lerpf(-3.0, .75, land) + inland*(.55 + n2.get_noise_2d(p.x, p.y)*1.5)
 	if land > .9: y = maxf(y, .55)
+	var rg := 1.0 - absf(n3.get_noise_2d(p.x, p.y)); rg = .35 + .8*rg*rg
 	for r in RANGES:
-		var d := dseg(q, r[0]); var rg := 1.0 - absf(n3.get_noise_2d(p.x, p.y))
-		y += r[1] * exp(-pow(d/r[2], 2.0)) * (.35 + .8*rg*rg) * land
-	for l in LAKES: y = lerpf(y, -1.4, 1.0 - sm(l[1]*.75, l[1]*1.25, q.distance_to(l[0])))
-	for r in RIVERS: y = lerpf(y, minf(y, -1.0), 1.0 - sm(.5, 3.0, dseg(p + warp*4.0 + Vector2(n2.get_noise_2d(p.x*1.3+70, p.y*1.3), n2.get_noise_2d(p.x*1.3, p.y*1.3-90))*9.0, r)))
+		var d := dseg(q, r[0])*K; if d < 30.0: y += r[1] * exp(-pow(d/(r[2]*1.35), 2.0)) * rg * land
+	var ql := p + lw*8.0
+	for r in hills:
+		if ql.distance_squared_to(r[0][1]) < 2500.0: y += r[1] * exp(-pow(dseg(ql, r[0])/r[2], 2.0)) * rg * land
+	for l in LAKES: y = lerpf(y, -1.4, 1.0 - sm(l[1]*.75, l[1]*1.25, q.distance_to(l[0])*K/1.7))
+	for l in ponds: y = lerpf(y, -1.4, 1.0 - sm(l[1]*.75, l[1]*1.25, ql.distance_to(l[0])))
+	var wig := (p + lw*4.0 + Vector2(n2.get_noise_2d(p.x*1.3+70, p.y*1.3), n2.get_noise_2d(p.x*1.3, p.y*1.3-90))*9.0)/K
+	for r in RIVERS: y = lerpf(y, minf(y, -1.0), 1.0 - sm(.5, 3.2, dseg(wig, r)*K))
 	return y
 
-func _initialize():
+## Smaller hills and lakes scattered between the great ones, clear of the named towns.
+func scatter_land(named: Array):
+	var r := RandomNumberGenerator.new(); r.seed = 40
+	var clear := func(p: Vector2, d: float, l: Array) -> bool: return l.all(func(q): return q.distance_to(p) > d)
+	var used := []
+	while hills.size() < 44:
+		var c := Vector2(r.randf_range(-240,240), r.randf_range(-240,240)); if not clear.call(c, 24.0, named) or not clear.call(c, 44.0, used): continue
+		var d := Vector2.from_angle(r.randf()*TAU)*r.randf_range(6,15); hills.append([[c-d, c, c+d.rotated(r.randf_range(-.7,.7))], r.randf_range(3.6,6.4), r.randf_range(3.6,5.6)]); used.append(c)
+	while ponds.size() < 16:
+		var c := Vector2(r.randf_range(-230,230), r.randf_range(-230,230)); if not clear.call(c, 26.0, named) or not clear.call(c, 24.0, used): continue
+		ponds.append([c, r.randf_range(4.5,8.5)]); used.append(c)
+
+## Runs f(row) for every row on all cores and returns what each row made.
+func rows(n: int, f: Callable) -> Array:
+	var o := []; o.resize(n); var g := WorkerThreadPool.add_group_task(func(j): o[j] = f.call(j), n, -1, true); WorkerThreadPool.wait_for_group_task_completion(g); return o
+func base_height():
 	n1.seed = 11; n1.frequency = .014; n1.fractal_octaves = 4
 	n2.seed = 5; n2.frequency = .035; n2.fractal_octaves = 3
 	n3.seed = 21; n3.frequency = .06; n3.fractal_octaves = 3
-	seed(77)
-	towns = load("res://src/db.gd").TOWNS
-	h.resize(N*N)
-	for j in N: for i in N: h[j*N+i] = height(Vector2(i-HALF, j-HALF))
+	scatter_land(load("res://src/settlements.gd").NAMED.values().map(func(t): return t.pos))
+	var line := func(j: int) -> PackedFloat32Array:
+		var o := PackedFloat32Array(); o.resize(N)
+		for i in N: o[i] = height(Vector2(i-HALF, j-HALF))
+		return o
+	for r in rows(N, line): h.append_array(r)
+func towns_near(p: Vector2, d: float) -> Array:
+	var o := []; for t in towns: if absf(towns[t].pos.x-p.x) < d and absf(towns[t].pos.y-p.y) < d: o.append(towns[t])
+	return o
+## Join each pair of towns that has no third town closer to both: a sparse web that still connects everything.
+func road_pairs() -> Array:
+	var o := []; var ids: Array = towns.keys()
+	for i in ids.size(): for j in range(i+1, ids.size()):
+		var a: Vector2 = towns[ids[i]].pos; var b: Vector2 = towns[ids[j]].pos; var d := a.distance_to(b)
+		if ids.all(func(k): return k == ids[i] or k == ids[j] or maxf(a.distance_to(towns[k].pos), b.distance_to(towns[k].pos)) >= d): o.append([ids[i], ids[j], d])
+	o.sort_custom(func(x, y): return x[2] < y[2]); return o
+
+func _initialize():
+	base_height(); seed(77)
+	towns = load("res://src/settlements.gd").all()
 	for t in towns:
 		var c: Vector2 = towns[t].pos; var r: float = {"city":5.0+towns[t].get("size",2)*.7,"village":4.2,"ruin":4.5}[towns[t].type]
 		var lvl := maxf(.9, h[(int(c.y)+HALF)*N+int(c.x)+HALF]); lvl = minf(lvl, 2.6)
-		for j in N: for i in N:
+		for j in range(maxi(0,int(c.y)+HALF-20), mini(N,int(c.y)+HALF+21)): for i in range(maxi(0,int(c.x)+HALF-20), mini(N,int(c.x)+HALF+21)):
 			var d := Vector2(i-HALF, j-HALF).distance_to(c)
 			if d < r*2.0: h[j*N+i] = lerpf(h[j*N+i], lvl, 1.0 - sm(r, r*2.0, d))
 	# roads
@@ -71,7 +115,7 @@ func _initialize():
 		if y < -1.6 or edge: g.set_point_solid(Vector2i(i,j)); continue
 		g.set_point_weight_scale(Vector2i(i,j), 1.0 + sl*sl*22.0 + (14.0 if y < .15 else 0.0) + maxf(0, y-2.4)*3.0 + maxf(0, .6-y)*2.0 + absf(n3.get_noise_2d(i*.8, j*.8))*2.5)
 	var wd = W.new(); var lines := []; var onroad := {}
-	for r in ROADS:
+	for r in road_pairs():
 		var a := Vector2i(towns[r[0]].pos) + Vector2i(HALF,HALF); var b := Vector2i(towns[r[1]].pos) + Vector2i(HALF,HALF)
 		var path := g.get_id_path(a, b)
 		if path.is_empty(): print("NO ROAD ", r); continue
@@ -103,7 +147,7 @@ func _initialize():
 	h = hh
 	wd.road_lines = lines
 	# splat: r sand, g road, b snow/ash, a autumn-red
-	var S := 1024; var im := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var S := 2048
 	var road := PackedFloat32Array(); road.resize(S*S); road.fill(9.0)
 	var sc := float(S)/float(N-1)
 	for pl in lines:
@@ -112,18 +156,15 @@ func _initialize():
 			for y in range(int(minf(a.y,b.y))-7, int(maxf(a.y,b.y))+8): for x in range(int(minf(a.x,b.x))-7, int(maxf(a.x,b.x))+8):
 				if x < 0 or y < 0 or x >= S or y >= S: continue
 				var p := Vector2(x,y); road[y*S+x] = minf(road[y*S+x], p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))/sc)
-	for y in S: for x in S:
-		var p := Vector2(x,y)/sc - Vector2(HALF,HALF); var nn := n2.get_noise_2d(p.x*1.5, p.y*1.5); var y0 := raw(p)
-		var sand := maxf(sm(30, 46, p.x + nn*12)*sm(0, 14, p.y + nn*10), 1.0 - sm(.35, .75, y0 + nn*.25))
-		var snow := maxf(1.0 - sm(-68, -56, p.y + nn*16), sm(5.2, 6.6, y0 + nn*1.2))
-		var red := sm(8, 24, p.x + nn*14) * (1.0 - sm(-12, 2, p.y + nn*12))
-		var rd := 1.0 - sm(.30, .62, road[y*S+x] + n3.get_noise_2d(p.x*7, p.y*7)*.22)
-		for t in towns:
-			var d: float = p.distance_to(towns[t].pos) + nn*2.0
-			var R: float = 3.2 if towns[t].type != "city" else 3.6 + towns[t].size*.8
-			if d < R+1.5: rd = maxf(rd, (1.0 - sm(R-1.0, R+1.0, d))*.8)
-		im.set_pixel(x, y, Color(sand, rd, snow, red))
-	im.save_png("res://assets/splat.png")
+	var line := func(y: int) -> PackedByteArray:
+		var buf := PackedByteArray(); buf.resize(S*4); var near := []
+		for x in S:
+			if x % 64 == 0: near = towns_near(Vector2(x+32,y)/sc - Vector2(HALF,HALF), 24.0)
+			_splat(x, y, sc, S, road, near, buf)
+		return buf
+	var bytes := PackedByteArray(); for q in rows(S, line): bytes.append_array(q)
+	Image.create_from_data(S, S, false, Image.FORMAT_RGBA8, bytes).save_png("res://assets/splat.png")
+	paint_map(bytes, S)
 	# walkability
 	wd.walk.resize(N*N)
 	for j in N: for i in N:
@@ -142,6 +183,15 @@ func _initialize():
 		for d in [Vector2i(1,1),Vector2i(1,-1)]:
 			if onroad.has(q+d):
 				for c in [Vector2i(q.x+d.x,q.y), Vector2i(q.x,q.y+d.y)]: if wd.walk[c.y*N+c.x] == 0: wd.walk[c.y*N+c.x] = 1
+	# whatever cannot be walked to from Highcrown is closed, so nothing ever spawns or strands there
+	var home := Vector2i(wd.road_lines[0][0].round()) + Vector2i(HALF,HALF); var seen := PackedByteArray(); seen.resize(N*N); var st := [home]; seen[home.y*N+home.x] = 1; var open := 0
+	while st:
+		var q: Vector2i = st.pop_back(); open += 1
+		for d in [1,-1,N,-N]:
+			var k2: int = q.y*N+q.x+d; if wd.walk[k2] and not seen[k2]: seen[k2] = 1; st.append(Vector2i(k2 % N, k2/N))
+	var shut := 0
+	for k in N*N: if wd.walk[k] and not seen[k]: wd.walk[k] = 0; shut += 1
+	print("walkable ", open, " closed pockets ", shut)
 	place(wd, road, S, sc)
 	mesh(wd)
 	wd.h = h
@@ -149,8 +199,43 @@ func _initialize():
 	wd.height_tex = ImageTexture.create_from_image(hi)
 	ResourceSaver.save(wd, "res://gen/world.res", ResourceSaver.FLAG_COMPRESS)
 	print("bridges ", wd.bridges.size(), " roads ", lines.size())
-	for k in wd.props: print(k, " ", wd.props[k].size()/5)
+	var tot := {}; for c in wd.cells: for k in c: tot[k] = tot.get(k, 0) + c[k].size()/5
+	print(tot)
 	quit()
+
+func _splat(x: int, y: int, sc: float, S: int, road: PackedFloat32Array, near: Array, buf: PackedByteArray):
+	var p := Vector2(x,y)/sc - Vector2(HALF,HALF); var nn := n2.get_noise_2d(p.x*1.5, p.y*1.5); var y0 := raw(p)
+	var sand := maxf(sm(30, 46, p.x/K + nn*7)*sm(0, 14, p.y/K + nn*6), 1.0 - sm(.35, .75, y0 + nn*.25))
+	var snow := maxf(1.0 - sm(-68, -56, p.y/K + nn*9), sm(5.2, 6.6, y0 + nn*1.2))
+	var red := sm(8, 24, p.x/K + nn*8) * (1.0 - sm(-12, 2, p.y/K + nn*7))
+	var rd := 1.0 - sm(.30, .62, road[y*S+x] + n3.get_noise_2d(p.x*7, p.y*7)*.22)
+	for t in near:
+		var d: float = p.distance_to(t.pos) + nn*2.0
+		var R: float = 3.2 if t.type != "city" else 3.6 + t.size*.8
+		if d < R+1.5: rd = maxf(rd, (1.0 - sm(R-1.0, R+1.0, d))*.8)
+	buf[x*4] = int(clampf(sand,0,1)*255); buf[x*4+1] = int(clampf(rd,0,1)*255); buf[x*4+2] = int(clampf(snow,0,1)*255); buf[x*4+3] = int(clampf(red,0,1)*255)
+
+## The parchment map screen's picture.
+func paint_map(sp: PackedByteArray, S: int):
+	var M := 1410; var line := func(y: int) -> PackedByteArray:
+		var o := PackedByteArray(); o.resize(M*3)
+		for x in M:
+			var p := Vector2(x+.5, y+.5)/M*(N-1.0) - Vector2(HALF,HALF); var v := raw(p); var c: Color
+			var k := (int((y+.5)/M*S)*S + int((x+.5)/M*S))*4
+			if v < .08:
+				c = Color(.36,.62,.66).lerp(Color(.22,.45,.55), sm(.1,2.4,-v)); if fposmod(v*2.2, 1.0) < .12 and v < -.3 and v > -2.7: c = c.lightened(.14)
+			else:
+				c = Color(.71,.76,.44); var f := forest(p)
+				c = c.lerp(Color(.90,.79,.52), sp[k]/255.0).lerp(Color(.82,.56,.36), sp[k+3]/255.0*.8).lerp(Color(.90,.92,.93), sp[k+2]/255.0)
+				if f > .26 and v > .45 and v < 4.4: c = c.lerp(Color(.35,.55,.32) if sp[k+2] < 128 else Color(.55,.66,.66), .55 + .25*n3.get_noise_2d(p.x*6, p.y*6))
+				var sh := clampf((raw(p+Vector2(.7,.7)) - raw(p-Vector2(.7,.7)))*.30, -.32, .32); c = c.lightened(-sh) if sh < 0 else c.darkened(sh)
+				if v > 3.6: c = c.lerp(Color(.62,.55,.50), .45)
+				if v < .30: c = c.darkened(.28)
+				if sp[k+1] > 90: c = c.lerp(Color(.56,.36,.22), .75)
+			o[x*3] = int(clampf(c.r,0,1)*255); o[x*3+1] = int(clampf(c.g,0,1)*255); o[x*3+2] = int(clampf(c.b,0,1)*255)
+		return o
+	var b := PackedByteArray(); for q in rows(M, line): b.append_array(q)
+	Image.create_from_data(M, M, false, Image.FORMAT_RGB8, b).save_png("res://assets/map.png")
 
 func raw(p: Vector2) -> float:
 	var fx := clampf(p.x+HALF, 0, N-1.01); var fz := clampf(p.y+HALF, 0, N-1.01); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j*N+i
@@ -160,24 +245,25 @@ func slope(i: int, j: int) -> float:
 	return Vector2(h[j*N+i+1]-h[j*N+i-1], h[(j+1)*N+i]-h[(j-1)*N+i]).length()*.5
 func forest(p: Vector2) -> float:
 	var f := n1.get_noise_2d(p.x*2.6+40, p.y*2.6-70) + n2.get_noise_2d(p.x*1.7, p.y*1.7+200)*.5
-	if W.region(p) == "wood": f += .34
-	if W.region(p) == "sand": f -= .5
-	if W.region(p) == "ash": f -= .1
-	if W.region(p) == "red": f += .05
+	# sample a jittered point, so one land's woods thin into the next
+	var g: String = W.region(p + Vector2(n3.get_noise_2d(p.x*2.2, p.y*2.2), n3.get_noise_2d(p.x*2.2+99, p.y*2.2))*42.0)
+	f += {"wood":.34,"sand":-.5,"ash":-.1,"red":.05,"vale":0.0}[g]
 	return f
 
 func place(wd, road: PackedFloat32Array, S: int, sc: float):
+	wd.cells.clear(); for i in W.CELLS*W.CELLS: wd.cells.append({})
 	var add := func(nm: String, p: Vector2, s: float, sink := 0.0):
-		if not wd.props.has(nm): wd.props[nm] = PackedFloat32Array()
-		wd.props[nm].append_array([p.x, raw(p) - sink, p.y, randf()*TAU, s])
+		var c: Dictionary = wd.cells[W.cell(p)]
+		if not c.has(nm): c[nm] = PackedFloat32Array()
+		c[nm].append_array([p.x, raw(p) - sink, p.y, randf()*TAU, s])
 	var clear := func(p: Vector2, r: float) -> bool:
-		for t in towns:
-			var R: float = 6.5 + towns[t].get("size",1)*.7 if towns[t].type == "city" else 5.2
-			if p.distance_to(towns[t].pos) < R + r: return false
+		for t in towns_near(p, 14.0):
+			var R: float = 6.5 + t.get("size",1)*.7 if t.type == "city" else 5.2
+			if p.distance_to(t.pos) < R + r: return false
 		var x := clampi(int((p.x+HALF)*sc),0,S-1); var y := clampi(int((p.y+HALF)*sc),0,S-1)
 		return road[y*S+x] > r + .35 if road[y*S+x] < 8 else true
-	for k in 52000:
-		var p := Vector2(randf_range(-108,108), randf_range(-108,108)); var y := raw(p)
+	for k in 312000:
+		var p := Vector2(randf_range(-HALF+6,HALF-6), randf_range(-HALF+6,HALF-6)); var y := raw(p)
 		if y < .45 or y > 4.6: continue
 		var f := forest(p) + randf_range(-.08,.08)
 		var sl := slope(int(p.x)+HALF, int(p.y)+HALF)
@@ -191,22 +277,22 @@ func place(wd, road: PackedFloat32Array, S: int, sc: float):
 		elif randf() < .012 and reg != "sand": add.call("tree_single_B" if randf() < .7 else "tree_single_A", p, randf_range(1.0,1.6))
 		elif randf() < .012 and reg == "sand": add.call("tree_single_B", p, randf_range(.7,1.0))
 	# carved peaks along the ranges
-	for r in RANGES:
+	for r in RANGES.map(func(r): return [r[0].map(func(v): return v*K)]) + hills:
 		for i in r[0].size()-1:
 			var a: Vector2 = r[0][i]; var b: Vector2 = r[0][i+1]
-			for k in int(a.distance_to(b)/2.6):
-				var p := a.lerp(b, randf()) + Vector2(randfn(0,1.9), randfn(0,1.9))
+			for k in int(a.distance_to(b)/2.4):
+				var p := a.lerp(b, randf()) + Vector2(randfn(0,3.2), randfn(0,3.2))
 				if raw(p) < 2.6 or not clear.call(p, 2.6): continue
 				add.call(["mountain_A","mountain_B","mountain_C"].pick_random(), p, randf_range(1.5,3.0), .9)
 	# reeds
-	for k in 5000:
-		var p := Vector2(randf_range(-100,100), randf_range(-100,100)); var y := raw(p)
-		if y > -.05 and y < .22 and p.y > -55: add.call(["waterplant_A","waterplant_B","waterplant_C"].pick_random(), p, randf_range(1.4,2.2))
-		elif y < -.2 and y > -.9 and p.x < 40 and p.length() < 95 and randf() < .16: add.call("waterlily_B", p, 2.2); wd.props["waterlily_B"][-4] = .03
+	for k in 32000:
+		var p := Vector2(randf_range(-250,250), randf_range(-250,250)); var y := raw(p)
+		if y > -.05 and y < .22 and p.y > -135: add.call(["waterplant_A","waterplant_B","waterplant_C"].pick_random(), p, randf_range(1.4,2.2))
+		elif y < -.2 and y > -.9 and p.x < 95 and randf() < .10: add.call("waterlily_B", p, 2.2); wd.cells[W.cell(p)]["waterlily_B"][-4] = .03
 
 func mesh(wd):
-	var C := 23
-	for cj in 10: for ci in 10:
+	var C := 47
+	for cj in 12: for ci in 12:
 		var v := PackedVector3Array(); var n := PackedVector3Array(); var ix := PackedInt32Array()
 		var top := -9.0
 		for j in C+1: for i in C+1:

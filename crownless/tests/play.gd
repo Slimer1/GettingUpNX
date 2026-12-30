@@ -108,7 +108,9 @@ func _ready():
 		# grow: hunt something beatable, otherwise visit a town
 		var best = null; var bs := 0.0
 		for p in Game.parties: if Game.hostile(p.fac) and p.tag == "":
-			var r: float = Game.army_power()/maxf(.1, p.power()); var d: float = p.pos.distance_to(Game.pos)
+			var d: float = p.pos.distance_to(Game.pos)
+			if d > 60: continue   # asking a far band its strength would muster it
+			var r: float = Game.army_power()/maxf(.1, p.power())
 			if r > 1.35 and d < 60: var sc: float = p.power()/(12.0+d); if sc > bs: bs = sc; best = p
 		if best and log_n % 3 != 2: await travel(best.pos, "", best)
 		else:

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 uniform sampler2D splat : filter_linear, repeat_disable;     // r sand, g path, b snow, a autumn
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
-uniform float map_half = 115.0;
+uniform float map_half = 282.0;
 uniform float local = 0.0;          // 1 on battlefields: use `mixv` in place of the splat map
 uniform vec4 mixv = vec4(0.0);
 uniform float detail = 1.0;

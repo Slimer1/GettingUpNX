@@ -1,0 +1,80 @@
+vale|c|Aldermoor|The king's horses are bred here, and it is the horses people bow to.
+vale|c|Stonebridge|Eleven arches, one toll, and a queue in both directions.
+vale|c|Harrowgate|The walls face east. After the Red Pass they built them higher.
+vale|c|Whitmere|A cathedral town that has been finishing its cathedral for ninety years.
+vale|c|Kingsford|Your great-grandfather crossed here with nine men and came back with a crown.
+vale|c|Larkhill|Bells at dawn, larks before the bells, and complaints about both.
+vale|c|Dunwall|Its archers drill on the green every seventh day, rain or no rain.
+vale|c|Ambleford|Half of it burned in your father's youth. The other half still argues about whose candle it was.
+vale|c|Redmarch|A muster town. Every family has one empty chair and does not discuss it.
+vale|c|Brackwater|Barges, eels, and a harbour chain nobody remembers how to raise.
+vale|c|Oswin's Hold|Oswin held it for a year against ten thousand. They still set him a place at supper.
+vale|c|Merrowby|Weavers' looms run all night here. You stop hearing them by the second evening.
+vale|v|Applecross|Cider in autumn, cider in winter, regret in spring.
+vale|v|Nether Wallow|Nobody will say where Upper Wallow went.
+vale|v|Hobb's End|The road used to go further.
+vale|v|Barley Green|They have won the harvest wrestling nine years running and will tell you so.
+vale|v|Tarrow|A ford, a forge, and a goose that thinks it is the reeve.
+vale|v|Little Osric|Named for your father when he was eight. He has never visited.
+vale|v|Cobbleby|Every house is built from the same fallen tower.
+vale|v|Saint's Rest|A dry well, a good inn, and pilgrims who came for the first and stay for the second.
+vale|v|Fallowfield|They leave a tenth of the land for luck. This year they are wondering about it.
+sylv|c|Silverbough|Market is held in the branches. Mind the ladders after dark.
+sylv|c|Fernhollow|The gate is grown, not built, and opens a little wider each spring.
+sylv|c|Greywater|Mist until noon. The watch goes by sound.
+sylv|c|Hartsong|They hunt with horns no one else can hear.
+sylv|c|Rowanmere|Red berries over every lintel, and nobody jokes about why.
+sylv|c|Briargate|Forty yards of thorns stand where another town would keep a wall.
+sylv|c|Owlstead|Its scholars keep the night shift, and so do its thieves.
+sylv|c|Amberfall|The resin runs gold in summer, and so does the trade in it.
+sylv|c|Wolfden|The wolves came first. There is an arrangement.
+sylv|c|Thistledown|Soft cloaks, soft voices, and the best crossbows in the west.
+sylv|c|Lindenhall|Law is spoken under the great linden, and only while its leaves are on.
+sylv|c|Deepwell|The well has a bottom. The one man who saw it became a baker and will not elaborate.
+sylv|v|Mossy Fold|Sheep the colour of the hills. They lose a dozen a year by looking the wrong way.
+sylv|v|Antler Cross|Hunters leave the first antlers of the year on the stone. The stone is quite tall now.
+sylv|v|Tanglewick|Built by people who followed a goat.
+sylv|v|Honeycote|More hives than houses. Walk slowly.
+sylv|v|Birchen|White trees, white smoke, and a child on every roof.
+sylv|v|Elder Stile|There is a stile and no fence. They ask you to use it anyway.
+sylv|v|Rook's Rest|If the rooks leave, so will they.
+sylv|v|Willowend|They make baskets, and coffins, and are quick to say which is which.
+sylv|v|Hazelby|Everyone here is somebody's cousin, and has already heard you were coming.
+korr|c|Grimhold|Captured four times, never once by the front gate.
+korr|c|Ashkarr|The snow falls grey here. They say it keeps the fields warm.
+korr|c|Hammergate|Every newborn is given a hammer. Most of them keep it.
+korr|c|Vargrim|The warlords swear their oaths here, on an anvil that has heard a good many.
+korr|c|Bloodstone|The stone is only iron. They prefer you not to mention it.
+korr|c|Skarn|A town on a cliff with a rope for a front door.
+korr|c|Druhn|They breed the great shaggy oxen, and a few of the lords resemble them.
+korr|c|Kolvath|Its prison is the finest building in the Dominion.
+korr|c|Embermaw|The old furnace has its own priest.
+korr|c|Tharn|Six banners hang in the hall. One of them is your family's.
+korr|c|Orrenfast|Built in a single winter, by people who had nowhere else to be.
+korr|v|Cinderby|Charcoal burners. You smell it first and then it never leaves.
+korr|v|Brokenpick|The seam ran out. The people did not.
+korr|v|Goatfell|Steep enough that the goats wear bells, and so do the children.
+korr|v|Last Lantern|They keep one lit for the men who marched to the Pass.
+korr|v|Hagstone|The stone looks like a woman scolding. Several men claim to know her.
+korr|v|Rustwater|Drink the ale instead.
+sun|c|Porto Celeste|Painted boats, painted houses, and paint on the harbourmaster's prices.
+sun|c|Amarant|Red flowers on every balcony, and a ledger behind every flower.
+sun|c|Vell Marina|The lighthouse is rented by the hour.
+sun|c|Corvessa|They sell maps of places that do not exist yet, and take deposits.
+sun|c|Lantana|Silk goes in one end and sails come out of the other.
+sun|c|Miralto|A white city on a white hill. Bring something to shade your eyes.
+sun|c|Sandrift|Swept every morning. By evening it is under the desert again.
+sun|c|Tesoro|Seven banks, two temples, and some doubt about which is which.
+sun|c|Isolde's Quay|She waited here for a ship. The town grew up around the waiting.
+sun|c|Palmarin|Dates, brass, and the longest lunch in the world.
+sun|v|Pescara Bay|Nets drying on every wall, cats on every net.
+sun|v|Olivetto|The oldest tree is older than money, they say, and lower their voices.
+sun|v|Coppersand|Children pan the beach for old coins, and sell the finding as a lesson.
+sun|v|Cala Verde|Smugglers retired here. Some of them.
+sun|v|Dry Well|The well is fine. The name keeps the taxes down.
+sun|v|Sunhollow|Vines in the shade, old men in the shade, nothing at all in the sun.
+hollow|r|Cairn of the Nine|Nine lords swore to hold this hill for ever. They are still trying.
+hollow|r|Frostgrave|A town once. The doors were barred from the outside.
+hollow|r|The Drowned Abbey|The choir still keeps the hours.
+hollow|r|Widow's Tor|Lights go up the hill at dusk. Nothing comes down.
+hollow|r|Old Valemark|The first capital. Your family left it in one night and did not write down why.

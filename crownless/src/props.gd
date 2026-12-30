@@ -24,13 +24,9 @@ static func many(n: String, list: Array, kind := "", shadow := true) -> MultiMes
 	return mi
 ## Weld many props into one mesh. items: [name, Transform3D]
 static func weld(items: Array) -> ArrayMesh:
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array()
-	for e in items:
-		var a := mesh(e[0]).surface_get_arrays(0); var x: Transform3D = e[1]; var o := v.size()
-		v.append_array(x * (a[0] as PackedVector3Array)); n.append_array(Transform3D(x.basis.orthonormalized(), Vector3()) * (a[1] as PackedVector3Array)); u.append_array(a[Mesh.ARRAY_TEX_UV])
-		for i in a[Mesh.ARRAY_INDEX]: ix.append(i + o)
-	var r := []; r.resize(Mesh.ARRAY_MAX); r[0] = v; r[1] = n; r[Mesh.ARRAY_TEX_UV] = u; r[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r); return m
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e in items: st.append_from(mesh(e[0]), 0, e[1])
+	return st.commit()
 static var bmat: ShaderMaterial
 static func banner(c: Color, h := 2.4, w := 1.0) -> Node3D:
 	if bmat == null: bmat = ShaderMaterial.new(); bmat.shader = load("res://shaders/banner.gdshader")

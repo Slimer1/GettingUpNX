@@ -64,6 +64,10 @@ func _ready():
 	await shoot("position-marker", func(): add(cyl(0,.45,1.0,10), T(Vector3(0,.5,0)), red); var s := SphereMesh.new(); s.radius = .47; s.height = .94; s.radial_segments = 12; s.rings = 6; add(s, T(Vector3(0,1.05,0)), red); var s2 := SphereMesh.new(); s2.radius = .2; s2.height = .4; s2.radial_segments = 10; s2.rings = 5; add(s2, T(Vector3(0,1.12,.36)), paper), Vector3(-.1,0,0))
 	await shoot("medical-pack", func():
 		add(cyl(.42,.42,.8,8), T(Vector3(0,.4,0)), red); add(cyl(.42,.16,.25,8), T(Vector3(0,.92,0)), red); add(cyl(.16,.16,.3,8), T(Vector3(0,1.15,0)), paper); add(cyl(.2,.2,.14,8), T(Vector3(0,1.36,0)), wood))
+	await shoot("map", func():
+		for i in 3: var bx := BoxMesh.new(); bx.size = Vector3(.62,1.3,.06); add(bx, T(Vector3((i-1)*.58,0,0), Vector3(0,(-.42 if i % 2 else .42),0)), paper if i != 1 else mat(Color(.88,.78,.56)))
+		for r in [-.7,.7]: var x := BoxMesh.new(); x.size = Vector3(.11,.42,.05); add(x, T(Vector3(.58,.22,.10), Vector3(0,.42,r)), red)
+		for i in 4: var q := BoxMesh.new(); q.size = Vector3(.13,.06,.05); add(q, T(Vector3(-.72+i*.27,-.32+i*.09,.12), Vector3(0,.2,.4)), wood), Vector3(-.2,.15,0))
 	await shoot("beer-stein", func(): prop("barrel"))
 	await shoot("knob", func(): add(cyl(.5,.5,.2,8), T(Vector3(), Vector3(PI/2,0,0)), gold), Vector3(0,0,0))
 	var k := Image.load_from_file("res://assets/ui3d/knob.png"); k.resize(40,40,Image.INTERPOLATE_LANCZOS); k.save_png("res://assets/ui3d/knob.png")
