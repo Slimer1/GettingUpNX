@@ -24,6 +24,7 @@ var zone := "title"
 var day := Looks.DAYS[0]
 var fill := Vector3(.27, .33, .42)
 var ui: Ui
+var page := Load.new()
 var t := 0.0
 var slow := 0.0
 var quality := 1.0
@@ -56,6 +57,8 @@ func _ready() -> void:
 	ui = Ui.new()
 	ui.main = self
 	add_child(ui)
+	page.main = self
+	add_child(page)
 	measure()
 	get_window().size_changed.connect(measure)
 	for a in OS.get_cmdline_user_args():
@@ -63,8 +66,13 @@ func _ready() -> void:
 			test = load("res://test/drive.gd").new()
 			test.main = self
 			test.path = a.substr(7)
+	page.start("boot")
+	for i in 3: # so there's something to look at from the first moment
+		await get_tree().process_frame
 	js = ClassDB.instantiate("Js")
 	if js == null or not js.start(FileAccess.get_file_as_string("res://data/game.js"), host):
+		get_viewport().disable_3d = false
+		page.hush()
 		ui.fatal("The game couldn’t start on this phone.")
 		return
 	var v := get_viewport().get_visible_rect().size
@@ -73,7 +81,13 @@ func _ready() -> void:
 		add_child(test)
 
 func measure() -> void:
-	px = DisplayServer.window_get_size().y / 900.0 * quality
+	var w := DisplayServer.window_get_size()
+	var lie := Vector2i(430, 860) if w.y > w.x else Vector2i(860, 430) # held upright, or on its side
+	if get_window().content_scale_size != lie:
+		get_window().content_scale_size = lie
+	px = mini(w.x, w.y) / 900.0 * quality
+	ui.turn()
+	page.fit()
 	for m in mats.values():
 		m.line.set_shader_parameter("px", px * (.8 if m.day else 1.0))
 	if js:
@@ -104,6 +118,12 @@ func host(name: String, a: Array) -> Variant:
 			keep()
 		"touch":
 			return true
+		"busy":
+			page.step()
+		"loading":
+			page.start(a[0])
+		"loaded":
+			page.finish()
 		"clip":
 			DisplayServer.clipboard_set(a[0])
 		"log":
@@ -589,7 +609,7 @@ func icon_start(k: String) -> void:
 	v.size = Vector2i(160, 160)
 	v.transparent_bg = true
 	v.msaa_3d = Viewport.MSAA_4X
-	v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(v)
 	var l := DirectionalLight3D.new()
 	l.rotation = Vector3(-.8, .6, 0)
@@ -600,6 +620,7 @@ func icon_start(k: String) -> void:
 	c.near = .05
 	v.add_child(c)
 	icons[k] = [v, c, AABB()]
+	v.set_deferred("render_target_update_mode", SubViewport.UPDATE_ONCE) # again when it's all there: a loading page drawn meanwhile would have caught it half made
 func icon_part(name: String, a: Array) -> void:
 	var I: Array = icons[a[0]]
 	var m := mat(-1)

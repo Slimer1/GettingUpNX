@@ -29,6 +29,8 @@ var wide := false
 var dot_on := false
 var steps_was := -1
 var tw := {}
+var tall := false # held upright
+var shown: Variant = null
 
 static func box(bg: Color, line := Color.TRANSPARENT, w := 0, pad := Vector4.ZERO, r := 2) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -82,13 +84,47 @@ func safe() -> Vector4: # clear of notches and round corners
 	var k := get_viewport().get_visible_rect().size.x / maxf(1, w.x)
 	if OS.get_name() != "Android":
 		return Vector4(14, 12, 14, 12)
-	return Vector4(maxf(14, r.position.x * k), 12, maxf(14, (w.x - r.end.x) * k), 12)
+	return Vector4(maxf(14, r.position.x * k), maxf(12, r.position.y * k), maxf(14, (w.x - r.end.x) * k), maxf(12, (w.y - r.end.y) * k))
 func pin(c: Control, corner: int) -> void:
 	var s := safe()
 	c.set_anchors_and_offsets_preset(corner, Control.PRESET_MODE_MINSIZE)
 	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if corner in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END
 	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if corner in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END
 	c.position += Vector2(-s.z if c.grow_horizontal == Control.GROW_DIRECTION_BEGIN else s.x, -s.w if c.grow_vertical == Control.GROW_DIRECTION_BEGIN else s.y)
+func turn() -> void: # the screen has changed shape
+	var v := get_viewport().get_visible_rect().size
+	tall = v.y > v.x
+	var s := safe()
+	parts.name.add_theme_font_size_override("font_size", 84 if tall else 92)
+	parts.titles.custom_minimum_size.x = v.x - 40 if tall else 400.0
+	parts.about.custom_minimum_size.x = parts.titles.custom_minimum_size.x - 28
+	parts.titles.size.x = parts.titles.custom_minimum_size.x
+	rest.call_deferred()
+	pin(parts.box, Control.PRESET_TOP_LEFT)
+	pin(parts.side, Control.PRESET_TOP_RIGHT)
+	parts.tools.add_theme_constant_override("separation", 8 if tall else 6)
+	for b in parts.tools.get_children():
+		b.custom_minimum_size = Vector2((v.x - 28 - 24) / 4, 46) if tall else Vector2(0, 40)
+	parts.tools.reset_size()
+	pin(parts.tools, Control.PRESET_BOTTOM_RIGHT)
+	says.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	says.position.y -= s.w + (72 if tall else 50)
+	for c in says.get_children():
+		says.remove_child(c)
+		c.queue_free()
+	veil_box.custom_minimum_size.x = minf(540, v.x - 44)
+	if is_instance_valid(parts.kitbox):
+		parts.kitbox.columns = 6 if tall else 14
+	hud.queue_redraw()
+	if sheets.visible and shown != null:
+		sheet(shown)
+func rest() -> void: # the title, once its words know how wide they are
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var s := safe()
+	parts.titles.reset_size()
+	pin(parts.titles, Control.PRESET_BOTTOM_LEFT)
+	parts.titles.position += Vector2(20 - s.x, -20) if tall else Vector2(26, -14)
 func label(t: String, size := 16, c := INK, f := "text") -> Label:
 	var l := Label.new()
 	l.text = t
@@ -109,15 +145,16 @@ func make_title() -> void:
 	v.custom_minimum_size.x = 400
 	v.add_theme_constant_override("separation", 10)
 	title.add_child(v)
-	pin(v, Control.PRESET_BOTTOM_LEFT)
-	v.position += Vector2(26, -14)
+	parts.titles = v
 	var h := label("Fair Copy", 92, Color("0f2830"), "display")
 	h.add_theme_constant_override("line_spacing", -20)
+	parts.name = h
 	v.add_child(h)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box(Color(PAPER, .88), Color.TRANSPARENT, 0, Vector4(14, 9, 14, 10)))
 	var l := label("Carrow House stands alone at the top of a mountain pass, and it’s blank inside until somebody draws it. Draw it, room by room, and find the way up to the room where the drawing gets done.")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parts.about = l
 	p.add_child(l)
 	v.add_child(p)
 	var r := HBoxContainer.new()
@@ -143,7 +180,7 @@ func make_hud() -> void:
 	sp.add_child(s)
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(sp)
-	pin(sp, Control.PRESET_TOP_LEFT)
+	parts.box = sp
 	parts.steps = [label("70", 42, INK, "display"), label("steps left", 14, MID, "italic")]
 	for l in parts.steps:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -152,7 +189,8 @@ func make_hud() -> void:
 	p.add_theme_constant_override("separation", 8)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(p)
-	pin(p, Control.PRESET_TOP_RIGHT)
+	parts.side = p
+	parts.kitbox = GridContainer.new()
 	parts.bag = HBoxContainer.new()
 	parts.bag.add_theme_constant_override("separation", 1)
 	parts.bag.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -172,7 +210,7 @@ func make_hud() -> void:
 		b.pressed.connect(tap.bind(q[0]))
 		tools.add_child(b)
 	hud.add_child(tools)
-	pin(tools, Control.PRESET_BOTTOM_RIGHT)
+	parts.tools = tools
 	for q in [["prompt", 30.0], ["where", -128.0]]:
 		var c := PanelContainer.new()
 		c.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -209,12 +247,6 @@ func button(t: String, first := false) -> Button:
 	return b
 func tap(n: Variant) -> void:
 	if dragged: return
-	if n is String and n == "go": # building the grounds takes a moment, so say so first
-		if parts.go.disabled: return
-		parts.go.disabled = true
-		parts.go.text = "Setting out the grounds…"
-		for i in 3: await get_tree().process_frame
-		parts.go.disabled = false
 	main.js.run("uiClick", [n])
 func _input(e: InputEvent) -> void: # a drag that began on a button is a scroll, not a press
 	if e is InputEventScreenTouch and e.pressed and e.index == 0:
@@ -376,7 +408,7 @@ func make(n: Variant) -> Control:
 			p.put(n)
 			var a := Aspect.new()
 			a.ratio = p.box.y / p.box.x
-			a.most = 250 if cls(n, "live") else 200
+			a.most = (360 if tall else 250) if cls(n, "live") else 200
 			a.add_child(p)
 			a.mouse_filter = Control.MOUSE_FILTER_PASS
 			return a
@@ -412,7 +444,7 @@ func make(n: Variant) -> Control:
 				return h
 			return rich(n, 14 if not n.has("htmlFor") else 16, mid if not n.has("htmlFor") else fg, "italic" if not n.has("htmlFor") else "text")
 		"dl":
-			var h := hbox(26)
+			var h := hbox(14 if tall else 26)
 			h.alignment = BoxContainer.ALIGNMENT_CENTER
 			for d in k:
 				var v := vbox(0)
@@ -460,9 +492,17 @@ func make(n: Variant) -> Control:
 				q.text = "[center]" + q.text + "[/center]"
 		return v
 	if cls(n, "cards"):
-		var g := hbox(10)
+		var g: Container = vbox(8) if tall else hbox(10)
 		fillbox(g, k)
 		return pad(g, 0, 6, 0, 4)
+	if cls(n, "draft") and tall: # held upright: the cards one under another, then the plan, and the buttons at the bottom under your thumbs
+		var u := vbox(8)
+		u.add_child(make(k[0].k[0]))
+		var plan := make(k[1].k[0])
+		plan.most = clampf(get_viewport().get_visible_rect().size.y - 765, 140, 300)
+		u.add_child(plan)
+		u.add_child(make(k[0].k[1]))
+		return u
 	if cls(n, "draft"): # the cards on the left; the plan on the right, with the buttons under it where a thumb is
 		var h := hbox(16)
 		h.add_child(make(k[0].k[0]))
@@ -487,6 +527,8 @@ func make(n: Variant) -> Control:
 		h.get_child(0).size_flags_stretch_ratio = 1.85
 		return h
 	if cls(n, "draft") or cls(n, "cols") or cls(n, "tracing"):
+		if tall:
+			return fillbox(vbox(10), k)
 		var h := hbox(18)
 		fillbox(h, k)
 		var r := [2.35, 1.0] if cls(n, "draft") else [1.0, 1.0] if cls(n, "cols") else [1.7, 1.0]
@@ -495,7 +537,7 @@ func make(n: Variant) -> Control:
 		return h
 	if cls(n, "sheets"):
 		var g := GridContainer.new()
-		g.columns = 2
+		g.columns = 1 if tall else 2
 		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		return fillbox(g, k)
 	if cls(n, "sheetfig"):
@@ -559,12 +601,24 @@ func card(n: Dictionary) -> Control: # a room you could draw
 	if cls(n, "poor"):
 		t.modulate.a = .6
 	var v := vbox(2)
-	t.add_child(v)
+	var side := hbox(12)
+	if tall:
+		side.add_child(v)
+		t.add_child(side)
+	else:
+		t.add_child(v)
 	for q in n.k:
 		if q.t == "canvas":
 			var c := make(q)
 			c.most = 122
-			v.add_child(c)
+			if tall: # the drawing beside the words
+				c.size_flags_horizontal = Control.SIZE_FILL
+				c.custom_minimum_size.x = 112
+				side.add_child(c)
+				side.move_child(c, 0)
+				v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			else:
+				v.add_child(c)
 		else:
 			v.add_child(rich({"k": [words(q)]}, {"b": 21, "i": 13, "span": 13, "em": 14}[q.t], {"b": INK, "i": MID, "span": INK if cls(q, "more") else MID, "em": MAG}[q.t], {"b": "display", "i": "italic", "span": "text", "em": "italic"}[q.t]))
 	return t
@@ -701,9 +755,12 @@ func show_part(id: String, v: Variant) -> void:
 				c.queue_free()
 			parts.kit.visible = v != null
 			if v:
-				var h := HBoxContainer.new()
+				var h := GridContainer.new()
+				h.columns = 6 if tall else 14
 				h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				h.add_theme_constant_override("separation", 1)
+				h.add_theme_constant_override("h_separation", 1)
+				h.add_theme_constant_override("v_separation", 1)
+				parts.kitbox = h
 				for q in v.get("k", []):
 					var i := make(q)
 					i.custom_minimum_size = Vector2(38, 38)
@@ -728,11 +785,20 @@ func show_part(id: String, v: Variant) -> void:
 						if q is String:
 							t += q
 					if id == "prompt":
-						b.add_child(label(t))
+						var l := label(t)
+						l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						if Paint.font("text").get_string_size(t, 0, -1, 16).x > get_viewport().get_visible_rect().size.x - 60:
+							l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+							l.custom_minimum_size.x = get_viewport().get_visible_rect().size.x - 60
+						b.add_child(l)
 				else:
 					for q in v.k:
-						var l := label(words(q), 34 if q is String else 14, INK if q is String else MID, "display" if q is String else "italic")
+						var l := label(words(q), (30 if tall else 34) if q is String else 14, INK if q is String else MID, "display" if q is String else "italic")
 						l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						var most := get_viewport().get_visible_rect().size.x - 70
+						if Paint.font("display" if q is String else "italic").get_string_size(words(q), 0, -1, 30 if q is String else 14).x > most:
+							l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+							l.custom_minimum_size.x = most
 						if words(q) != "":
 							b.add_child(l)
 				p.add_child(b)
@@ -758,9 +824,10 @@ func show_part(id: String, v: Variant) -> void:
 				p.add_theme_stylebox_override("panel", box(Color(INK, .94), INK, 0, Vector4(16, 7, 16, 8)))
 				var l := label(w, 16, Color("f3f6f1"))
 				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				if Paint.font("text").get_string_size(w, 0, -1, 16).x > 560:
+				var most := minf(560, get_viewport().get_visible_rect().size.x - 64)
+				if Paint.font("text").get_string_size(w, 0, -1, 16).x > most:
 					l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					l.custom_minimum_size.x = 560
+					l.custom_minimum_size.x = most
 				p.add_child(l)
 				p.modulate.a = 0
 				says.add_child(p)
@@ -793,6 +860,7 @@ func stick(a: Vector2, b: Vector2) -> void:
 	st.queue_redraw()
 
 func sheet(v: Variant) -> void:
+	shown = v
 	var y := scroll.scroll_vertical if scroll and is_instance_valid(scroll) else 0
 	for c in sheets.get_children():
 		sheets.remove_child(c)
@@ -816,7 +884,7 @@ func sheet(v: Variant) -> void:
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheets.add_child(cc)
 	var p := PanelContainer.new()
-	var s := box(Color("d3ccb4") if crt else PAPER, INK, 1, Vector4(12, 12, 12, 12) if crt else Vector4(24, 16, 14, 14), 16 if crt else 2)
+	var s := box(Color("d3ccb4") if crt else PAPER, INK, 1, Vector4(12, 12, 12, 12) if crt else Vector4(16, 14, 6, 14) if tall else Vector4(24, 16, 14, 14), 16 if crt else 2)
 	s.shadow_color = Color(0, 0, 0, .35)
 	s.shadow_size = 14
 	p.add_theme_stylebox_override("panel", s)
@@ -839,8 +907,8 @@ func fit() -> void: # as big as what's on it, and never bigger than the screen
 		return
 	var v := get_viewport().get_visible_rect().size
 	var s := safe()
-	var w := minf(v.x - s.x - s.z - 44, 1080.0 if wide else 600.0)
-	scroll.custom_minimum_size = Vector2(w, minf(v.y - 52, body.get_combined_minimum_size().y + 2))
+	var w := v.x - 42 if tall else minf(v.x - s.x - s.z - 44, 1080.0 if wide else 600.0)
+	scroll.custom_minimum_size = Vector2(w, minf(v.y - (s.y + s.w + 44 if tall else 52.0), body.get_combined_minimum_size().y + 2))
 func _process(_d: float) -> void:
 	if sheets.visible:
 		fit()

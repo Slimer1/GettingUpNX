@@ -1,0 +1,125 @@
+# name  file  options      as=colour:role   roles: W wood, I iron, B brass, L leaf, S stone, a / b the room's cloth colours, glow lamplight
+armchair N/tiny-treats/armchair.glb as=white:a,grey:a,pink:a,tan:a
+club N/tiny-treats/club-chair.glb as=blue:a
+sofa N/tiny-treats/sofa.glb as=blue:a
+sofabig N/tiny-treats/sofa-large.glb as=yellow:a,orange:a
+sofak N/kaykit-furniture/sofa.glb as=blue:a
+armk N/kaykit-furniture/armchair.glb as=blue:a
+bed N/tiny-treats/bed.glb as=blue:a,orange:W
+bedk N/kaykit-furniture/bed-single-b.glb as=blue:a
+bedbig N/kaykit-furniture/bed-double-b.glb as=blue:a
+bunk N/*/bunk-bed.glb as=pink:a,tan:W,brown:W,orange:W,red:a
+chair1 N/kaykit-furniture/chair-a.glb as=blue:a
+chair2 N/kaykit-furniture/chair-b.glb as=blue:a
+chair3 N/kaykit-furniture/chair-a-wood.glb
+chair4 D/**/chair.gltf.glb turn=0
+chair5 N/tiny-treats/kitchen-chair.glb as=orange:W,white:W,grey:W,tan:W
+rocker N/tiny-treats/rocking-chair.glb as=orange:W
+stool N/kaykit-furniture/stool.glb as=blue:a
+stool2 D/**/stool.gltf.glb
+pouf N/tiny-treats/pouf.glb as=white:a,tan:a,pink:a,grey:a
+table N/kaykit-furniture/table.glb
+table2 D/**/table_medium.gltf.glb
+tablelong N/kaykit-furniture/table-long.glb
+round N/*/round-table-b.glb
+roundcloth N/*/round-table-cloth-red.glb as=red:a,orange:a,pink:a
+side N/tiny-treats/side-table.glb as=orange:W
+nightstand N/tiny-treats/nightstand.glb as=orange:W,blue:a,yellow:B
+lowtable N/kaykit-furniture/coffee-table.glb
+bench H/**/bench.gltf as=grey:W,brown:W,black:W
+desk N/tiny-treats/desk.glb as=orange:W,blue:W,yellow:B,white:W
+desk2 N/kaykit-furniture/desk-large.glb as=tan:W,yellow:W
+drawers N/tiny-treats/chest-of-drawers.glb as=orange:W,yellow:a,grey:B,white:B
+cabinet N/kaykit-furniture/cabinet-medium.glb as=tan:W
+cabinet2 N/kaykit-furniture/cabinet-small.glb as=tan:W
+lowshelf N/tiny-treats/low-shelf.glb as=orange:W
+bookcase N/tiny-treats/bookcase.glb as=orange:W
+pillow N/kaykit-furniture/pillow-a.glb as=yellow:a,orange:a,brown:a,red:a
+cushion N/tiny-treats/cushion.glb as=orange:a,brown:a,yellow:a
+lamp N/kaykit-furniture/table-lamp.glb as=blue:b,white:glow,tan:glow,grey:glow,pink:glow
+lamp2 N/tiny-treats/bedside-lamp.glb as=yellow:B,white:glow,grey:glow,blue:glow
+lamp3 N/tiny-treats/table-lamp.glb as=yellow:glow,orange:glow,brown:glow,white:B,grey:B,blue:B
+floorlamp N/kaykit-furniture/floor-lamp.glb as=white:glow,tan:glow,pink:glow,grey:B,blue:B,black:B
+floorlamp2 N/tiny-treats/floor-lamp.glb as=white:glow,tan:glow,pink:glow,grey:glow,orange:W
+lantern H/**/lantern_hanging.gltf as=black:I,grey:I,blue:I,yellow:glow,orange:glow,tan:glow
+lanternup H/**/lantern_standing.gltf as=black:I,grey:I,blue:I,yellow:glow,orange:glow,tan:glow
+clock N/tiny-treats/standing-clock.glb as=orange:W,yellow:B
+stove N/tiny-treats/stove.glb as=teal:b,green:b,blue:b
+fireplace N/tiny-treats/fireplace.glb
+kitchen N/tiny-treats/kitchen-drawers-wide.glb as=orange:a,brown:a,white:raw
+kitchen2 N/tiny-treats/kitchen-counter.glb as=orange:a,brown:a
+kettle N/tiny-treats/kettle.glb as=blue:b,purple:b,grey:b
+pot N/tiny-treats/cooking-pot.glb as=*:I
+stockpot N/*/stock-pot.glb as=*:raw
+pan N/*/frying-pan.glb as=*:I
+rack N/tiny-treats/dish-rack.glb as=orange:W
+board N/*/cutting-board.glb
+rollpin N/*/rolling-pin.glb
+towels N/tiny-treats/towel-stack.glb as=blue:a,yellow:b
+plates D/**/plate_stack.gltf.glb
+dinner R/**/food_dinner.gltf as=brown:raw
+stew R/**/food_stew.gltf as=brown:raw
+foodA D/**/plate_food_A.gltf.glb as=brown:raw
+bowl N/*/bowl.glb
+jar R/**/jar_A_large.gltf as=blue:b,white:a,grey:a
+jarb R/**/jar_C_medium.gltf as=brown:b,tan:a,orange:a
+jarc R/**/jar_A_small.gltf as=blue:b,white:a,grey:a
+bottleA D/**/bottle_A_green.gltf.glb as=teal:a,green:a,tan:raw,brown:raw,orange:raw
+bottleB D/**/bottle_B_green.gltf.glb as=teal:a,green:a,tan:raw,brown:raw,orange:raw
+bottleC D/**/bottle_C_green.gltf.glb as=teal:a,green:a,tan:raw,brown:raw,orange:raw
+barrel D/**/barrel_large.gltf.glb as=grey:I,blue:I,white:I
+barrels D/**/barrel_small_stack.gltf.glb as=grey:I,blue:I,white:I
+keg D/**/keg.gltf.glb as=grey:I,blue:I,white:I
+crate D/**/box_small.gltf.glb as=grey:I,blue:I,white:I
+crateopen R/**/crate.gltf
+carrots R/**/crate_carrots.gltf
+tomatoes R/**/crate_tomatoes.gltf
+lettuce R/**/crate_lettuce.gltf
+potatoes R/**/crate_potatoes.gltf as=yellow:raw
+onions R/**/crate_onions.gltf
+buns R/**/crate_buns.gltf
+cheeses R/**/crate_cheese.gltf
+carton N/*/cardboard-box.glb as=brown:raw
+cartonopen N/*/cardboard-box-open.glb as=brown:raw
+trunk D/**/trunk_large_A.gltf.glb as=brown:a,red:a,grey:I,blue:I
+trunk2 D/**/trunk_medium_A.gltf.glb as=brown:a,red:a,grey:I,blue:I
+chest D/**/chest.glb as=grey:I,blue:I,white:I
+column D/**/pillar.gltf.glb as=*:S
+swords D/**/sword_shield_gold.gltf.glb as=red:a,grey:I,blue:I,yellow:B,orange:B
+swords2 D/**/sword_shield.gltf.glb as=brown:a,red:a,grey:I,blue:I,white:I
+banner D/**/banner_red.gltf.glb as=red:a,pink:a,grey:I,blue:I
+banner2 D/**/banner_patternA_red.gltf.glb as=red:a,pink:a,white:b,grey:b,blue:b
+torch D/**/torch_mounted.gltf.glb as=grey:I,blue:I
+keys D/**/keyring_hanging.gltf.glb as=yellow:B,grey:I,blue:I,orange:B
+coffin H/**/coffin.gltf as=*:W
+skull H/**/skull.gltf
+shrine H/**/shrine.gltf as=*:S
+fence N/tiny-treats/fence.glb as=orange:W
+books N/tiny-treats/book-stack.glb as=orange:a,blue:b,pink:W,purple:W
+bookset N/kaykit-furniture/book-set.glb
+teddy N/tiny-treats/teddy-bear.glb as=brown:raw
+flowers N/tiny-treats/flower-vase.glb as=blue:a,teal:a,white:b,grey:b
+potplant N/tiny-treats/pothos.glb as=green:L,grey:b,white:b,brown:raw,yellow:L
+snake N/tiny-treats/snake-plant.glb as=blue:L,green:L,yellow:L,brown:raw,orange:raw
+yucca N/tiny-treats/yucca.glb as=green:L,yellow:L,teal:L,orange:raw,brown:raw
+zz N/tiny-treats/zz-plant.glb as=blue:L,green:L,teal:L,brown:raw
+monstera N/tiny-treats/monstera.glb as=blue:L,green:L,teal:L,orange:raw,brown:raw
+monsteras N/tiny-treats/monstera-small.glb as=blue:L,green:L,teal:L,orange:raw,brown:raw
+cactus N/tiny-treats/cactus-pot.glb as=blue:L,green:L,teal:L,brown:raw
+cactus2 N/kaykit-furniture/cactus-medium-a.glb as=green:L,brown:raw
+bush N/tiny-treats/bush.glb as=green:L
+hedge N/tiny-treats/hedge.glb as=green:L
+tree1 N/tiny-treats/tree.glb as=green:L
+tree2 N/tiny-treats/tree-large.glb as=green:L
+gbench N/tiny-treats/garden-bench.glb as=orange:W,grey:I,blue:I
+picnic N/tiny-treats/picnic-table.glb as=orange:W
+wcan N/tiny-treats/watering-can.glb as=*:I
+plantpot N/tiny-treats/plant-pot.glb as=*:raw
+mirror N/tiny-treats/picture.glb as=orange:W,blue:raw
+radio N/*/radio.glb as=tan:W,brown:W
+coatstand N/*/coat-stand.glb as=*:W
+bin N/tiny-treats/outdoor-bin.glb as=blue:raw
+curtain N/tiny-treats/curtain.glb as=white:a,pink:a,tan:a,grey:a,orange:B
+radiator N/tiny-treats/radiator.glb as=blue:raw
+pumpkin H/**/pumpkin_orange.gltf
+torso H/**/post_lantern.gltf
