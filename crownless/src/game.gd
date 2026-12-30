@@ -21,10 +21,11 @@ var parties: Array = []
 var next_id := 1
 var stage := "audience"; var flags := {}
 var quests: Array = []         # side quests
+var tales := {}                # companion -> how far into their own story
 var journal: Array = []
 var stats := {"won":0,"lost":0,"slain":0,"fallen":0}
 var map_seen := {}
-var settings := {"music":.6,"sfx":.8,"quality":1,"speed":1.0,"tips":true}
+var settings := {"music":.6,"sfx":.8,"quality":1,"speed":1.0,"tips":true,"voice":1.0,"subs":false}
 
 func _ready():
 	randomize()
@@ -56,7 +57,7 @@ func new_game(h: Hero, col: Color, back: String):
 	h.arch = Db.HEIR_CLASS[back]; h.equip = Db.best_kit(h.arch)
 	h.hp = h.max_hp()
 	army = [h]; inv = []; goods = {}; gold = 200 if back != "courtier" else 320; food = 36; renown = 0; morale = 70; time = 8; pos = World.gate("highcrown") + Vector2(1,1)
-	rel = _first_rel(); wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []
+	rel = _first_rel(); wars = []; parties = []; next_id = 1; stage = "audience"; flags = {"back":back,"royal_kit":true}; quests = []; journal = []; tales = {}
 	stats = {"won":0,"lost":0,"slain":0,"fallen":0}; _heir_staves()
 	for a in ["sword","spear","xbow"]: join(Db.make_unit("vale", a, 1))
 	towns = {}
@@ -137,36 +138,11 @@ func restock(t: String):
 		s.recruits.append(Db.make_unit(f, arch, 1 if d.type == "village" or randf() < .62 else 2 if randf() < .85 else 3))
 	if s.board.size() < 2: s.board.append(make_quest(t))
 
-func make_quest(t: String) -> Dictionary:
-	var k: String = ["bounty","bounty","deliver","levy"].pick_random()
-	var o := {"kind":k,"from":t,"id":next_id}; next_id += 1
-	match k:
-		"bounty":
-			o.n = clampi(int(army.size()*randf_range(.6,1.1)), 5, 34); o.gold = 50 + o.n*11; o.renown = 4 + o.n/3
-			o.name = ["Red Jory's Boys","the Gallows Nine","the Ditch Wolves","Mother Skint's lot","the Unpaid","the Tollmen","the Barefoot Company"].pick_random()
-			o.title = "Bounty: " + o.name; o.text = "About %d outlaws are robbing the roads near %s. Bring proof they have stopped." % [o.n, Db.TOWNS[t].name]
-		"deliver":
-			var c := Db.TOWNS.keys().filter(func(x): return x != t and Db.TOWNS[x].type != "ruin" and not towns[x].fac in wars and Db.TOWNS[x].pos.distance_to(Db.TOWNS[t].pos) < 125.0)
-			if c.is_empty(): c = [t]
-			o.to = c.pick_random(); var dist: float = Db.TOWNS[t].pos.distance_to(Db.TOWNS[o.to].pos); o.gold = 40 + int(dist*1.5); o.renown = 4; o.due = 0
-			o.days = 3 + int(dist/22.0); o.title = "Dispatch to " + Db.TOWNS[o.to].name; o.text = "A sealed chest must reach %s within %d days. Do not open it. Do not ask." % [Db.TOWNS[o.to].name, o.days]
-		"levy":
-			o.n = 2 + randi()%2; o.lvl = 10 + int(renown/40.0); o.gold = o.n*(70 + o.lvl*6); o.renown = 9
-			o.title = "Trained hands wanted"; o.text = "The watch at %s will pay well for %d soldiers of level %d or better, released into their service." % [Db.TOWNS[t].name, o.n, o.lvl]
-	return o
-
-func accept_quest(q: Dictionary):
-	quests.append(q); towns[q.from].board.erase(q)
-	if q.kind == "bounty":
-		_bounty_camp(q)
-	if q.kind == "deliver": q.due = day() + q.days
-	note("Took work: " + q.title); changed.emit()
-
-func _bounty_camp(q: Dictionary):
-	var p := spawn_near(Db.TOWNS[q.from].pos, 13, 24, "bandit", q.n, 1.0 + minf(2.2, renown/170.0), q.name); p.quest = q.id; p.mode = "camp"
+func make_quest(t: String) -> Dictionary: return Jobs.make(t)
 
 func finish_quest(q: Dictionary):
 	quests.erase(q); gold += q.gold; add_renown(q.renown)
+	if q.kind == "judge": var u: Array = flags.get("judged", []); u.append(q.case); flags.judged = u
 	var f: String = towns[q.from].fac
 	if rel.has(f): rel[f] = mini(100, rel[f] + 5)
 	me.train("leadership", 14); say("%s — %d crowns" % [q.title, q.gold], "coins"); note("Finished: " + q.title); Sfx.ui("coin")
@@ -236,7 +212,7 @@ func new_day():
 	for t in towns: if towns[t].fac == "player": tax += 45*Db.TOWNS[t].get("size", 1)
 	if tax: gold += tax; say("Your cities send %d crowns." % tax, "coins")
 	for q in quests.duplicate():
-		if q.kind == "deliver" and day() > q.due: quests.erase(q); say("Too late: " + q.title, "scroll-unfurled")
+		if q.get("due", 0) > 0 and day() > q.due: Jobs.late(q)
 	var nb := 0; var nh := 0; var np := {}
 	for p: Party in parties:
 		if p.tag == "" and p.quest < 0:
@@ -250,6 +226,7 @@ func new_day():
 	for f in Db.REALMS:
 		for i in clampi(PATROLS - np.get(f, 0), 0, 3): if holds(f) > 0: spawn_patrol(f)
 	if me: me.train("leadership", 1.0 + army.size()*.12)
+	_wake_tales()
 	check_story(); changed.emit(); save_game("auto")
 
 func holds(f: String) -> int:
@@ -304,25 +281,88 @@ func story_party(tag: String) -> Party:
 	return null
 ## A beaten story army must never linger: fighting it again would rewind the story.
 func drop_old_story_parties():
-	var at: String = Story.stage().at
-	parties = parties.filter(func(p): return p.tag == "" or "#" + p.tag == at or (p.tag == "prince" and stage == "prince"))
+	var live := Story.active().map(func(s): return s.id if s.has("kind") else s.at.trim_prefix("#"))
+	parties = parties.filter(func(p): return p.tag == "" or p.tag in live or (p.tag == "prince" and stage == "prince"))
 func ensure_story_party(tag: String):
-	if story_party(tag): return
-	var p: Party
+	if story_party(tag) or flags.get("due", "") == tag: return
+	var p: Party; var s := Story.find(tag)
+	if s.has("kind"):
+		p = spawn_near(Db.TOWNS[s.near].pos, 12, 24, s.fac, band_size(s.k), band_tier(s.fac, band_size(s.k), s.k), s.band); p.mode = "camp"; p.tag = tag; return
 	match tag:
 		"crows": p = spawn_near(Db.TOWNS.thornwick.pos + Vector2(20,-8), 0, 7, "bandit", 7, 1.0, "The Crow Gang"); p.mode = "camp"
 		"reavers": p = spawn_near(Db.TOWNS.goldhaven.pos + Vector2(12,20), 0, 10, "bandit", 18, 1.9, "Salt Reavers"); p.mode = "camp"
 		"risen": p = spawn_near(Db.TOWNS.mosswatch.pos + Vector2(22,6), 0, 10, "hollow", 20, 2.0, "The Drilled Dead"); p.mode = "camp"
 		"vashka":
-			p = spawn_near(Db.TOWNS.ironpass.pos + Vector2(-8,14), 0, 7, "korr", 31, 2.8, "Vashka Dren's host"); p.mode = "camp"
+			p = spawn_near(Db.TOWNS.ironpass.pos + Vector2(-8,14), 0, 7, "korr", clampi(int(army.size()*.9), 31, 58), band_tier("korr", clampi(int(army.size()*.9), 31, 58), 1.0, 2.2), "Vashka Dren's host"); p.mode = "camp"
 			var v := Db.make_unit("korr", "great", 5); var c := Story.cast_hero("vashka"); v.name = c.name; v.title = "Warlord"; v.head = c.head; v.hair = c.hair; v.skin = c.skin; v.equip = c.equip; v.skills.toughness = 80.0; v.hp = v.max_hp(); p.units[0] = v
-		"host": p = spawn_near(Db.TOWNS.highcrown.pos + Vector2(8,-13), 0, 7, "hollow", 48, 2.8, "The Hollow host"); p.mode = "camp"
+		"host": p = spawn_near(Db.TOWNS.highcrown.pos + Vector2(8,-13), 0, 7, "hollow", clampi(int(army.size()*1.05), 48, 76), band_tier("hollow", clampi(int(army.size()*1.05), 48, 76), 1.15, 2.8), "The Hollow host"); p.mode = "camp"
 	p.tag = tag
 
+## Story warbands are matched to the company you lead when they appear: k is how much of your strength they bring.
+## Tried with real companies, bands of about your own strength are beaten with four in five of yours still standing.
+func band_size(k: float) -> int: return clampi(int(k*.85*maxi(9, army.size())), 7, 64)
+func band_tier(f: String, n: int, k: float, least := 1.0) -> float:
+	var want := 0.0; for h: Hero in army: want += h.power()
+	want *= k*.9/n; var t := least
+	while t < 4.8:
+		var p := 0.0; for h in Db.make_band(f, 10, t): p += h.power()*.1
+		if p >= want: break
+		t += .3
+	return t
+func foe(p: Party) -> bool: return hostile(p.fac) or p.tag != ""
+
+## Those who watch the road strike before you reach the gates.
+func ambush_check():
+	for s in Story.active():
+		if s.get("kind","") == "escort" and not flags.has("amb_" + s.id): _ambush(s.at, s.fac, band_size(s.k), s.band, s.id, -1)
+	for q in quests: if q.kind == "escort" and not q.has("met") and not q.has("clear"): _ambush(q.to, "bandit", q.n, q.name, "", q.id)
+func _ambush(to: String, fac: String, n: int, nm: String, tag: String, qid: int):
+	var c: Vector2 = Db.TOWNS[to].pos; var d := c.distance_to(pos)
+	if d > 34 or d < 11: return
+	if qid < 0: flags["amb_" + tag] = "met"
+	else: Jobs.by_id(qid).met = true
+	var p := spawn_near(pos + (c - pos).normalized()*8.0, 0, 3, fac, n, band_tier(fac, n, .85), nm); p.tag = tag; p.quest = qid; p.mode = "hunt"
+	say("%s are on the road ahead" % (nm.left(1).to_upper() + nm.substr(1)), "crossed-swords")
+## Whoever still bars the way into `t`, if you are escorting someone there.
+func waylaid(t: String) -> Party:
+	for s in Story.active():
+		if s.get("kind","") == "escort" and s.at == t and flags.get("amb_" + s.id, "") != "won":
+			var p := story_party(s.id)
+			if p == null: p = spawn_near(pos, 0, 1, s.fac, band_size(s.k), band_tier(s.fac, band_size(s.k), s.k), s.band); p.tag = s.id; flags["amb_" + s.id] = "met"
+			return p
+	for q in quests:
+		if q.kind == "escort" and q.to == t and not q.has("clear"):
+			for p: Party in parties: if p.quest == q.id: return p
+			var p := spawn_near(pos, 0, 1, "bandit", q.n, band_tier("bandit", q.n, .85), q.name); p.quest = q.id; q.met = true; return p
+	return null
+
 # ---------------------------------------------------------------- story
+## Companions speak of their own troubles once they have fought beside you.
+func _wake_tales():
+	if not tales.is_empty(): return
+	for h: Hero in army:
+		if Saga.tales.has(h.special) and not flags.has("tale_" + h.special) and h.battles >= 3:
+			tales[h.special] = 0; flags["tale_" + h.special] = "on"; var s: Dictionary = Saga.tales[h.special][0]
+			say("%s asks a favour: %s" % [h.name, s.goal], "conversation"); note(s.title + ": " + s.goal); if s.at.begins_with("#"): ensure_story_party(s.id)
+			return
+## A told scene moves its story on.
+func advance(id: String):
+	if flags.get("due","") == id: flags.erase("due")
+	var s := Story.find(id)
+	if s.get("tale","") == "":
+		if stage == id: set_stage(Story.STAGES[Story.idx(id)+1].id)
+		return
+	var t: String = s.tale
+	if not tales.has(t) or Saga.tales[t][tales[t]].id != id: return
+	tales[t] += 1
+	if tales[t] >= Saga.tales[t].size(): tales.erase(t); flags["tale_" + t] = "done"; note(s.title + ": it is finished."); morale = minf(100, morale + 10); say(s.title + ": finished", "laurels")
+	else:
+		var n: Dictionary = Saga.tales[t][tales[t]]; note(n.title + ": " + n.goal); say(n.goal, "scroll-unfurled"); if n.at.begins_with("#"): ensure_story_party(n.id)
+	drop_old_story_parties(); changed.emit()
 func set_stage(id: String):
 	stage = id; var s := Story.stage(); note(s.title + ": " + s.goal)
 	drop_old_story_parties()
+	if id == "vashka": declare_war("korr")
 	if s.at.begins_with("#"): ensure_story_party(s.at.substr(1))
 	say(s.goal, "scroll-unfurled"); check_story.call_deferred(); changed.emit()
 
@@ -331,13 +371,21 @@ func check_story():
 	if stage == "gear" and flags.has("equipped") and not flags.has("gear_told"): flags.gear_told = true; say("Your soldiers are armed. Speak to Captain Holt.", "scroll-unfurled")
 	if stage == "company" and army.size() >= 14 and renown >= 40: story_scene.emit("letter")
 	if stage == "gather" and army.size() >= 32 and renown >= 260: story_scene.emit("siege_news")
-	var at: String = Story.stage().at
-	if at.begins_with("#"): ensure_story_party(at.substr(1))
+	for s in Story.active():
+		if s.at.begins_with("#"): ensure_story_party(s.at.substr(1))
+		if s.get("kind","") == "grow" and army.size() >= s.army and renown >= s.renown: story_scene.emit(s.id)
 
 func run_do(cmd: String):
 	var a := cmd.split(":")
 	match a[0]:
-		"stage": set_stage(a[1])
+		"stage": set_stage(Story.way_to(a[1], stage))
+		"next": advance(a[1])
+		"judged": for q in quests.duplicate(): if q.kind == "judge" and q.from == flags.get("here",""): finish_quest(q)
+		"truce": wars.erase("korr"); say("Safe conduct through Korrath", "scroll-unfurled")
+		"morale": morale = minf(100, morale + int(a[1])); say("+%s morale" % a[1], "hearts")
+		"rel_here":
+			var f: String = towns[flags.get("here","highcrown")].fac
+			if rel.has(f): rel[f] = clampi(rel[f] + int(a[1]), -100, 100)
 		"flag": flags[a[1]] = a[2]
 		"gold": gold += int(a[1]); say("+%s crowns" % a[1], "coins"); Sfx.ui("coin")
 		"renown": add_renown(int(a[1])); say("+%s renown" % a[1], "laurels")
@@ -359,11 +407,9 @@ func declare_war(f: String):
 ## Allies who answer the call for the last battles, depending on who you won over.
 func allies_for(tag: String) -> Array:
 	var o := []
-	if tag in ["host","prince"]:
-		if flags.has("ally_sun"): o.append_array(Db.make_band("sun", 7, 2.6))
-		if flags.has("ally_sylv"): o.append_array(Db.make_band("sylv", 7, 2.6))
-		if flags.has("ally_korr"): o.append_array(Db.make_band("korr", 9, 3.0))
-		o.append_array(Db.make_band("vale", 6, 2.5))
+	if tag in ["host","prince"] or tag.begins_with("nor"):
+		var who := Db.REALMS.filter(func(f): return f == "vale" or flags.has("ally_" + f))
+		for f in who: o.append_array(Db.make_band(f, clampi(int(32.0/who.size()), 4, 8) - (0 if tag in ["host","prince"] else 2), 2.7))
 	return o
 
 # ---------------------------------------------------------------- after a battle
@@ -405,7 +451,19 @@ func settle(res: Dictionary, p: Party, ctx := {}) -> Dictionary:
 			if p.fac == "hollow" and p.home != "":
 				towns[p.home].cleared = day(); for i in 3: var it := Db.random_item(4, .25); rep.loot.append(it); inv.append(it)
 				note("You broke the dead of %s and opened its vaults." % Db.TOWNS[p.home].name)
-			for q in quests.duplicate(): if q.kind == "bounty" and q.id == p.quest: finish_quest(q)
+			for q in quests.duplicate():
+				if q.kind == "relic" and q.to == p.home and p.home != "": q.have = true; q.text = "You have it. Take it home to %s." % Db.TOWNS[q.from].name; say("You found what was lost", "laurels")
+				if q.id != p.quest: continue
+				match q.kind:
+					"bounty": finish_quest(q)
+					"escort": q.clear = true; q.text = "The road is clear. See them to the gates of %s." % Db.TOWNS[q.to].name
+					"rescue":
+						finish_quest(q); rep.scene = "d_rescue"
+						for i in mini(2 + randi()%2, capacity() - army.size()): var h := Db.make_unit("vale", ["sword","spear","xbow"].pick_random(), 1 + randi()%2); h.battles = 0; join(h); rep.joined = rep.get("joined", 0) + 1
+			var st := Story.find(p.tag) if p.tag != "" else {}
+			if st.get("kind","") == "escort": flags["amb_" + p.tag] = "won"
+			elif st.has("kind"): flags.due = p.tag; rep.scene = p.tag
+			for s in Story.active(): if s.get("kind","") == "ruin" and s.at == p.home: flags.due = s.id; rep.scene = s.id
 			match p.tag:
 				"crows": set_stage("crows_done")
 				"reavers": set_stage("reavers_done")
@@ -413,11 +471,16 @@ func settle(res: Dictionary, p: Party, ctx := {}) -> Dictionary:
 				"vashka": rep.scene = "vashka_won"
 				"host": rep.scene = "corvin1"
 				"prince": rep.scene = "corvin_won"
+		if ctx.has("stage"): flags.due = ctx.stage; rep.scene = ctx.stage
+		if ctx.has("job"): finish_quest(ctx.job); rep.scene = "d_defend"
 		if ctx.get("siege", "") != "":
 			var t: String = ctx.siege; var old: String = towns[t].fac; towns[t].fac = "player"; towns[t].garr = []
 			rep.renown += 40; renown += 40; note("You have taken %s." % Db.TOWNS[t].name); say(Db.TOWNS[t].name + " is yours", "castle")
 			if holds(old) == 0: note(Db.FACTIONS[old].name + " has no cities left."); wars.erase(old)
 	else:
+		if ctx.has("job"): Jobs.late(ctx.job)
+		if p and Story.find(p.tag).has("kind"): parties.erase(p)   # they regroup, sized to whoever comes back
+		if p and p.quest >= 0 and p.mode == "hunt": p.pos = open_spot(Db.TOWNS[Jobs.by_id(p.quest).to].pos, 10, 18); p.mode = "camp"
 		stats.lost += 1; morale = maxf(10, morale - 16)
 		var lost := int(gold*.25); gold -= lost; rep.gold = -lost
 		if not ctx.get("escaped", false):
@@ -436,10 +499,13 @@ func _sum(d: Dictionary) -> int:
 	return s
 
 ## The dead who keep a ruin. They gather again some weeks after being broken.
-func ruin_guard(t: String) -> Party:
-	if day() - int(towns[t].get("cleared", -99)) < 21: return null
-	for p: Party in parties: if p.home == t and p.fac == "hollow": return p
-	var p := spawn_near(Db.TOWNS[t].pos, 0, 1, "hollow", clampi(int(army.size()*1.15), 14, 60), 1.8 + minf(1.8, renown/260.0), "The dead of " + Db.TOWNS[t].name)
+func ruin_guard(t: String, always := false) -> Party:
+	if not always and day() - int(towns[t].get("cleared", -99)) < 21: return null
+	for p: Party in parties.duplicate():
+		if p.home == t and p.fac == "hollow":
+			if not always: return p
+			parties.erase(p)   # the story and paid work call for a fair fight, not the hardest one
+	var p := spawn_near(Db.TOWNS[t].pos, 0, 1, "hollow", band_size(.9) if always else clampi(int(army.size()*1.15), 14, 60), band_tier("hollow", band_size(.9), .9) if always else 1.8 + minf(1.8, renown/260.0), "The dead of " + Db.TOWNS[t].name)
 	p.home = t; p.mode = "camp"; p.pos = Db.TOWNS[t].pos; return p
 func garrison(t: String) -> Array:
 	if towns[t].garr.is_empty(): towns[t].garr = Db.make_band(towns[t].fac, Db.TOWNS[t].get("garr", 12), 2.5)
@@ -448,7 +514,7 @@ func garrison(t: String) -> Array:
 # ---------------------------------------------------------------- saves
 func path(slot: String) -> String: return "user://save_%s.dat" % slot
 func has_save(slot: String) -> bool: return FileAccess.file_exists(path(slot))
-const PLAIN := ["inv","goods","gold","food","renown","morale","time","pos","banner","rel","wars","next_id","stage","flags","quests","journal","stats"]
+const PLAIN := ["inv","goods","gold","food","renown","morale","time","pos","banner","rel","wars","next_id","stage","flags","quests","journal","stats","tales"]
 const MAP := 3                 # saves from smaller maps are moved onto this one
 func save_game(slot := "auto") -> bool:
 	if not active: return false
@@ -487,13 +553,13 @@ func _move_to_great_map(old: Dictionary):
 	pos = World.gate(near); parties = []; _found_towns(); _populate(); active = true
 	for q in quests:
 		if q.kind == "deliver": q.due += 8
-		if q.kind == "bounty": _bounty_camp(q)
-	var at: String = Story.stage().at
-	if at.begins_with("#"): ensure_story_party(at.substr(1))
+		if q.kind in ["bounty","rescue"]: Jobs.camp(q)
+	check_story()
 	say("The realm has grown. You are outside %s." % Db.TOWNS[near].name, "treasure-map")
 func load_game(slot: String) -> bool:
 	var d := peek(slot)
 	if d.is_empty(): return false
+	tales = {}
 	for k in PLAIN: if d.has(k): set(k, d[k])
 	army = d.army.map(func(h): return Hero.from_dict(h)); me = army[0]
 	parties = d.parties.map(func(p): return Party.from_dict(p)); towns = {}

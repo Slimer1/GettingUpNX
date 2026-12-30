@@ -3,7 +3,7 @@ extends Object
 ## The main quest: its stages, its cast, and every scripted conversation.
 ## Text tokens: {name} {child} {Child} {heir} {sir} {they}-style wording is avoided; the player picks son or daughter.
 
-const STAGES := [
+const CORE := [
 	{"id":"audience","title":"The King's Judgement","goal":"Hear what your father has decided.","at":""},
 	{"id":"thornwick","title":"The Long Road","goal":"Ride to Thornwick and speak to Captain Maren Holt.","at":"thornwick","hint":"Tap Thornwick on the map to march there, then visit the Keep."},
 	{"id":"gear","title":"Blunted Steel","goal":"Equip your soldiers with the arms Maren gave you.","at":"","hint":"Open Company, choose a soldier and tap a slot. Or let Auto-equip do it."},
@@ -36,6 +36,34 @@ const CAST := {
 	"sigrun": {"name":"Jarl Sigrun Ice-Reader","head":"Rogue_Head","hair":6,"skin":0,"gear":["fur_body","steel_arms","fur_legs","furcape","pike"],"fac":"isen"},
 	"neris": {"name":"Tide-Marshal Neris Arrow","head":"Mage_Head","hair":2,"skin":4,"gear":["studded_body","studded_arms","leather_legs","cape","cutlass"],"fac":"mara"},
 	"corvin": {"name":"Corvin, the Hollow Prince","kind":"warrior","gear":["kingsbane","barrow"],"fac":"hollow"},
+	"dace": {"name":"Sergeant Dace Miller","head":"Rogue_Head","hair":1,"skin":1,"gear":["iron_body","leather_arms","leather_legs","cape","sword"],"fac":"vale"},
+	"pell": {"name":"Quartermaster Pell","head":"Knight_Head","hair":6,"skin":0,"gear":["robe_body","robe_arms","robe_legs"],"fac":"vale"},
+	"fenn": {"name":"Chancellor Aldous Fenn","head":"Mage_Head","hair":6,"skin":0,"gear":["robe_body","robe_arms","robe_legs","magecape"],"fac":"sylv"},
+	"jory": {"name":"Reeve Jory of Millbrook","head":"Barbarian_Head","hair":6,"skin":1,"gear":["cloth_body","leather_legs"],"fac":"vale"},
+	"brisa": {"name":"Contessa Brisa","head":"Rogue_Head","hair":3,"skin":2,"gear":["studded_body","robe_arms","robe_legs","magecape"],"fac":"sun"},
+	"nilo": {"name":"Old Nilo, Auditor","head":"Mage_Head","hair":6,"skin":3,"gear":["robe_body","robe_arms","robe_legs"],"fac":"sun"},
+	"hesk": {"name":"Captain Hesk","head":"Rogue_Head","hair":4,"skin":3,"gear":["studded_body","leather_arms","leather_legs","cutlass"],"fac":"bandit"},
+	"eamon": {"name":"Eamon, Keeper of Names","head":"Mage_Head","hair":1,"skin":0,"gear":["cloth_body","robe_legs","cape"],"fac":"vale"},
+	"linnet": {"name":"Linnet Wren","head":"Rogue_Head","hair":4,"skin":1,"gear":["leather_body","leather_arms","leather_legs","cape","xbow_light"],"fac":"sylv"},
+	"hob": {"name":"Hob Gately, Gatekeeper","head":"Barbarian_Head","hair":6,"skin":1,"gear":["cloth_body","leather_arms","leather_legs"],"fac":"vale"},
+	"pim": {"name":"Pim, Third Year","head":"Mage_Head","hair":4,"skin":1,"gear":["robe_body","robe_arms","robe_legs","wand_ember"],"fac":"coll"},
+	"odo": {"name":"Magister Odo","head":"Mage_Head","hair":6,"skin":2,"gear":["arch_body","arch_arms","arch_legs"],"fac":"coll"},
+	"berit": {"name":"Berit Mourn","head":"Rogue_Head","hair":3,"skin":2,"gear":["leather_body","iron_arms","leather_legs","mace"],"fac":"drak"},
+	"hald": {"name":"Hald the Skald","head":"Barbarian_Head","hair":0,"skin":0,"gear":["fur_body","fur_arms","fur_legs","furcape"],"fac":"isen"},
+	"garrow": {"name":"Garrow, the rider","head":"Knight_Head","hair":2,"skin":1,"gear":["leather_body","leather_arms","leather_legs"],"fac":"vale"},
+	"lowell": {"name":"Lowell, Harbour Clerk","head":"Mage_Head","hair":2,"skin":1,"gear":["robe_body","leather_legs","cape"],"fac":"mara"},
+	"maelis": {"name":"Queen Maelis Aldermere","head":"Rogue_Head","hair":5,"skin":0,"gear":["leather_body","leather_arms","leather_legs","furcape"],"fac":"vale"},
+	"amory": {"name":"Captain Amory","head":"Knight_Head","hair":1,"skin":2,"gear":["steel_body","steel_arms","iron_legs","warcape","sword"],"fac":"vale"},
+	"tam": {"name":"A king of the Barrow","kind":"warrior","gear":["barrow"],"fac":"hollow"},
+	"door": {"name":"The voice behind the door","gear":[],"fac":"hollow","unseen":true},
+	"sergeant": {"name":"Watch sergeant","head":"Knight_Head","hair":3,"skin":2,"gear":["iron_body","leather_arms","leather_legs","sword"],"fac":"vale"},
+	"widow": {"name":"A villager","head":"Rogue_Head","hair":6,"skin":1,"gear":["cloth_body","robe_legs"],"fac":"vale"},
+	"merchant": {"name":"A merchant","head":"Mage_Head","hair":2,"skin":3,"gear":["robe_body","robe_arms","leather_legs","magecape"],"fac":"sun"},
+	"priest": {"name":"A priest","head":"Mage_Head","hair":6,"skin":4,"gear":["robe_body","robe_arms","robe_legs"],"fac":"vale"},
+	"scholar": {"name":"A scholar","head":"Mage_Head","hair":3,"skin":2,"gear":["robe_body","robe_arms","robe_legs"],"fac":"coll"},
+	"reeve": {"name":"The reeve","head":"Rogue_Head","hair":2,"skin":2,"gear":["leather_body","leather_legs"],"fac":"vale"},
+	"knight": {"name":"A travelling champion","head":"Knight_Head","hair":3,"skin":1,"gear":["steel_body","steel_arms","steel_legs","warcape","steelsword"],"fac":"sun"},
+	"prisoner": {"name":"A freed captive","head":"Knight_Head","hair":4,"skin":1,"gear":["cloth_body"],"fac":"vale"},
 	"wounded": {"name":"A dying scout","head":"Knight_Head","hair":2,"skin":1,"gear":["leather_body","leather_legs"],"fac":"vale"},
 }
 
@@ -48,10 +76,10 @@ const COMPANIONS := {
 	"dregan": {"name":"Dregan Ashmantle","arch":"fire","tier":3,"town":"dunmarket","cost":300,"female":false,"head":"Mage_Head","hair":3,"skin":4,"title":"Exile of Karrgard","bio":"Korrath's best fire-worker until he refused to burn a village with the people still in it.","say":"I know what my people do in a pass. I can teach yours to survive it. I ask for bread, wages, and no questions about the scars."},
 }
 
-const TALK := {
+const CORE_TALK := {
 "intro": [
 	{"w":"","t":"Highcrown, first day of autumn. The great hall is empty but for your father, the fire, and the space beside the throne where your brother used to stand."},
-	{"w":"king","t":"Six years, {name}. Six years since the Red Pass took Corvin from us. Every one of them you have spent behind these walls, being called {title} by people who have never seen you do a thing."},
+	{"w":"king","t":"Six years. Six years since the Red Pass took Corvin from us. Every one of them you have spent behind these walls, being called {title} by people who have never seen you do a thing."},
 	{"w":"king","t":"A crown is not left to a {child}. It is left to someone men will follow into bad weather. I do not know whether that is you. Neither, I think, do you."},
 	{"opt":[["I'll prove it. Name the task.","a"],["You mean to be rid of me.","b"],["I never asked for the crown.","c"]]},
 	{"l":"a"},{"w":"king","t":"Good. Eager is a fault the road will cure. Better that than the other thing."},{"do":"flag:tone:eager"},{"go":"on"},
@@ -88,7 +116,7 @@ const TALK := {
 	{"w":"maren","t":"How was it? Honestly."},
 	{"opt":[["I couldn't do anything but watch.","a"],["We won. That's what matters.","b"]]},
 	{"l":"a"},{"w":"maren","t":"Good. Remember that feeling the next time someone tells you a battle is glorious. Your work is everything that comes before."},{"go":"on"},
-	{"l":"b"},{"w":"maren","t":"It matters today. Tomorrow what matters is who's still limping. Learn their names, {name}. It costs nothing and they fight harder for it."},{"go":"on"},
+	{"l":"b"},{"w":"maren","t":"It matters today. Tomorrow what matters is who's still limping. Learn their names. It costs nothing and they fight harder for it."},{"go":"on"},
 	{"l":"on"},{"do":"gold:180"},{"do":"renown:15"},
 	{"w":"maren","t":"Here's the bounty. Now build a company. Recruit in every town and village, take work off the boards, spend what you earn on steel. When there are fourteen of you and people have started to say your name, the south will open its doors."},
 	{"do":"stage:company"}],
@@ -111,7 +139,7 @@ const TALK := {
 	{"do":"stage:wood"}],
 "ysolde1": [
 	{"w":"ysolde","t":"You have his way of standing. Your brother's. He came here once, the summer before the pass. He asked before he cut wood. I remembered that."},
-	{"w":"ysolde","t":"The dead are walking, {name}. Not old dead. They wear Vale blue under the rot. Every night there are more, and they do not wander. They drill."},
+	{"w":"ysolde","t":"The dead are walking. Not old dead. They wear Vale blue under the rot. Every night there are more, and they do not wander. They drill."},
 	{"opt":[["Soldiers of the Red Pass.","a"],["Who commands them?","b"]]},
 	{"l":"a"},{"w":"ysolde","t":"Four thousand went into that pass. We heard the gate close behind them, even here. Sound carries, in winter."},{"go":"on"},
 	{"l":"b"},{"w":"ysolde","t":"Something that remembers how. That is what I would like you to find out, since none of mine who went to look came home."},{"go":"on"},
@@ -125,7 +153,7 @@ const TALK := {
 	{"w":"ysolde","t":"Ah. I had hoped I was wrong."},
 	{"w":"ysolde","t":"Your brother did not die in the pass, or he did and it was not permitted to matter. The barrow of your first kings lies up there. Someone went to it to beg for an army, with four thousand dead men behind him and a gate shut in his face."},
 	{"opt":[["Shut by whom?","a"],["My father told me he fell in the charge.","a"]]},
-	{"l":"a"},{"w":"ysolde","t":"Ask the one who tells the story that way. The Wood will come when you call, {name}. We keep our oaths. Take this. It was carried against the dark before."},
+	{"l":"a"},{"w":"ysolde","t":"Ask the one who tells the story that way. The Wood will come when you call. We keep our oaths. Take this. It was carried against the dark before."},
 	{"do":"item:staff_dawn:2"},{"do":"renown:35"},{"do":"rel:sylv:40"},{"do":"flag:ally_sylv:1"},{"do":"stage:truth"}],
 "king2": [
 	{"w":"king","t":"They tell me you have a company. They tell me the League drinks your health. I have been trying to work out how to say..."},
@@ -141,7 +169,7 @@ const TALK := {
 	{"do":"war:korr"},{"do":"gold:500"},{"do":"stage:vashka"}],
 "vashka_won": [
 	{"w":"vashka","t":"Enough. Enough! We are beaten. I have been beaten by an Aldermere who stayed on the field. I did not think I would live to see one."},
-	{"w":"vashka","t":"I offered your father terms that day, you know. For the ones in the pass. He never opened the letter. And now they come out of the north at night and take my miners from their beds."},
+	{"w":"vashka","t":"You came through the gate, and not round it. I saw that. I would sooner have talked. But something comes out of the north at night, and takes my miners from their beds, and I had nowhere left to stand."},
 	{"opt":[["Then fight beside me. Your holds stay yours.","peace"],["You'll answer for the Red Pass with your head.","kill"]]},
 	{"l":"peace"},{"w":"vashka","t":"Hah. A Vale banner I would march under. My grandmother will claw out of her grave, if she has not already. Done. Korrath will come, with axes."},
 	{"do":"flag:ally_korr:1"},{"do":"peace:korr"},{"do":"rel:korr:60"},{"do":"renown:50"},{"go":"on"},
@@ -150,7 +178,7 @@ const TALK := {
 	{"l":"on"},{"do":"stage:gather"}],
 "siege_news": [
 	{"w":"wounded","t":"My {lord}. Highcrown. They came out of the snow, thousands of... no. Hundreds. It felt like thousands. They walk under the hart banner. Our banner."},
-	{"w":"wounded","t":"There's one at the front in a prince's harness. He called up to the wall, and the king came down from it by himself, and stood behind the gate, and wouldn't open it, and wouldn't leave."},
+	{"w":"wounded","t":"There's one at the front in a prince's harness. He called up to the wall, and the king came down from it, and the queen with him, and they stood behind the gate, and wouldn't open it, and wouldn't leave."},
 	{"w":"","t":"Whoever you have sworn to you will march now. Look to your company, then go home."},
 	{"do":"stage:siege"}],
 "corvin1": [
@@ -175,7 +203,8 @@ const TALK := {
 	{"do":"renown:150"},{"do":"stage:crown"}],
 "crown": [
 	{"w":"","t":"The great hall again. Someone has opened the shutters. Your father is standing in the space beside the throne, not in front of it."},
-	{"w":"king","t":"I watched you from the wall. I watched them follow you, Vale and League and wood-folk, {korr_bit}. Nobody had told them to."},
+	{"w":"king","if":"ally_korr","t":"I watched you from the wall. I watched them follow you, Vale and League and wood-folk, even Korrath. Nobody had told them to."},
+	{"w":"king","if":"!ally_korr","t":"I watched you from the wall. I watched them follow you, Vale and League and wood-folk, with half the realm behind them. Nobody had told them to."},
 	{"w":"king","t":"I sent you away to learn whether you could be a king's {child}. I had it backwards. I have been wondering whether I could be your father."},
 	{"w":"king","t":"This is heavy, and it does not come off when you sleep. It is yours, if you will have it."},
 	{"opt":[["Kneel, and take the crown.","take"],["Put it back on his head. \"Not while you're standing.\"","refuse"],["Set it on Corvin's shield.","corvin"]]},
@@ -188,6 +217,30 @@ const TALK := {
 	{"l":"on"},{"do":"gold:2000"},{"do":"stage:done"},{"do":"credits"}],
 }
 
+static var STAGES: Array = _stages()
+static var TALK: Dictionary = _talk()
+static func _stages() -> Array:
+	Saga.load_all(); var o := []
+	for s in CORE: o.append_array(Saga.acts.get(s.id, [])); o.append(s)
+	return o
+static func _talk() -> Dictionary:
+	Saga.load_all(); var d := Saga.talk.duplicate(); d.merge(CORE_TALK)
+	for a in Saga.acts.values() + Saga.tales.values(): for s in a: d[s.id].append({"do":"next:" + s.id})
+	for k in d: if k.begins_with("j_"): d[k].append({"do":"judged"})
+	return d
+## An older scene that leads on to `id` first leads into any act told before it.
+static func way_to(id: String, from: String) -> String:
+	var i := idx(id); var a: Array = Saga.acts.get(id, [])
+	return a[0].id if not a.is_empty() and idx(from) < i - a.size() else id
+static func find(id: String) -> Dictionary:
+	for s in STAGES: if s.id == id: return s
+	for t in Saga.tales: for s in Saga.tales[t]: if s.id == id: return s
+	return {}
+## What is being pursued now: the main story, and the tales of those who ride with you.
+static func active() -> Array:
+	var o := [stage()]
+	for t in Game.tales: o.append(Saga.tales[t][Game.tales[t]])
+	return o
 static func idx(id: String) -> int:
 	for i in STAGES.size():
 		if STAGES[i].id == id: return i
@@ -197,11 +250,11 @@ static func past(id: String) -> bool: return idx(Game.stage) >= idx(id)
 
 static func fill(t: String) -> String:
 	var f: bool = Game.me.female
-	return t.format({"name":Game.me.name.get_slice(" ",0),"child":"daughter" if f else "son","title":"princess" if f else "prince","sib":"sister" if f else "brother","lord":"lady" if f else "lord",
-		"korr_bit":"even Korrath" if Game.flags.has("ally_korr") else "with half the realm behind them"})
+	return t.format({"name":Game.me.name.get_slice(" ",0),"child":"daughter" if f else "son","title":"princess" if f else "prince","sib":"sister" if f else "brother","lord":"lady" if f else "lord"})
 
 ## Which story scene, if any, waits in this settlement's keep.
 static func scene_at(town: String) -> String:
+	for s in active(): if s.get("kind","") == "talk" and s.at == town: return s.id
 	match [Game.stage, town]:
 		["thornwick","thornwick"]: return "maren1"
 		["gear","thornwick"]: return "crows" if Game.flags.has("equipped") else ""
@@ -214,19 +267,10 @@ static func scene_at(town: String) -> String:
 		["crown","highcrown"]: return "crown"
 	return ""
 
-const IDLE := {
-	"king": ["You are still here. The road is that way.","Your mother would have liked this. The marching about, I mean. She was always leaving."],
-	"maren": ["Feet apart. Eyes up. You're not at court.","Rest them before you fight them. Tired men die of small mistakes.","Look at your crossbows. Now look at what's in front of them. Is it enough?"],
-	"ilario": ["Prices are up. Prices are always up. It is what makes them prices.","I have insured your life. Do not take that as a compliment, take it as a stake."],
-	"ysolde": ["The oak dropped a branch last night with no wind. I am trying not to read anything into it.","Walk softly. Not for our sake."],
-	"sorrel": ["You may touch anything in this room that is not humming.","One element is a talent. Four is a career. Pick up a different staff now and then, it will not bite. That one might."],
-	"hadrak": ["Your sword was made by a child or a Valeman. Which?","We sell to every side. It is the only honest neutrality."],
-	"sigrun": ["The ice says you will go home by a different road. The ice says that to everyone.","Eat. Sit. Then talk. Then eat."],
-	"neris": ["High water at six. Whatever you came to say, say it before then or say it on the stairs.","Pirates? I know several. We have dinner."],
-	"vashka": ["You are bold to stand in this hall. I like bold. I bury a lot of it."],
-}
 
+static func cast_name(id: String) -> String: return COMPANIONS[id].name if COMPANIONS.has(id) else CAST[id].name
 static func cast_hero(id: String) -> Hero:
+	if COMPANIONS.has(id): return TownScreen.companion_hero(id)
 	var h := Hero.new(); var c: Dictionary = CAST[id]
 	h.name = c.name; h.fac = c.fac; h.kind = c.get("kind","human"); h.head = c.get("head","Knight_Head"); h.hair = c.get("hair",0); h.skin = c.get("skin",0)
 	for g in c.gear: h.put({"id":g,"q":3})

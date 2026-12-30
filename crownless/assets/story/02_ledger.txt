@@ -1,0 +1,131 @@
+%% wood | The Five Ledgers
+@led1 talk goldhaven | Learn why Ilario Vance's promise is not yet worth anything.
+ilario: Sit down, sit down. Now, a small embarrassment. When I said the League stands with you, I was speaking as a poet. As a lawyer, I should have said, a fifth of the League.
+ilario: There are five great ledgers. Mine is one. To send crossbows abroad, three of the five must sign. This is how we prevent wars. It is also how we prevent dinner.
+? You might have mentioned this before I fought the Reavers. =a | Whose signatures do I need? =b
+[a]
+ilario: I might have! And you might have asked. Look how much we are both learning.
+[b]
+ilario: Straight to business. I knew I liked you. I like everybody, but I knew it about you particularly.
+[.]
+ilario: Contessa Brisa of Saltmere, who admires courage. Old Nilo at the counting house in Lantana, who admires arithmetic. The other two admire me, and so will vote against. Go and be admired.
+@led2 talk saltmere | Win the signature of Contessa Brisa in Saltmere.
+brisa: So this is the crownless one. Turn around. Hm. You stand like someone who has been told how to stand.
+brisa: I will be plain. I have buried two husbands, and I chose both of them by watching them lose. Any idiot can win. You win, you are pleased, it tells me nothing.
+? Then what would you like to see? =a | I don't intend to lose to please you. =b
+[a]
+brisa: I would like to see you afraid. In front of people. And then I would like to see what you do next.
+[b]
+brisa: Good! They all say that. The second husband said it twice.
+[.]
+brisa: My champion is called the Heron. She has never lost, which is why she is so dull at parties. Tomorrow, on the sand, first to yield. Bring no army. Bring your own two hands.
+@led3 duel saltmere rogue 3 | Face the Contessa's champion on the sand at Saltmere. | The Heron
+* The Heron salutes you, and then, to the astonishment of the crowd, she grins.
+brisa: You were terrified. I saw your knees. Magnificent. My dear, courage is not a thing you have. It is a thing you do, while your knees are doing something else.
+brisa: I shall sign. But I shall tell you why, because nobody else in this city will tell you a reason for free. Somebody offered me eleven thousand crowns not to.
+? Who offered it? =a | And you turned it down? =b
+[a]
+brisa: A very polite letter. Green wax. No name. The polite ones never have a name.
+[b]
+brisa: I have eleven thousand crowns. I did not have an afternoon like this one.
+[.]
+! rel sun 8
+brisa: Now go to Nilo. Do not try to be brave at him. He will ask what it cost.
+@led4 talk lantana | Seek out old Nilo at the counting house in Lantana.
+nilo: One moment. Seven hundred and four. Seven hundred and five. Yes? You are blocking my light.
+nilo: You want a signature. Everyone wants a signature. A signature is a promise, and a promise is a debt, and I do not take on a debt without seeing the books. Show me your books.
+? I have a sergeant with a ledger. =a | I am a prince's heir, not a merchant. =b
+[a]
+nilo: Give it here. Hm. Hm! Bread, bandages, bread. Wages paid on time. Who is this person? She rounds down, in favour of the soldiers. That is not correct. But I see why.
+[b]
+nilo: Then you are a merchant whose stock is people, and who does not know the price. That is the worst kind.
+[.]
+nilo: There is a caravan of salt that leaves Dunmarket and does not arrive. Three times now. The loss is entered as weather. It is not weather. I looked out of the window. Bring me one caravan, and I will sign.
+@led5 go dunmarket | Join the salt caravan at Dunmarket.
+nilo: You see I came myself. I have not been outdoors since the spring audit. It is very large, isn't it? And nobody has put anything away.
+dace: He's brought a cushion, and a lamp, and a book about lamps.
+nilo: I shall ride upon the third cart, because the first is robbed first, and the last is robbed last, and there is a point in the middle at which one is, on average, not robbed at all.
+? And what does the arithmetic say about us? =a | Stay behind the shields, Master Nilo. =b
+[a]
+nilo: That you are worth the salt, and nine per cent. I would not say it if it were eight.
+[b]
+nilo: I intend to stay behind everything.
+[.]
+dace: Three caravans, gone on the same stretch. And every time, somebody knew the day it left. I'd look at who knew the day.
+@led6 escort lantana bandit 0.9 | Bring the salt caravan safely to Lantana. | The Weather
+* Nilo climbs down from the third cart. There is a crossbow bolt through his cushion. He is holding it like a medal.
+nilo: They called to one another by number. Did you hear? Not by name. By number, as on a payroll. And I know that payroll. I have seen it entered. I thought that it was for lamp oil.
+nilo: Forty crowns a week, to a house in Corvessa, out of a Vale account. Entered in green. We do not use green. It is a frivolous colour.
+? Fenn is paying them. =a | Who lives in the house in Corvessa? =b
+[a]
+nilo: I do not know a Fenn. I know a sum. But a sum has a father, like anyone.
+[b]
+nilo: On paper, nobody at all. I find that nobody is a very expensive tenant.
+[.]
+! gold 220
+nilo: You shall have my signature. It is a small one. I am told that they look better that way. Now go and see who nobody is.
+@led7 go corvessa | Watch the house in Corvessa.
+* The house has good shutters and no neighbours who will talk. Dace buys a loaf. She comes back quite pale.
+dace: The loaf's lovely. That's what's wrong. There's twelve men in there, and they've got a cook.
+dace: The baker's girl says one of them's a sailor woman with a burnt hand. Big laugh. Sings. She's meant to be dead. You killed her, or we thought we did. It's Hesk. It's the Reaver captain.
+? She let us believe it. =a | Then she'll know who paid her. =b
+[a]
+dace: Well, wouldn't you? If I was dead I'd keep it quiet as long as I could.
+[b]
+dace: She'll know. Whether she'll say it is another thing. People like that only tell you the truth if it's the last one in the shop.
+[.]
+dace: They leave tonight, by the shore road. Twelve and whoever's joining them.
+@led8 fight corvessa bandit 0.9 | Catch Captain Hesk on the shore road near Corvessa. | Hesk's last crew
+hesk: All right! All right. That's twice you've beaten me. A third time and we'd have to get married.
+hesk: I'll tell you what I tell every magistrate. I'm no pirate. I've got a paper. Privateer, by appointment. Take the king's coin, burn the king's friends' ships. I thought it was peculiar, but the coin was good.
+? Show me the paper. =a | You burned ships with people on them. =b
+[a]
+hesk: Here. Kept it in a tin. It's the only thing I own that's never been wet.
+[b]
+hesk: I did. I'll not dress it up. I used to count them. Then I had a run of good years, and I stopped. That's the bit I'd be ashamed of, if I'd the time.
+[.]
+* A letter of marque, against the Sunmere League. Sealed in green, in your father's name. Your father has never seen it.
+hesk: He's not after money, your green man. I've known greedy. He's tidying. He's got a picture in his head, and all of us are just in the wrong places.
+@led9 talk goldhaven | Bring the letter of marque before the League.
+ilario: But this is dreadful. This is an act of war. My own ships, burned by Highcrown! Do you know what this is worth?
+ilario: Forgive me. That is how I scream.
+? My father knew nothing of it. =a | Use it, and you'll start the war Fenn wants. =b
+[a]
+ilario: I believe you. My colleagues will believe whatever is convenient by the time the fish is served.
+[b]
+ilario: Ah. Yes. He would like that, wouldn't he. League against Vale, Vale against Korrath, and one tidy little man, holding everybody's coats.
+[.]
+ilario: Very well. We do a thing that has not been done in this hall for a hundred years. We tell the truth, all at once, to everybody, before he can get to them separately. Fetch Brisa. Fetch Nilo. Fetch that dreadful pirate, and wash her.
+@led10 grow 18 70 | Gather 18 soldiers and 70 renown, so the League's council takes you seriously.
+ilario: You are ready. Or you are not, and it is Thursday, which comes to the same. The council sits tomorrow.
+ilario: Some advice. They will try to make you angry. Be bored. Nothing in the world frightens a rich man like somebody who is bored by him.
+? And if they vote against us? =a | Were you ever frightened of them? =b
+[a]
+ilario: Then I am ruined, and you have made one friend with no money. They are the best sort. They stay in.
+[b]
+ilario: Every day for thirty years. Why do you think I dress like this? Nobody looks at the face.
+[.]
+@led11 talk goldhaven | Speak before the council of the five ledgers.
+* Five chairs, five ledgers, and a gallery full of people pretending that they came for the architecture.
+brisa: I say yes. I have seen this one afraid, and I have seen what comes after. How many at this table can say so of themselves?
+nilo: I say yes. The sums are attached. Please do not fold them.
+? Someone wants us to burn each other's houses. Don't oblige him. =a | I'm not asking for charity. I'm offering you a road that's safe. =b
+[a]
+* It is very quiet. In the gallery, someone who has lost a ship begins to clap, slowly, and doesn't stop.
+[b]
+* Pens move. It is the sound of five people working out what a safe road is worth, and all of them getting the same enormous answer.
+[.]
+ilario: Then I make it three. The League will march when called. Let the record show that I was magnificent.
+! renown 15
+! gold 250
+! rel sun 15
+@led12 go pescara_bay | See Captain Hesk before you leave the coast.
+hesk: They were going to hang me. Then the little man with the lamp said that it would cost more than I'd stolen that quarter. So I'm to work it off. Me! On a salt barge!
+hesk: I wanted to tell you a thing, for nothing. I've been up the north coast. Past where you should. There's a light there at night. A ship's light, where there's no ships. It goes in to the shore, dark, and it comes away heavy.
+? Smugglers? =a | What was it carrying? =b
+[a]
+hesk: You can smell a smuggler. This was somebody careful. Somebody kind. I nearly hailed her.
+[b]
+hesk: People. Wrapped up. Little ones on top. Whoever she is, she's taking them away from something.
+[.]
+hesk: Vale-built, that ship. Old. With a white hart on the stern, and somebody had painted it out, and then painted it back in again. I thought you'd like to know that someone couldn't decide.

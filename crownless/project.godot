@@ -15,6 +15,7 @@ config/quit_on_go_back=false
 Db="*res://src/db.gd"
 Game="*res://src/game.gd"
 Sfx="*res://src/sfx.gd"
+Voice="*res://src/voice.gd"
 
 [display]
 window/size/viewport_width=1600

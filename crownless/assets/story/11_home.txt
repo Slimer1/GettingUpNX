@@ -1,0 +1,100 @@
+%% crown | The Last Door
+@hom1 go barrow | Go down to the door beneath the Barrow.
+* Behind the last chair there is a door. It is not large. It's the sort of door that one might have on a dairy. The pin from the great gate is so warm now that you can feel it through your glove.
+door: Who is it?
+* It isn't a dreadful voice. It is a voice like a house at night, when everyone has gone out.
+? My name doesn't matter. I've come from Tam Hartley. =a | Somebody who should have come a long time ago. =b
+[a]
+door: Tam. Oh, Tam. He had snow on his hat. He said, he would not be long.
+[b]
+door: Yes. That is what I thought it would say. When it came. I have been practising being angry. I don't seem to have it by me.
+[.]
+door: I lent him mine. They were asleep. They had been so tired, and I had only just got them all off to sleep. But he was so frightened. And I thought, well. It's only for the winter.
+? He should have brought them back. =c | He was ashamed. =d
+[c]
+door: I left the lamp lit.
+[d]
+door: Was he? He needn't have been. I would have only been glad that he'd come.
+[.]
+* You set the iron pin upon the sill. You have not pushed. You haven't touched the door at all.
+@hom2 go barrow | Say the word that eleven kings forgot.
+door: You have not asked me for anything. They always ask me for something. Your brother asked. He only wanted one thing, poor lamb, and I couldn't do it. It wasn't my gate.
+? I came to say thank you. =a | They're finished now. They did very well. =b
+[a]
+* There's a silence. It goes on for some time. You realise that nobody has ever said it before, and that it doesn't know where to put it.
+[b]
+door: Did they? Were they good? I did so wonder. You send them out, and you never hear.
+[.]
+? You may go. All of you. You can go to sleep now. =c
+[c]
+* And all over the north, on the roads, and in the drowned fields, and under the ice, and in the deep galleries, everyone who had been standing up lies down.
+door: There. There they come. Oh, look at the state of them. Wipe your feet. Wipe your feet, my dears. That's all of them. No. There is one more. He's very late.
+tam: I'm sorry. I'm that sorry. I did mean to come back.
+door: I know you did. Hang up your hat.
+* The door closes. It closes from the inside, quite softly, the way that you'd close the door of a room where somebody is asleep. And after a while there's no door there at all. There is just a hill.
+@hom3 go the_drowned_abbey | Come down to the fire where your parents are waiting.
+* They are standing exactly where they said that they would be. Their hands are blue. They have let the fire go out, because neither of them would leave off looking at the hill to see to it.
+* You give your mother the ring. You don't have to say anything. She has always been able to hear you on the stairs.
+maelis: Did he say? Was he.
+? He could hear the gate. And then he couldn't. =a | He said that my left was slow to close. =b
+[a]
+maelis: Oh, good. Oh, my good boy. Good.
+[b]
+* She makes a noise. It takes you a moment to understand that it's laughter, and that it isn't only laughter.
+[.]
+king: I heard him. Just before it was light. I heard him say, good night, Father. I may have imagined it. I'm an old man, and it's very cold. I should be obliged if nobody would tell me either way.
+@hom4 go last_lantern | Bring the fallen home by way of the Red Pass.
+hob: I've done them all a bed. Well, I've done them a field. But I've put a lamp at the end of every row.
+eamon: Three thousand, nine hundred and eighty-eight. And twelve. And the thirty-one from Applecross, and the rest. It took two days to read. We took it in turns. The Warlord's people did the pikemen.
+? And nobody was missed? =a | You did it, Eamon. =b
+[a]
+eamon: Nobody. I checked it. Then I checked it again. And then I went for a walk, and I wasn't counting anything. I walked right past a fence!
+[b]
+eamon: I've finished. I've got a whole house to whitewash. I hardly know what colour I like.
+[.]
+{fenn=names} fenn: I have made a fair copy. For the archive. I believe there is one error, in the second sheet. I should be grateful if somebody would check me. I would be grateful if somebody would.
+hob: They wanted to know what to do with the gate, in the spring. I said, there's good oak in that. You could make forty tables.
+@hom4b talk goldhaven | Attend the signing of the peace in Goldhaven.
+ilario: Eight signatures! Eight! On the one page! Nobody has ever got eight. I've had it insured, and then I had the insurance framed.
+brisa: They've put me beside the Jarl. She has been teaching me to gut a fish. I believe I may be in love. It's very inconvenient.
+nilo: There is a small matter. In the seventh clause. It says, for ever. I have asked them to change it. It is not a number.
+? What would you put? =a | Leave it in, Master Nilo. =b
+[a]
+nilo: I would put, until somebody forgets. And then I would write underneath, do not forget. And then I would have it read out loud, once a year, at a dinner.
+[b]
+nilo: Very well. But I shall put a small mark beside it. So that they will know that somebody noticed.
+[.]
+{ally_korr} vashka: I've signed where the clerk pointed. Four lines, he said. Then he looked at me, and he went and fetched it himself, and he put it in your father's hand, and stood there until it had been read. I thought that was well done.
+ilario: You came to me for a war, and I've ended up with a peace. I shall never make any money again. Have some wine! It's the good one. It was always the good one, you know. I only used to say that it wasn't.
+@hom5 go millbrook | Return the coat to Millbrook.
+jory: You didn't have to bring it back.
+? He'd want it to be here. =a | There's fresh flour on it. =b
+[a]
+jory: Then it'll go on the peg. We'll tell them, that's the prince's coat. And they'll say, which one? And I'll say, well, there's a story.
+[b]
+jory: So there is. Whose? No. Never mind. It doesn't matter, does it? It's the same mill.
+[.]
+{fenn=mill} jory: He's round the back. Your Mister Fenn. He's not much good. He drops them. But he learned all of the children's names on the first day, and yesterday one of them gave him a frog.
+{fenn=law} jory: They read out about the trial, in the square. Fair and proper. Nobody cheered. I was rather proud of us for that.
+dace: I've bought the shop. The one in Fenwick, with the bad loaves. She was glad to see the back of it. I open on Thursday. It's got a bun in the window named after you. It's a bit lopsided.
+dace: I'll not say goodbye. I was never any good at the elbow. You just come by. Early's best. Come round the back, when it's dark, and there's a light on.
+@hom6 go rooks_rest | Visit Linnet and Tobias in the Wood.
+tobias: She's made a wager with me that you'd come before the thaw. That's ten crowns she's had off me now.
+linnet: It's twelve. Look. We did the tree again. It had grown over, so I went round it with a knife. Corvin. And you. And Grandad's held me up, and I've done mine, only I'm too heavy, so it's wobbly.
+? It looks right, wobbly. =a | Is there room for more? =b
+[a]
+linnet: I thought so. I think that they ought to be. It means somebody was holding you.
+[b]
+linnet: It's an oak. It's got about six hundred years. I should think that we could get most people on it.
+[.]
+tobias: No dead in the Wood this month. Not a one. The fox has moved back in. I went and stood by that tree on my own, at night, for a whole hour. I'll tell you what I heard. Nothing. It was grand.
+@hom7 go little_osric | Ride the last miles to Highcrown with your mother.
+maelis: He'll be up there by now, pacing about. He has something to say to you, and he has written it out, and I'm not supposed to know. He's put in a joke. I've told him to take it out.
+? Will you be there? =a | What if I don't want what he offers? =b
+[a]
+maelis: I'll be in the kitchen. He ought to do this part by himself. I shall listen at the hatch. I've got very good at listening through doors.
+[b]
+maelis: Then you'll say so, and the roof won't fall in. Do you know, I believe that's the only thing I ever learned? You can say it. You can say it, and then there's supper.
+[.]
+maelis: When you were born, he carried you up to the tower, and he showed you the whole of the Vale. He said, one day, all this will be somebody else's problem. I thought it was the most sensible thing that I'd ever heard a king say.
+maelis: Go on up. The gate's open. It's stuck, actually. Hob did something to it. They can't get it shut.

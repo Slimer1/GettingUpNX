@@ -18,5 +18,10 @@ func music(n: String):
 	cur = n; var old: AudioStreamPlayer = mus[which]; which = 1 - which; var p: AudioStreamPlayer = mus[which]
 	create_tween().tween_property(old, "volume_db", -60.0, 1.4)
 	if n == "": return
-	var s: AudioStreamOggVorbis = stream(n); s.loop = true; p.stream = s; p.volume_db = -40; p.play(); create_tween().tween_property(p, "volume_db", linear_to_db(maxf(.0001, Game.settings.music)), 1.6)
-func volume(): mus[which].volume_db = linear_to_db(maxf(.0001, Game.settings.music))
+	var s: AudioStreamOggVorbis = stream(n); s.loop = true; p.stream = s; p.volume_db = -40; p.play(); create_tween().tween_property(p, "volume_db", _mdb(), 1.6)
+var low := false
+func duck(on: bool):   # music steps back while someone speaks
+	if on == low: return
+	low = on; create_tween().tween_property(mus[which], "volume_db", _mdb(), .35)
+func _mdb() -> float: return linear_to_db(maxf(.0001, Game.settings.music*(.4 if low else 1.0)))
+func volume(): mus[which].volume_db = _mdb()

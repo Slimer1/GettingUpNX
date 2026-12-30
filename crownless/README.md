@@ -10,7 +10,9 @@ soldier at a time, and watch it fight. Battles take no input: watch them, speed 
   Never commit the keystore, and keep it: Android refuses updates signed with another key.
 
 ## Layout
-- `src/game.gd` campaign state, economy, quests, saves. `src/db.gd` items, skills, factions, towns. `src/story.gd` story and dialogue.
+- `src/game.gd` campaign state, economy, quests, saves. `src/db.gd` items, skills, factions, towns. `src/story.gd` the cast and the oldest scenes. `src/saga.gd` reads the rest of the story.
+- `assets/story/*.txt` acts, companion tales, job scenes and shouts, in a plain script format described at the top of `src/saga.gd`. `src/jobs.gd` the eleven kinds of notice board work.
+- `src/voice.gd` finds the recording for a line by speaker and exact words. After changing any line run `tools/voice.py render`, `check` and `pack`; a line without a recording is shown as text.
 - `src/hero.gd` one soldier: 20 skills that rise by use, equipment, derived stats.
 - `src/battle/sim.gd` deterministic battle simulation: squads and formations (`_muster`, `_slots`), the captains' orders (`_order`), then each soldier (`_tick`). `tests/sim_test.tscn -- k0` measures formation against mob, `o0` whether numbers tell, `m` fairness. `src/battle/battle.gd` draws it.
 - `src/world/` the map. `src/ui/` screens. `src/main.gd` ties the screens together.
@@ -21,6 +23,8 @@ soldier at a time, and watch it fight. Battles take no input: watch them, speed 
 
 ## Checks
 - `godot --headless --path . tests/compile.tscn` loads every script.
+- `godot --headless --path . tests/lint.tscn` checks the story scripts: places, speakers, branches, prizes, recordings.
+- `godot --headless --fixed-fps 20 --path . tests/saga.tscn -- 0 "" "" tales jobs` plays every objective, tale and job through the real screens (choice 0 to 2, first stage, last stage).
 - `godot --headless --path . tests/map.tscn` proves every town can be reached.
 - `godot --headless --path . tests/travel.tscn` uses the map screen by touch, rides across the realm and clears a ruin.
 - `godot --headless --path . tests/bigmap.tscn` times the great map and moves an old save onto it.
@@ -34,4 +38,5 @@ soldier at a time, and watch it fight. Battles take no input: watch them, speed 
 ## Credits
 - Characters, weapons, buildings: KayKit Adventurers, Skeletons and Medieval Hexagon packs by Kay Lousberg, CC0.
 - Icons: game-icons.net by Lorc, Delapouite and contributors, CC BY 3.0.
+- Voices: synthetic, recorded with Kokoro-82M by hexgrad, Apache 2.0.
 - Fonts: Lilita One and Nunito, SIL Open Font License.

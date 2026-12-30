@@ -316,7 +316,7 @@ func _advance(dt: float):
 			var d := Game.pos.distance_to(path[0])
 			if d <= step: Game.pos = path[0]; path.remove_at(0); step -= d
 			else: _face(hero_tok, path[0] - Game.pos, dt); Game.pos = Game.pos.move_toward(path[0], step); step = 0
-		hero_tok.position = ground(Game.pos)
+		hero_tok.position = ground(Game.pos); Game.ambush_check()
 		if randf() < dt*3: _draw_trail()
 		Game.me.train("agility", dt*.01); 
 		if target_town != "" and Game.pos.distance_to(Db.TOWNS[target_town].pos) < radius(target_town) + 1.3: var t := target_town; halt(); arrived.emit(t); return
@@ -332,12 +332,14 @@ func _face(n: Node3D, d: Vector2, dt: float):
 func _think(p: Party, dt: float, hrs: float):
 	var d := p.pos.distance_to(Game.pos)
 	p.think -= hrs; p.cool -= hrs
-	if d < 1.25 and (chase == p or (p.cool <= 0 and Game.hostile(p.fac))):
+	if d < 1.25 and (chase == p or (p.cool <= 0 and Game.foe(p))):
 		p.cool = 5.0; halt(); met.emit(p); return
 	if p.mode == "camp": return
 	if p.think <= 0:
 		p.think = randf_range(.5, 1.0); var mine := Game.army_power(); var his := p.power()
-		if Game.hostile(p.fac) and d < 13 and p.cool <= 0 and _near_town(Game.pos) == "":
+		if p.mode == "hunt":
+			if p.cool <= 0: p.path = route(p.pos, Game.pos)
+		elif Game.hostile(p.fac) and d < 13 and p.cool <= 0 and _near_town(Game.pos) == "":
 			if his > mine*.85: p.path = route(p.pos, Game.pos); p.mode = "chase"
 			elif his < mine*.6 and d < 9: p.path = route(p.pos, p.pos + (p.pos - Game.pos).normalized()*12); p.mode = "flee"
 		elif p.mode in ["chase","flee"]: p.mode = "roam"; p.path.clear()

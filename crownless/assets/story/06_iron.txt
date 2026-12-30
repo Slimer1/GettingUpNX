@@ -1,0 +1,116 @@
+%% gather | Black Iron
+@iro1 talk drakmoor | Ask Forge-King Hadrak for iron from the great gate.
+hadrak: You're letting the heat out. In, or out.
+hadrak: The gate at the Red Pass. My grandfather hung that. Forty tons, and it closes on an egg. And you've come to tell me that you want a piece knocked off. Would you ask a man for a piece of his daughter?
+? I'd ask, if it would free four thousand men. =a | The hinges will do. =b
+[a]
+hadrak: Hm. That's a better answer than I wanted.
+[b]
+hadrak: The hinges, she says. The hinges will do. As if the hinges weren't the whole of it!
+[.]
+hadrak: I can't help you, and I'll tell you for why. The gate-iron came out of the old Shaft. No other seam takes the cold like it. If you take from the gate, I've to mend the gate, and for that I need the Shaft. And there's nobody in Drakmoor who will go down it.
+hadrak: They've downed tools. The whole of the mine. Against me! My own people. My own girl's stood out there on a barrel, making speeches. Go and talk to her. She won't talk to me. She says I shout.
+@iro2 go smoulder | Speak with the striking miners at Smoulder.
+berit: And you can tell the old goat that we'll go back when he goes down there himself, and looks!
+berit: Oh. Sorry. You're not from him. Berit Mourn. His daughter, when he remembers. This is about eighty miners, and that's the soup.
+? What's down there? =a | What would it take to go back? =b
+[a]
+berit: Men who died in it. Thirty years of falls and bad air, and they've got up again, and they're still digging. They don't bother us. They only dig. But they won't stop. And you try swinging a pick next to your own dad.
+[b]
+berit: For him to say it. That it's happening. He says it's gas. He says we're seeing things. My friend Asa's mother has been down there for eleven years, and she waved.
+[.]
+berit: We don't want more money. Well, we do want more money. But mostly we'd like somebody up there to admit that they're down there.
+@iro3 talk drakmoor | Persuade the Forge-King to listen.
+hadrak: Gas.
+? Your daughter says that Asa's mother waved. =a | Come down and show me the gas, then. =b
+[a]
+* The hammer stops. It is the first time that it has stopped since you came in. The whole hall seems to lean toward the silence.
+hadrak: Ingrith. Ingrith Vane. She had the lamp room. She'd a laugh like a bucket going down a well.
+[b]
+hadrak: I'm a king. I don't go down holes to prove a thing to children.
+* But he has stopped hammering. He looks at his hands.
+[.]
+hadrak: I signed for that prop. The one that went. It was good enough. That's what I said, it's good enough. Eleven men, and Ingrith.
+hadrak: If they're down there, then they're down there because of me. You see? If it's gas, then it's only gas.
+@iro4 fight smoulder bandit 0.8 | Hired strike-breakers are marching on Smoulder. Stop them. | The Green Company
+berit: They weren't his! I thought they were Dad's. But look, they've got ribbons on. He'd never. He thinks ribbon's for horses.
+* Their captain carries an order for a hundred and twenty suits of plate, to be paid for on delivery, and a note. The mine must reopen by the first snow. No Drakmoor witnesses.
+? The chancellor needs that armour. =a | He'd have blamed it on your father. =b
+[a]
+berit: What for? Who's he going to fight with a hundred and twenty suits?
+[b]
+berit: And I'd have believed it. That's the horrible bit. I'd have believed it for the rest of my life.
+[.]
+berit: I'm going to go and see him. I'm not going to say sorry. I'm just going to go in, and stand there, and see what my face does.
+@iro5 talk drakmoor | Stand by while father and daughter meet.
+berit: Dad.
+hadrak: You're letting the heat out.
+berit: Dad.
+* He puts down the hammer. He has to look for somewhere to put it. You do not think he has ever had to before.
+hadrak: It's not gas.
+berit: No.
+hadrak: Will you show me? I don't know the new galleries. I've not been down since. I don't know the way any more, girl.
+? Say nothing. =a | Offer to go with them. =b
+[a]
+* She takes the big burned hand, and looks at it, and turns him around toward the door.
+[b]
+berit: You'd better. He'll only shout at somebody, and I'd like it if it was you.
+[.]
+berit: We'll need lamps. And we'll want your people behind us. They only dig, mostly. But they've got very deep this year, and there's something at the bottom that they're digging toward.
+@iro6 ruin the_black_shaft | Go down the Black Shaft with Hadrak and Berit.
+* The lowest gallery ends in a door. It has not been built. It has been found. The dead miners had almost cleared it. Behind it, very faintly, there is the sound of somebody knocking.
+hadrak: That's no seam of ours. That's a second door. They've been digging it out from the wrong side.
+* A small dead woman with a lamp stands by the last prop. She looks at Hadrak, and lifts the lamp up, as you would to see a friend's face.
+hadrak: Ingrith. It was my prop. I passed it. I said that it was good enough, and it wasn't. It was my name on it.
+? Tell her that her shift is over. =a | Let him find the word himself. =b
+[a]
+hadrak: Aye. That's it. Shift's over, Ingrith. That's the whistle, all of you. Go on up. I'll do the lamps.
+[b]
+* It takes him some time. He is not a man who has had much practice. Go home, he says at last. The day's done. I'll do the lamps.
+[.]
+* All along the gallery, the picks go down, one by one. Berit is holding on to his sleeve, as though she were six.
+@iro7 talk drakmoor | Collect the gate-iron from the Forge-King.
+hadrak: There. The pin from the lower hinge. I took it out myself, and I put in a new one, and the gate still stops on an egg. You can tell your Hob Gately so.
+hadrak: It's heavy for its size. It would be. It's had the whole of it leaning on it.
+? What do I owe you? =a | It's warm. =b
+[a]
+hadrak: Owe? I've had my sums done for me this month. We're square until I'm dead.
+[b]
+hadrak: It's been in a fire. No, that's a lie. It was like that when I drew it. It was warm, in that snow.
+[.]
+hadrak: That order. The plate. I looked in my own books. It's not the first. He's had six hundred swords off me, and I never asked what for. We sell to every side. I used to say that as though it were a clean thing to say.
+hadrak: Have the ledger. All of it. And I'll hang that man's hat on my wall, if you'll send it to me.
+! rel drak 30
+! gold 300
+@iro8 defend cold_kettle hollow 0.9 | Hold Cold Kettle against the dead from the wastes. | The Night Shift
+berit: Those weren't ours. Ours all lay down. Those came from the west, out of the grey country, and they'd shields.
+berit: They went for the mine. They wanted that door. If there's two doors, is there more? Is it doors all the way under?
+? Seal the shaft. =a | Set a watch on it, and listen. =b
+[a]
+berit: Dad's already at it. He's using four props where the book says two. He's going to be impossible about props now.
+[b]
+berit: We've done that. Asa took the first night. She says that it knocks in threes, and stops, like someone being polite.
+[.]
+berit: I don't think it's angry. I think it's just been a long time at the door. You'd knock, wouldn't you? If they were yours?
+@iro9 duel nightforge great 3 | A Drakmoor lord who sold to Fenn demands trial by iron at Nightforge. | Lord Garrick Slate
+hadrak: Slate. I'd have trusted Slate with my beard.
+hadrak: He'll live. More than he meant for you. He says that the plate was for a guard. A new guard, all in green, to stand at Highcrown when the old king dies. To keep things tidy.
+? When my father dies. Not if. =a | How long do we have? =b
+[a]
+hadrak: Aye, I heard that too. He said it like a man giving you a date.
+[b]
+hadrak: First snow. All his orders say first snow. Whatever it is, he's waiting on the weather.
+[.]
+hadrak: I've no love for your father. We've not spoken in twenty years. It was about a chair. But I'd not see a man killed by his own bookkeeper. Drakmoor will stand with you. Send word, and we'll come. We'll be slow, mind. But you will hear us.
+! flag ally_drak 1
+! renown 15
+@iro10 go magpie_moor | Meet Dace at Magpie Moor, on the road to the Isenmark.
+dace: Letter from home. My sister. She says there's men in green ribbons in Fenwick, asking where I grew up. She says she sold them some bread. I'd not like to say what was in it.
+? Go home, if you need to. =a | Is your family safe? =b
+[a]
+dace: And do what? Glare at them? No. The best thing that I can do for Fenwick is to carry this boot to wherever you're going.
+[b]
+dace: Captain Holt's moved them into the garrison. My mother's already reorganised the kitchen. So Captain Holt isn't safe, but they are.
+[.]
+dace: A ledger in one saddlebag. A gate pin in the other. And a page in my boot, with gravy on. You know what we are? We're a very slow argument.
+dace: Next thing's the name. And that woman, the one he's so scared of. I keep thinking about her. Nobody underlines a stranger.

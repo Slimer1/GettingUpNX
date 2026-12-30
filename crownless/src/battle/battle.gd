@@ -22,7 +22,7 @@ func setup(o: Dictionary):
 	_ground(); _scenery(); _bars()
 	for u in sim.units: if u.on: _spawn(u)
 	for i in 26: var l := Label3D.new(); l.font = UI.sans(true); l.font_size = 44; l.outline_size = 12; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.pixel_size = .011; l.visible = false; add_child(l); numbers.append([l, 0.0])
-	_hud(); Sfx.music("battle"); Sfx.ui("horn")
+	_hud(); Sfx.music("battle"); Sfx.ui("horn"); if not sim.practice: Voice.bark("b_form")
 	base_yaw = {"siege":-1.0,"home":1.0,"barrow":-.3}.get(kind, 0.0); focus = Vector3(-7, 1, 0); dist = 17; yaw = base_yaw + .55; _cam(1)
 
 func gy(x: float, z: float) -> float:
@@ -120,7 +120,8 @@ func _process(dt: float):
 	var d := dt*speed
 	if intro > 0:
 		intro -= dt
-		if intro <= 0: Sfx.play("shout", .9)
+		if intro <= 0:
+			Sfx.play("shout", .9); if not sim.practice: Voice.bark(["b_wedge","b_charge","b_hold"].pick_random())
 	elif not sim.over:
 		acc += d
 		while acc >= sim.DT:
@@ -220,7 +221,7 @@ func _events():
 				elif e[2] and e[2].side == 0 and not e[2].ally and u.lvl > 24: _say("%s fells %s" % [e[2].h.name, u.h.title], UI.GOLD)
 				if watch == u: watch = null
 			"rout": if u.side == 1 or not u.ally: _say("%s breaks and runs" % (u.h.name if u.side == 0 else "An enemy"), UI.DIM)
-			"end": outro = 3.6; speed = 1.0; Sfx.play("shout", 1.0); _banner("Victory" if e[1] == 0 else "Defeat")
+			"end": outro = 3.6; speed = 1.0; Sfx.play("shout", 1.0); _banner("Victory" if e[1] == 0 else "Defeat"); if not sim.practice: Voice.stop(); Voice.bark("b_win" if e[1] == 0 else "b_lose")
 	sim.ev.clear()
 
 func _bolt(u, b: Dictionary):

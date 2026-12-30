@@ -55,7 +55,7 @@ func close_over(): UI.clear(over); cur_town = ""; if world: world.town_view = ""
 func dialog_box(c: Control, w := 760):
 	var dim := ColorRect.new(); dim.color = Color(.02,.02,.04,.62); UI.bleed(dim); dim.mouse_filter = Control.MOUSE_FILTER_STOP; modal.add_child(dim)
 	var cc := CenterContainer.new(); UI.full(cc); dim.add_child(cc); var p := UI.panel(c, 32); p.custom_minimum_size.x = w; cc.add_child(p); if world: world.busy = true; hud.visible = false; Sfx.ui("open")
-func close_modal(): UI.clear(modal); _idle()
+func close_modal(): Voice.stop(); UI.clear(modal); _idle()
 
 # ---------------------------------------------------------------- title and creation
 func title():
@@ -79,6 +79,7 @@ func start_world():
 	UI.clear(over); UI.clear(modal); if world: world.free()
 	world = World.new(); add_child(world); world.arrived.connect(enter_town); world.met.connect(encounter); world.picked_party.connect(_picked)
 	build_hud(); _quality(); _music(); _idle(); Game.check_story()
+	if Game.flags.has("due"): _queue_scene(Game.flags.due)   # won, but the app closed before it was told
 
 var cr := {}
 func create():
@@ -147,6 +148,8 @@ func _hud_refresh():
 	var s := Story.stage(); H.qt.text = s.title; H.qg.text = s.goal + _progress()
 func _progress() -> String:
 	if Game.stage == "company": return "  (%d of 14, %d of 40)" % [Game.army.size(), Game.renown]
+	var s := Story.stage()
+	if s.get("kind","") == "grow": return "  (%d of %d, %d of %d)" % [Game.army.size(), s.army, Game.renown, s.renown]
 	if Game.stage == "gather": return "  (%d of 32, %d of 260)" % [Game.army.size(), Game.renown]
 	return ""
 func _process(_d):
@@ -159,20 +162,28 @@ func _go_quest():
 	if Game.stage == "gear" and Game.flags.has("equipped"): at = "thornwick"
 	if at == "" and Game.stage == "gear": company(); return
 	if at == "": Game.say(Story.stage().get("hint", Story.stage().goal), "scroll-unfurled"); return
-	if at.begins_with("#"):
-		var p := Game.story_party(at.substr(1))
-		if p: world.follow = false; world.focus = world.ground(p.pos); _picked(p)
-	else: world.go_to(Db.TOWNS[at].pos, at)
+	_ride(at, Game.story_party(at.substr(1)) if at.begins_with("#") else null)
+func _ride(at: String, p: Party):
+	if p: world.follow = false; world.focus = world.ground(p.pos); _picked(p)
+	elif Db.TOWNS.has(at): world.go_to(Db.TOWNS[at].pos, at)
 
 # ---------------------------------------------------------------- towns and screens
 func enter_town(t: String):
-	Game.freshen(t)
+	var foe := Game.waylaid(t)
+	if foe: world.halt(); foe.pos = Game.pos; _party_box(foe, true); return
+	Game.freshen(t); Game.flags.here = t
 	cur_town = t; world.town_view = t; world.halt(); _autosave(); _music()
-	for q in Game.quests.duplicate(): if q.kind == "deliver" and q.to == t: Game.finish_quest(q)
-	_town_screen(t)
+	chain = Jobs.arrive(t)
+	for s in Story.active(): if s.get("kind","") in ["go","escort"] and s.at == t: chain.append(s.id)
+	_next(t)
+var chain: Array = []          # scenes to play one after another before the town opens
+func _next(t: String):
+	if chain.is_empty(): _town_screen(t)
+	else: UI.clear(over); _scene(chain.pop_front())
 func _town_screen(t: String):
 	var s := TownScreen.new(); s.t = t; cur_town = t; world.town_view = t
-	s.closed.connect(func(): close_over(); _music(); _idle()); s.talk.connect(func(id): UI.clear(over); _scene(id)); s.assault.connect(_assault); s.market.connect(func(x): _market(x)); open_over(s)
+	s.closed.connect(func(): close_over(); _music(); _idle()); s.talk.connect(func(id): UI.clear(over); _scene(id)); s.assault.connect(_assault); s.market.connect(func(x): _market(x)); s.duty.connect(_duty); open_over(s)
+	s.scenes.connect(func(a: Array): chain = a; _next(t))
 func _market(t: String): var m := MarketScreen.new(); m.t = t; m.closed.connect(func(): _town_screen(t)); open_over(m)
 func big_map(): var k := MapScreen.new(); k.world = world; k.closed.connect(func(): close_over(); _idle()); open_over(k)
 func company(): var c := CompanyScreen.new(); c.closed.connect(func(): close_over(); world.refresh(); _idle()); open_over(c)
@@ -191,7 +202,9 @@ func _after_scene():
 	playing = ""
 	world.refresh()
 	if queue.has("__end"): queue.erase("__end"); _ending(); return
-	if cur_town != "" and Game.stage != "thornwick": _town_screen(cur_town)
+	if cur_town != "" and Game.stage != "thornwick":
+		if chain.is_empty(): for s in Story.active(): if s.get("kind","") == "go" and s.at == cur_town: chain.append(s.id)   # the next part happens right here
+		_next(cur_town)
 	else: cur_town = ""; world.town_view = ""; Game.pos = World.gate("highcrown") if Game.stage == "thornwick" and Game.time < 24 else Game.pos; world.refresh(); _idle(); _music()
 	_autosave()
 
@@ -206,7 +219,7 @@ func _party_box(p: Party, near: bool):
 	if p.units.is_empty(): return
 	var top: Hero = p.units[0]
 	for u in p.units: if u.level() > top.level() + 3: top = u
-	var foe := Game.hostile(p.fac); var od := _odds(p); var tot := Game.army_power() + p.power(); var b: ProgressBar = UI.bar(Game.army_power()/maxf(.1, tot), Game.banner.lightened(.15), 18); b.add_theme_stylebox_override("background", UI.box(Db.FACTIONS[p.fac].color.lightened(.1), Color(0,0,0,0), 0, 9, 0))
+	var foe := Game.foe(p); var od := _odds(p); var tot := Game.army_power() + p.power(); var b: ProgressBar = UI.bar(Game.army_power()/maxf(.1, tot), Game.banner.lightened(.15), 18); b.add_theme_stylebox_override("background", UI.box(Db.FACTIONS[p.fac].color.lightened(.1), Color(0,0,0,0), 0, 9, 0))
 	var lv := 0.0; for u in p.units: lv += u.level()
 	var txt := UI.v([UI.label(p.name, 36, UI.GOLD, "serif"), UI.label("%d soldiers, about level %d" % [p.units.size(), int(lv/p.units.size())], 25), UI.para(Db.FACTIONS[p.fac].desc, 22, UI.DIM), UI.gap(0,6), UI.label(od[0] if foe or near else "", 26, od[1], "bold"), b, UI.h([UI.label("You: %d fit" % Game.fit().size(), 21, UI.DIM), UI.fill(), UI.label("Them: %d" % p.units.size(), 21, UI.DIM)])], 6); UI.grow(txt)
 	var bt := UI.v([], 10); var box := UI.v([UI.h([UI.figure(top, Vector2(300, 330)), txt], 20), bt], 14)
@@ -215,10 +228,12 @@ func _party_box(p: Party, near: bool):
 	elif foe:
 		bt.add_child(UI.h([UI.grow(UI.button("Fight, and watch", func(): fight(p, false), "crossed-swords", true)), UI.grow(UI.button("Fight, and skip to the end", func(): fight(p, true), "hourglass"))]))
 		var row := UI.h([]); bt.add_child(row); var toll := 15 + p.units.size()*6
-		if p.tag == "" and p.fac != "hollow": var tb := UI.button("Pay them off: %d" % toll, func(): Game.gold -= toll; p.cool = 30.0; p.mode = "roam" if p.quest < 0 else "camp"; p.path.clear(); Game.changed.emit(); close_modal(), "two-coins"); tb.disabled = Game.gold < toll; row.add_child(UI.grow(tb))
+		if p.fac == "bandit":
+			var say := Voice.any("p_foe"); if say != "": bt.add_child(UI.para("\"%s\"" % say, 25)); bt.move_child(bt.get_child(-1), 0)
+		if p.tag == "" and p.fac != "hollow" and p.mode != "hunt": var tb := UI.button("Pay them off: %d" % toll, func(): Game.gold -= toll; p.cool = 30.0; p.mode = "roam" if p.quest < 0 else "camp"; p.path.clear(); Game.changed.emit(); close_modal(), "two-coins"); tb.disabled = Game.gold < toll; row.add_child(UI.grow(tb))
 		row.add_child(UI.grow(UI.button("Withdraw", func(): _withdraw(p), "return-arrow")))
 	else:
-		bt.add_child(UI.para("\"%s\"" % ["Roads are bad and getting worse. Keep your people close.","You're the crownless one? You're shorter than the song.","We've no quarrel with you. Let's both enjoy that."].pick_random(), 25))
+		var say := Voice.any("p_meet"); if say != "": bt.add_child(UI.para("\"%s\"" % say, 25))
 		bt.add_child(UI.h([UI.grow(UI.button("Attack them, and mean war", func(): Game.declare_war(p.fac); fight(p, false), "crossed-swords")), UI.grow(UI.button("Ride on", func(): p.cool = 3; close_modal(), "", true))]))
 	UI.clear(modal); dialog_box(box, 900)
 func _withdraw(p: Party):
@@ -253,7 +268,7 @@ func _assault(t: String):
 	if t == "barrow":
 		var p := Game.story_party("prince")
 		if p == null:
-			p = Party.new(); p.id = Game.next_id; Game.next_id += 1; p.name = "The Hollow Prince"; p.fac = "hollow"; p.tag = "prince"; p.pos = Db.TOWNS.barrow.pos; p.mode = "camp"; p.units = Db.make_band("hollow", 46, 3.1)
+			p = Party.new(); p.id = Game.next_id; Game.next_id += 1; p.name = "The Hollow Prince"; p.fac = "hollow"; p.tag = "prince"; p.pos = Db.TOWNS.barrow.pos; p.mode = "camp"; var n := clampi(int(Game.army.size()*.9), 46, 70); p.units = Db.make_band("hollow", n, Game.band_tier("hollow", n, 1.05, 3.1))
 			var c := Story.cast_hero("corvin"); for s in Db.COMBAT_IDS: c.skills[s] = 62.0
 			c.title = "The Hollow Prince"; c.natural = 60; c.special = "corvin"; c.skills.toughness = 100.0; c.hp = c.max_hp(); p.units.push_front(c); Game.parties.append(p)
 		UI.clear(over); _party_box(p, true); return
@@ -263,6 +278,36 @@ func _assault(t: String):
 	var o := {"ours":Game.fit(),"theirs":g,"names":["Your company", Db.TOWNS[t].name],"ecol":Db.FACTIONS[f].color,"kind":"siege","region":WorldData.region(Db.TOWNS[t].pos)}
 	var go := func(sk): _start_battle(o, sk, func(r): _report(r, null, {"siege":t}))
 	dialog_box(UI.v([UI.label("Storm %s?" % Db.TOWNS[t].name, 38, UI.GOLD, "serif"), UI.para("%d defenders against your %d. %s" % [g.size(), Game.fit().size(), "Your people like the look of it." if od > gp*1.3 else "It will be close." if od > gp*.8 else "Your veterans are saying their goodbyes."], 26), UI.h([UI.grow(UI.button("Storm it, and watch", go.bind(false), "crossed-swords", true)), UI.grow(UI.button("Skip to the end", go.bind(true), "hourglass"))]), UI.button("Not today", close_modal)], 16))
+## Things a settlement asks of you: stand with it, meet a champion, clear the dead.
+func _duty(kind: String, s: Dictionary, q: Dictionary):
+	if Game.fit().is_empty(): Game.say("No one can stand.", "hearts"); return
+	if kind == "duel": _duel(s, q); return
+	if kind == "ruin": UI.clear(over); var g := Game.ruin_guard(s.at, true); cur_town = ""; world.town_view = ""; _party_box(g, true); return
+	var t: String = s.at if q.is_empty() else q.from; var fac: String = s.get("fac", "bandit"); var n: int = Game.band_size(s.k) if q.is_empty() else q.n
+	var foes := Db.make_band(fac, n, Game.band_tier(fac, n, s.get("k", .95))); var home: String = Db.TOWNS[t].fac; var folk := Db.make_band(home, clampi(int(n*.25), 4, 10), 1.3)
+	var nm: String = s.band if q.is_empty() else "The raiders"; var ctx := {"stage":s.id} if q.is_empty() else {"job":q}
+	var o := {"ours":Game.fit(),"allies":folk,"theirs":foes,"names":["Your company", nm],"ecol":Db.FACTIONS[fac].color,"region":WorldData.region(Db.TOWNS[t].pos)}
+	var go := func(sk): _start_battle(o, sk, func(r): _report(r, null, ctx))
+	dialog_box(UI.v([UI.label("Stand with %s" % Db.TOWNS[t].name, 38, UI.GOLD, "serif"), UI.para("%s are coming: about %d of them. %d of the people here will fight beside you." % [nm, n, folk.size()], 26), UI.h([UI.grow(UI.button("Fight, and watch", go.bind(false), "crossed-swords", true)), UI.grow(UI.button("Skip to the end", go.bind(true), "hourglass"))]), UI.button("Not yet", close_modal)], 16))
+## Single combat with blunted steel. The champion is always a little below the heir, whatever the heir has become.
+func champion(arch: String, nm: String, fac: String, edge: float) -> Hero:
+	var c := Db.make_unit(fac, arch, 5)
+	while c.power() > Game.me.power()*edge and c.sk("toughness") > 3:
+		for k in c.skills: c.skills[k] *= .94
+		if c.level() < 30 and c.equip.size() > 1 and c.power() > Game.me.power()*edge*1.5: for x in ["head","arms","legs","body"]: if c.equip.has(x): c.equip.erase(x); break
+	c.name = nm; c.hp = c.max_hp(); return c
+func _duel(s: Dictionary, q: Dictionary):
+	var t: String = s.at if q.is_empty() else q.from; var c := champion(s.arch, s.band, Db.TOWNS[t].fac, .86) if q.is_empty() else champion(q.arch, q.name, Db.TOWNS[t].fac, randf_range(.7, .95))
+	var o := {"ours":[Game.me],"theirs":[c],"names":[Game.me.name, c.name],"ecol":Color(.70,.18,.15),"kind":"yard","region":WorldData.region(Db.TOWNS[t].pos),"practice":true}
+	var go := func(sk): _start_battle(o, sk, func(r):
+		Game.me.gains = {}; cur_town = t; world.town_view = t
+		if r.won and q.is_empty(): Game.flags.due = s.id; Game.add_renown(12); _scene(s.id)
+		elif r.won: Game.finish_quest(q); _scene("d_duel")
+		else:
+			Game.say("%s has the better of it. You may ask again." % c.name, "hearts"); Game.morale = maxf(0, Game.morale - 3)
+			if q.is_empty(): _town_screen(t)
+			else: _scene("d_duel_lost"))
+	dialog_box(UI.v([UI.label("%s and %s" % [Game.me.name.get_slice(" ",0), c.name], 38, UI.GOLD, "serif"), UI.h([UI.figure(Game.me, Vector2(300, 320)), UI.fill(), UI.figure(c, Vector2(300, 320))]), UI.para("Single combat, first to yield. You go in alone with the arms you are carrying, and at full strength.", 25), UI.h([UI.grow(UI.button("Fight, and watch", go.bind(false), "crossed-swords", true)), UI.grow(UI.button("Skip to the end", go.bind(true), "hourglass"))]), UI.button("Not yet", close_modal)], 14))
 func _practice():
 	var foes := []; for a in ["sword","sword","spear","xbow","great"]: var h := Db.make_unit("vale", a, 1); foes.append(h)
 	_start_battle({"ours":Game.army,"theirs":foes,"names":["Your company","Captain Holt's lads"],"ecol":Color(.55,.50,.42),"kind":"yard","region":"vale","practice":true,"hour":10.0}, false, func(r):
@@ -288,6 +333,7 @@ func _report(r: Dictionary, p: Party, ctx: Dictionary):
 		col.add_child(UI.label("Spoils", 23, UI.GOLD, "serif")); var lg := UI.h([], 8); rep.loot.sort_custom(func(a, b): return Db.item_price(a) > Db.item_price(b))
 		for it in rep.loot.slice(0, 7): var c: Button = Bag.card(it, func(): pass, false, -1, 134); UI.grow(c); lg.add_child(c)
 		col.add_child(lg); if rep.loot.size() > 7: col.add_child(UI.label("and %d more pieces, already on the cart" % (rep.loot.size()-7), 21, UI.DIM))
+	if rep.has("joined"): col.add_child(UI.label("%d of the freed captives join your company" % rep.joined, 24, UI.GOOD, "bold"))
 	col.add_child(UI.button("Continue", func():
 		if rep.has("scene"): UI.clear(modal); _scene(rep.scene)
 		else: _autosave(); close_modal()
@@ -307,9 +353,13 @@ func _journal(v: VBoxContainer, tab: String):
 			var s := Story.stage(); l.add_child(UI.label(s.title, 32, UI.GOLD, "serif")); l.add_child(UI.para(s.goal + _progress(), 27)); if s.has("hint"): l.add_child(UI.para(s.hint, 23, UI.DIM))
 			var done := []; for i in Story.idx(Game.stage): if not Story.STAGES[i].title in done and Story.STAGES[i].title != s.title: done.append(Story.STAGES[i].title)
 			if done: l.add_child(UI.label("Behind you: " + ", ".join(done), 21, UI.DIM)); (l.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			for x in Game.tales: var ts: Dictionary = Saga.tales[x][Game.tales[x]]; l.add_child(UI.rule()); l.add_child(UI.h([UI.grow(UI.v([UI.label(ts.title, 27, UI.GOLD, "serif"), UI.para("%s: %s" % [Story.COMPANIONS[x].name, ts.goal], 23)], 0)), _go_btn(ts.at, Game.story_party(ts.id))], 12))
 			l.add_child(UI.rule()); l.add_child(UI.label("Work taken", 26, UI.GOLD, "serif"))
 			if Game.quests.is_empty(): l.add_child(UI.para("None. Notice boards in towns and villages pay in coin and renown.", 24, UI.DIM))
-			for q in Game.quests: l.add_child(UI.v([UI.label(q.title, 25, UI.TEXT, "bold"), UI.para(q.text + ("  Due by day %d." % q.due if q.kind == "deliver" else ""), 22, UI.DIM)], 0))
+			for q in Game.quests:
+				var band: Party = null
+				for p: Party in Game.parties: if p.quest == q.id: band = p
+				l.add_child(UI.h([UI.icon(Jobs.ICON[q.kind], 46), UI.grow(UI.v([UI.label(q.title, 25, UI.TEXT, "bold"), UI.para(q.text + ("  Due by day %d." % q.due if q.get("due", 0) > 0 else ""), 22, UI.DIM)], 0)), _go_btn(Jobs.goal(q), band)], 12))
 		"Realm":
 			for f in Game.rel:
 				var war: bool = f in Game.wars; var n := 0; for t in Game.towns: if Game.towns[t].fac == f and Db.TOWNS[t].type == "city": n += 1
@@ -321,17 +371,20 @@ func _journal(v: VBoxContainer, tab: String):
 			l.add_child(UI.label("Battles won %d, lost %d. Enemies slain %d. Your own dead: %d." % [Game.stats.won, Game.stats.lost, Game.stats.slain, Game.stats.fallen], 24, UI.DIM))
 		_: for e in Game.journal: l.add_child(UI.h([UI.label("Day %d" % e[0], 22, UI.GOLD), UI.para(e[1], 23)], 14))
 	v.add_child(UI.scroll(l))
+func _go_btn(at: String, p: Party) -> Button: return UI.button("Ride", func(): close_modal(); _ride(at, p), "run")
 func menu():
 	dialog_box(UI.v([UI.label("Paused", 40, UI.GOLD, "serif"), UI.button("Return to the road", close_modal, "", true), UI.button("Save game", func(): Game.say("Saved." if Game.save_game("manual") else "Could not save.", "save"); close_modal()), UI.button("Settings", func(): UI.clear(modal); settings()), UI.button("Save and quit to title", func(): _autosave(); UI.clear(modal); transition(title))], 14), 560)
 func settings():
 	var v := UI.v([UI.label("Settings", 40, UI.GOLD, "serif")], 16)
-	for x in [["Music","music"],["Sounds","sfx"]]:
+	for x in [["Music","music"],["Sounds","sfx"],["Voices","voice"]]:
 		var s := HSlider.new(); s.max_value = 1; s.step = .05; s.value = Game.settings[x[1]]; s.custom_minimum_size = Vector2(380, 50); UI.grow(s); s.value_changed.connect(func(k): Game.settings[x[1]] = k; Sfx.volume()); var l := UI.label(x[0], 26); l.custom_minimum_size.x = 150; v.add_child(UI.h([l, s]))
 	var l := UI.label("Graphics", 26); l.custom_minimum_size.x = 150; var r := UI.h([l], 8); v.add_child(r)
 	for i in 3: var b := UI.button(["Battery saver","Balanced","Beautiful"][i], func(): Game.settings.quality = i; _quality(); Game.save_settings(); UI.clear(modal); settings()); UI.grow(b); r.add_child(b); if Game.settings.quality == i: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
+	var sl := UI.label("Subtitles", 26); sl.custom_minimum_size.x = 150; var sr := UI.h([sl], 8); v.add_child(sr)
+	for on in [false, true]: var b := UI.button("On" if on else "Off", func(): Game.settings.subs = on; Game.save_settings(); UI.clear(modal); settings()); UI.grow(b); sr.add_child(b); if Game.settings.subs == on: b.add_theme_stylebox_override("normal", UI.style("tab_sel", 12))
 	v.add_child(UI.button("Done", func(): Game.save_settings(); UI.clear(modal); _idle(), "", true)); dialog_box(v, 820)
 func credits():
-	dialog_box(UI.v([UI.label("Credits", 40, UI.GOLD, "serif"), UI.para("Characters, weapons and buildings: KayKit packs by Kay Lousberg (kaylousberg.com), CC0.\nIcons: game-icons.net by Lorc, Delapouite and contributors, CC BY 3.0.\nType: Lilita One and Nunito, SIL Open Font License.\nEngine: Godot, MIT licence.\nMusic, sound, world, story and code made for Crownless.", 25), UI.button("Close", close_modal, "", true)], 16), 900)
+	dialog_box(UI.v([UI.label("Credits", 40, UI.GOLD, "serif"), UI.para("Characters, weapons and buildings: KayKit packs by Kay Lousberg (kaylousberg.com), CC0.\nIcons: game-icons.net by Lorc, Delapouite and contributors, CC BY 3.0.\nType: Lilita One and Nunito, SIL Open Font License.\nEngine: Godot, MIT licence.\nVoices: synthetic, recorded with Kokoro by hexgrad, Apache 2.0.\nMusic, sound, world, story and code made for Crownless.", 25), UI.button("Close", close_modal, "", true)], 16), 900)
 func _ending():
 	var e: String = Game.flags.get("ending","crownless"); var t: String = {"crowned":"%s Aldermere wore the crown for thirty-one years and complained about the weight of it for every one.","crownless":"%s Aldermere never sat on the throne. On cold nights the old king would leave a lamp in the north window anyway.","brother":"They called %s Aldermere many things afterwards. Nobody in the Red Pass ever called for a gate to be shut again."}[e] % Game.me.name.get_slice(" ",0)
 	cur_town = ""; world.town_view = "highcrown"

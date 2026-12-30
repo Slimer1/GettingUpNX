@@ -1,0 +1,136 @@
+@q_bounty scene
+sergeant: You're the one with the company? Good. We've got outlaws on the road, and I've got four men and a dog. The dog's the good one. Clear them out, and you'll be paid in real money.
+@q_bounty2 scene
+widow: They took the cart, and the horse, and then they came back for the harness. It's the coming back that I can't get over. Will you see to them? The village has put something together.
+@q_deliver scene
+merchant: Sealed chest. That's the address. Don't shake it, don't open it, and if it starts to hum, walk faster. I'm joking. Mostly. There's a day by which it matters.
+@q_deliver2 scene
+priest: It's only a letter, but the one it's for is very old, and it's rather late already. I'd go myself, if it weren't for my knees. Would you be quick?
+@q_levy scene
+sergeant: I don't need heroes. I need people who know which end to hold. If you've any trained soldiers who'd like a roof, and a pension, then the watch will take them, and pay you for your trouble.
+@q_escort scene
+merchant: I have got four wagons, two daughters, and no illusions. That road's bad. Travel with us as far as the city, and I'll pay you when I see the gates. Not before. I'm fond of you, but not that fond.
+@q_escort2 scene
+widow: We're moving, all of us. It's nine families, and a cow. There are men who've been watching the road. We can't pay much, but we'd feel better if you were walking next to us.
+@q_rescue scene
+widow: They've got my son. Him and some others, up at their camp, till we pay. And we can't pay. He's not brave. He'll be trying to be. Please. Just bring them out.
+@q_rescue2 scene
+sergeant: They hit the patrol, and they've kept the ones who could walk. I've had a list of prices. I'd sooner send you than the money. Go in hard, and mind who you're hitting.
+@q_relic scene
+priest: When our people fled the old place, they left something behind. It isn't gold. It's a bell, about so big, and quite ugly. The dead have got it. I can't tell you why it matters. It was what we got married to.
+@q_relic2 scene
+scholar: There's an inscription, in the ruin, that nobody's ever copied. Well, two people have tried. Bring me a rubbing. Here's some charcoal. Here's some more charcoal, for when you drop the first lot and run.
+@q_defend scene
+reeve: They sent us a note. They'll be here by dark, it says, and to have the grain stacked outside. It's quite a polite note. We've got pitchforks, and my aunt. Will you stand with us?
+@q_defend2 scene
+reeve: You can see the smoke from here. That was Upper End. We're Lower End. So we're next. Nobody's got to stay. But if you were thinking of it, now would be good.
+@q_duel scene
+knight: They say that you never lift a hand yourself. They say you only watch. I say, let's find out. First to yield, no steel past the skin. I've brought a chair, for whichever of us needs it.
+@q_duel2 scene
+knight: I've beaten everybody here twice, and they've stopped enjoying it. You look like somebody who might be a nuisance. A purse on the grass, and no hard feelings. What do you say?
+@q_mystery scene
+reeve: Somebody has stolen the harvest money. It's one of three, and I've known all three since they were born. I can't ask them. They'd know I was asking. You're a stranger. People tell strangers things. Go round the neighbours, and then come back, and tell me who.
+@q_mystery2 scene
+priest: The poor box has been emptied. There are just three people who had the key. I'd rather it was none of them. Ask about, would you? Quietly. And when you're sure, only when you're sure, come and tell me the name.
+@q_supply scene
+reeve: It isn't dramatic, I'm afraid. No one's attacking us. We've just run out. If you could see your way to finding us what's on this list, there's money, and there's a very great deal of gratitude.
+@q_judge scene
+reeve: You're a king's {child}, aren't you? You'll do. We've an argument that's been going since spring, and nobody will take it from me, because I'm somebody's cousin. Would you hear it, and just tell us? We'll do whatever you say. We're all so tired.
+@d_escort scene
+merchant: Gates! Those are the gates. I counted the wheels, I counted the daughters. It's all here. You've earned that.
+@d_rescue scene
+prisoner: Is it over? I kept my eyes shut. Somebody undid my hands, and I kept on standing there. A few of us have been talking. We'd like to come with you, if that's a thing that people can do.
+@d_relic scene
+priest: Oh. Oh, there it is. It's even uglier than I remembered. Thank you. Thank you. I'm going to go and ring it at somebody.
+@d_defend scene
+reeve: They're running! Look at them go! My aunt's gone after them. Somebody fetch her back.
+@d_duel scene
+knight: Ha! No, no, leave me here a moment, it's a lovely sky. So you don't only watch. I'll tell them. I shall leave out the part about the chair.
+@d_duel_lost scene
+knight: Up you come. No shame in it, you made me work. Come back when you've stopped seeing two of me, and we will do it again.
+@d_right scene
+reeve: Yes. That's who. We found it under the floor. I think I'd known, you know. I only wanted it to be a stranger who said so. Thank you.
+@d_wrong scene
+reeve: It wasn't them. We turned out their whole house, and they stood there and watched us do it. And the money's gone, and the one who had it has gone, too. I should have asked them myself.
+@d_supply scene
+reeve: That's all of it? That's really all of it? Hang on. I'm going to go and tell everybody. No, I'm going to stand here, and look at it for a bit, and then I'll tell everybody.
+@c_1 scene
+widow: I don't gossip. But I'll say this. I saw one of them out that night, and I saw the other one asleep. That only leaves you with two, doesn't it? I've said too much. Have a biscuit.
+@c_2 scene
+sergeant: That one? No. Couldn't have. They were in my cell that night, singing. I'd swear to it. I'd swear about the singing, as well.
+@j_well scene
+reeve: There's a well. It's on Hanna's land, but it was Peter's grandfather that dug it. Now it's a dry year. She's locked the lid, and he's broken the lock, and nobody's speaking. So whose is it?
+? The one who dug it. =a | The one whose land it is. =b | Take the lid off. It belongs to anyone who's thirsty. =c
+[a]
+reeve: Peter's, then. Well, it's an answer. Hanna's gone rather white. But it is an answer.
+[b]
+reeve: Hanna's. That's the law, I suppose. Peter says that he hopes she drowns in it. I expect he'll calm down.
+[c]
+! renown 6
+reeve: We could've thought of that. Why didn't we think of that? They're both furious. They're standing next to each other, being furious. It's the closest that they've been since April.
+[.]
+@j_deserter scene
+sergeant: This lad ran. In the middle of it, he put his spear down, and ran home. Two men died in the gap. The book says that he hangs. His mother's outside. So are the mothers of the other two.
+? The book is the book. =a | He'll stand the watch for those two men. Every night, for as long as they'd have served. =b | Let him go home. He's a child. =c
+[a]
+! rel_here 6
+sergeant: Right. Yes. That's what I'd have to have said. I had hoped that you might say something else.
+[b]
+! renown 8
+sergeant: Both watches? He'll be an old man. He's nodding. He's nodding, look. I think it's the first time he's breathed in since he got here.
+[c]
+! morale 5
+sergeant: Off you go, son. Go on. The other two mothers have gone as well. They didn't say a word. I would sooner that they'd shouted.
+[.]
+@j_goat scene
+reeve: A goat. I'm so sorry. It's a goat. It ate a wedding dress. The bride wants the price of the dress. The goat's owner says that the dress was hung on his fence. And the goat won first prize, so it's not just any goat.
+? The owner pays for the dress. =a | The bride gets the goat. =b | They should be invited to the wedding. Both of them. =c
+[a]
+! rel_here 4
+reeve: That's sensible. That's extremely sensible. I don't know what we've been doing since March.
+[b]
+! renown 4
+reeve: She says yes! She says that it's got better taste than her mother-in-law. He's crying. He's asked if he can visit it.
+[c]
+! renown 6
+reeve: Both. The owner and the. Ha! She's laughing. I haven't seen her laugh since it happened. I shall have to find it a ribbon.
+[.]
+@j_mill scene
+reeve: Old Garth left the mill to his two girls. One's worked in it for twenty years. The other went off to the city, and she's come back now, with a lawyer. They each want the whole of it.
+? It goes to the one who stayed. =a | Half each, as he wrote. =b | Ask the one who left why she came back. =c
+[a]
+! renown 4
+reeve: That's what most of us would say. The other one's picked up her bag. She has only got the one bag. I hadn't noticed that.
+[b]
+! rel_here 5
+reeve: Half each. So that's one of them for the wheel, and one for the stones. It won't grind anything, but it's fair.
+[c]
+! renown 8
+reeve: She says that there's nothing left in the city. She says she didn't know how to ask, so she brought a lawyer. Her sister's called her an idiot. She's putting the kettle on.
+[.]
+@j_healer scene
+priest: She is a healer. She gave the Fenner boy a draught, and he died. He'd have died anyway, perhaps. Or perhaps not. His father wants her driven out. She's the only healer for thirty miles.
+? She must go. They won't trust her again. =a | She did what she could. She stays. =b | Let her teach the father what she knows. =c
+[a]
+! rel_here 5
+priest: She'd packed already. I think that she'd have gone whatever you said. The Fenner's got what he wanted. He doesn't look like it.
+[b]
+! renown 5
+priest: Yes. I'll walk home with her myself. And tomorrow. I'll be walking home with her for quite a while, I should think.
+[c]
+! renown 8
+priest: Teach the. Oh. He's looking at his hands. He says, would it have to be in the same room? She says that he can stand by the door to start with. That's. Yes. I hadn't thought of that.
+[.]
+@j_soldier scene
+widow: There's a Korrath man, living in my barn. He was left behind, after the war. He fixes things. The village wants him gone, because of what they did here. He did it, too. He's said so. I'd like to keep him.
+? He burned this village. He can't stay in it. =a | It's your barn. =b | He should say it to all of them, and then let them choose. =c
+[a]
+! rel_here 6
+widow: I'll tell him. He'll say that it's fair. He always says that it's fair. He's mended every gate on this street.
+[b]
+! morale 5
+widow: It is, isn't it? It's my barn. I'm going to go and tell them that. I'm going to use exactly that voice.
+[c]
+! renown 9
+widow: He did it. He stood on the trough. He knew every house. He said what was in them. And there was this terrible silence. And then old Marta said, well, my roof wants doing.
+[.]

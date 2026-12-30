@@ -1,5 +1,5 @@
 extends Node
-## Headless bot: plays the campaign through the real main scene. godot --headless --fixed-fps 20 tests/play.tscn -- <seed> [seconds]
+## Headless bot: plays the campaign through the real main scene. godot --headless --fixed-fps 20 tests/play.tscn -- <seed> [seconds] [resume]
 var m; var t0 := 0; var limit := 55.0; var last := ""; var fights := [0,0]; var log_n := 0; var choice := 0
 func say(s): print("d%-3d %-12s army %2d/%2d pow %5.1f gold %5d ren %3d food %3d  %s" % [Game.day(), Game.stage, Game.army.size(), Game.capacity(), Game.army_power(), Game.gold, Game.renown, int(Game.food), s])
 func over() -> bool: return (Time.get_ticks_msec()-t0)/1000.0 > limit
@@ -29,11 +29,35 @@ func settle_ui():
 			c.step()
 		elif not click(m.modal, "Continue") and not click(m.modal, "The road goes on"):
 			var p = met; met = null
+			if p == null: for x in Game.parties: if x.mode != "camp" and Game.foe(x) and x.pos.distance_to(Game.pos) < .1: p = x
+			if p == null: for x in Game.parties: if (x.tag != "" or x.quest >= 0) and x.pos.distance_to(Game.pos) < .1: p = x
 			if p == null: click(m.modal, "Leave them"); click(m.modal, "Ride on"); m.close_modal() if m.modal.get_child_count() else null; continue
-			if Game.hostile(p.fac) or p == hunt:
-				if Game.army_power()/maxf(.1, p.power()) > .85 or p == hunt: fights[0] += 1; var won0: int = Game.stats.won; m.fight(p, true); await w(3); while m.battle == null and not over(): await w()
+			if Game.foe(p) or p == hunt:
+				if Game.army_power()/maxf(.1, p.power()) > .85 or p == hunt or p.mode == "hunt": fights[0] += 1; var won0: int = Game.stats.won; m.fight(p, true); await w(3); while m.battle == null and not over(): await w()
 				else: m._withdraw(p)
 			else: p.cool = 5; m.close_modal()
+func start(resume: bool):
+	if resume: Game.load_game("bot"); m.start_world(); return
+	m.create(); await w(2); m.cr.back = ["soldier","hunter","scholar","courtier"][choice % 4]; m._begin()
+var lost_at := {}
+func press(root: Node, txt: String) -> bool:
+	for b in root.find_children("*", "Button", true, false):
+		if not b.is_queued_for_deletion() and not b.disabled and b.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with(txt)): b.pressed.emit(); return true
+	return false
+## Story duties inside a settlement. False if the company is not ready for it yet.
+func duty(s: Dictionary) -> bool:
+	var need: float = float(lost_at.get(s.id, 0))*1.15
+	if Game.army_power() < need: return false
+	var won: int = Game.stats.won; var id: String = Game.stage; hunt = null
+	if s.kind == "ruin":
+		var g := Game.ruin_guard(s.at, true)
+		if Game.army_power()/g.power() < 1.1: Game.parties.erase(g); return false
+		met = g; hunt = g
+	if not press(m.over, {"defend":"Stand with","duel":"Face ","ruin":"Go in among"}[s.kind]): say("NO ROW %s labels %s modal %s" % [s.id, m.over.find_children("*","Label",true,false).map(func(l): return l.text.left(24)), m.modal.get_children()]); return false
+	await w(2); click(m.modal, "Skip to the end"); await settle_ui(); fights[0] += 1
+	await w(4); await settle_ui()
+	if Game.stage == id: lost_at[s.id] = Game.army_power(); say("lost at %s (%s)" % [s.id, s.kind])
+	return true
 var met = null; var hunt = null
 func travel(pos: Vector2, town := "", p = null):
 	m.close_over(); m._idle(); hunt = p; var n := 0; m.world.go_to(p.pos if p else pos, town, p)
@@ -71,13 +95,14 @@ func shop():
 	for it in s.stock.duplicate():
 		var pr := Game.price_buy(it); if pr < Game.gold*.35 and Game.gold > 250 and Db.items[it.id].tier >= 2: Game.gold -= pr; s.stock.erase(it); Game.add_item(it)
 	Game.auto_equip()
-	for q in s.board.duplicate(): if q.kind != "levy" and Game.quests.size() < 4: Game.accept_quest(q)
+	for q in s.board.duplicate(): if q.kind in ["bounty","deliver","escort","rescue"] and Game.quests.size() < 4: Jobs.accept(q)
 	Game.check_story(); await w(3); await settle_ui()
 	if is_instance_valid(scr) and scr is TownScreen and scr.is_inside_tree(): scr.go("main")
 func _ready():
 	var ar := OS.get_cmdline_user_args(); seed(int(ar[0])); choice = int(ar[0]); if ar.size() > 1: limit = float(ar[1])
 	t0 = Time.get_ticks_msec();
-	m = load("res://src/main.tscn").instantiate(); add_child(m); await w(3); m.create(); await w(2); m.cr.back = ["soldier","hunter","scholar","courtier"][choice % 4]; m._begin(); m.world.met.connect(func(p): met = p); await settle_ui()
+	m = load("res://src/main.tscn").instantiate(); add_child(m); await w(3); await start(ar.size() > 2)
+	m.world.met.connect(func(p): met = p); await settle_ui()
 	while not over() and Game.stage != "done":
 		if Game.stage != last:
 			last = Game.stage; say("")
@@ -100,22 +125,29 @@ func _ready():
 				continue
 			var sc := Story.scene_at(at)
 			if m.cur_town == at and sc != "": UI.clear(m.over); m._scene(sc); await settle_ui()
-			if m.over.get_child_count(): await shop()
+			var st := Story.stage()
+			if m.cur_town == at and st.at == at and st.get("kind","") in ["defend","duel","ruin"] and m.over.get_child_count():
+				if await duty(st): continue
+				if m.over.get_child_count() and Db.TOWNS[at].type != "ruin": await shop()
+				m.close_over(); await grow(); continue
+			if m.over.get_child_count() and Db.TOWNS[at].type != "ruin": await shop()
 			continue
 		if at.begins_with("#"):
 			Game.ensure_story_party(at.substr(1)); var p = Game.story_party(at.substr(1)); var ap := 0.0; for h in Game.allies_for(p.tag): ap += h.power()
-			if (Game.army_power()+ap)/p.power() > 1.25: await travel(p.pos, "", p); continue
-		# grow: hunt something beatable, otherwise visit a town
-		var best = null; var bs := 0.0
-		for p in Game.parties: if Game.hostile(p.fac) and p.tag == "":
-			var d: float = p.pos.distance_to(Game.pos)
-			if d > 60: continue   # asking a far band its strength would muster it
-			var r: float = Game.army_power()/maxf(.1, p.power())
-			if r > 1.35 and d < 60: var sc: float = p.power()/(12.0+d); if sc > bs: bs = sc; best = p
-		if best and log_n % 3 != 2: await travel(best.pos, "", best)
-		else:
-			var here: String = m.cur_town; var ts := Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin" and not Game.hostile(Game.towns[x].fac)); ts.sort_custom(func(a, b): return Db.TOWNS[a].pos.distance_to(Game.pos) < Db.TOWNS[b].pos.distance_to(Game.pos)); var t: String = ts[1 + randi() % mini(3, ts.size()-1)]
-			await travel(Db.TOWNS[t].pos, t); if m.over.get_child_count(): await shop(); m.close_over()
-		log_n += 1
-		if log_n % 12 == 0: say("...")
-	await settle_ui(); say("END won %d lost %d slain %d fallen %d ending %s time %ds" % [Game.stats.won, Game.stats.lost, Game.stats.slain, Game.stats.fallen, Game.flags.get("ending","-"), (Time.get_ticks_msec()-t0)/1000]); get_tree().quit()
+			if (Game.army_power()+ap)/p.power() > .95: await travel(p.pos, "", p); continue
+		await grow()
+	await settle_ui(); say("END won %d lost %d slain %d fallen %d ending %s time %ds" % [Game.stats.won, Game.stats.lost, Game.stats.slain, Game.stats.fallen, Game.flags.get("ending","-"), (Time.get_ticks_msec()-t0)/1000]); Game.save_game("bot"); get_tree().quit()
+func grow():
+	# grow: hunt something beatable, otherwise visit a town
+	var best = null; var bs := 0.0
+	for p in Game.parties: if Game.hostile(p.fac) and p.tag == "":
+		var d: float = p.pos.distance_to(Game.pos)
+		if d > 60: continue   # asking a far band its strength would muster it
+		var r: float = Game.army_power()/maxf(.1, p.power())
+		if r > 1.35 and d < 60: var sc: float = p.power()/(12.0+d); if sc > bs: bs = sc; best = p
+	if best and log_n % 3 != 2: await travel(best.pos, "", best)
+	else:
+		var here: String = m.cur_town; var ts := Db.TOWNS.keys().filter(func(x): return Db.TOWNS[x].type != "ruin" and not Game.hostile(Game.towns[x].fac)); ts.sort_custom(func(a, b): return Db.TOWNS[a].pos.distance_to(Game.pos) < Db.TOWNS[b].pos.distance_to(Game.pos)); var t: String = ts[1 + randi() % mini(3, ts.size()-1)]
+		await travel(Db.TOWNS[t].pos, t); if m.over.get_child_count(): await shop(); m.close_over()
+	log_n += 1
+	if log_n % 12 == 0: say("...")

@@ -1,0 +1,129 @@
+%% gather | The Eighth Tower
+@tow1 talk velisar | Ask the Collegium at Velisar what it is that holds the dead.
+sorrel: Do not touch that. Or that. You may touch the chair.
+sorrel: You have four thousand reanimates under a single compulsion, and you wish to know how it is done. I should like to know as well. By every rule that I teach, it is impossible. I have three students who have gone quite grey about it.
+? It isn't a spell. It's a bargain. =a | Could the Collegium break it? =b
+[a]
+sorrel: I beg your pardon. A bargain. With what? No. Sit down. Begin at the farm.
+[b]
+sorrel: With what is in this room? No. With what used to be in the eighth tower, perhaps. But there is no longer an eighth tower.
+[.]
+sorrel: There was a book. The Barrow Codex. It was the only account, by a witness, of what the first king actually said at that door. A gifted student of mine asked to consult it. She then demonstrated something to do with lightning.
+sorrel: We found the roof in Candlewick. We never found the book. If anyone knows where it fell, it will be the person who was looking up at the time. Ask for Pim. Try not to alarm him.
+@tow2 go candlewick | Find Pim, a student who saw the eighth tower fall.
+pim: I didn't do it! Oh. You're not the Bursar.
+pim: Pim. Third year. Well, second year, again. I was in the bath, when the tower went. I had an extremely good view. It was sort of purple, and then it was sort of everywhere.
+? Did you see any books come down? =a | You had a view, from the bath? =b
+[a]
+pim: Loads! It was snowing books. Most of them were on fire. But there was one that wasn't. It just sort of floated, and it looked cross.
+[b]
+pim: The wall had gone. I'd rather not talk about the bath.
+[.]
+pim: It came down over toward Dunnock Green. I'd have fetched it, only the farmer there says that his scarecrow's started giving orders. To the turnips.
+pim: Can I come? I've got a wand. It mostly does warm.
+@tow3 go dunnock_green | Look for the book at Dunnock Green.
+* In the middle of the turnip field stands a scarecrow. In rows before it, neat as a parade, stand several hundred turnips. As you watch, the front rank turns to the left.
+pim: Oh, that's brilliant. I mean, it's terrible.
+pim: It's the book! It's inside him! It says how to command, doesn't it, and he's the only thing in the field with a hat on. It's just doing what it's for.
+? Tell them they may go. =a | Take the book out, gently. =b
+[a]
+* You say it aloud, feeling foolish. You may go. And all across the field, at once, several hundred turnips fall over.
+pim: It worked. You just said it, and it worked! Why did that work?
+[b]
+* The moment the book is out of the straw the turnips go on standing there. They look lost. It is Pim who says it, in the end, quite kindly. Go on, then. You can go. And they all fall over.
+pim: They only wanted telling. That's awful. That's really sad, for turnips.
+[.]
+pim: There's pages gone, though. Right in the middle. Not burned. Cut, with something sharp. Who'd cut a book?
+@tow4 talk velisar | Bring the damaged Codex to Archmagister Sorrel.
+sorrel: Turnips. Four hundred years of scholarship, and it is settled by turnips.
+sorrel: Then it is not a compulsion at all. It is obedience. They were told to do a thing, they have not been told to stop, and they are too loyal to assume. I have had deans like that.
+? So whoever commands them could dismiss them. =a | My brother gives the orders now. =b
+[a]
+sorrel: Whoever truly commands them. Yes. But who is that? The one who raised them? Or the one that he borrowed them from?
+[b]
+sorrel: Does he? Or does he only pass them on? A sergeant shouts, but it is not his war.
+[.]
+sorrel: The missing pages would say. They were cut out within these walls, by someone with a reader's pass. There are just three people with such a pass. I am one. One is dead. And one is Magister Odo, who has a new carriage.
+@tow5 go inkwell | Question Magister Odo at his house in Inkwell.
+odo: I am a very busy man. I am writing my great work. It is in nine volumes. I have finished the index.
+? You've a fine carriage, for a scholar. =a | What became of the pages, Magister? =b
+[a]
+odo: A gift! From an admirer of learning! One does not ask an admirer where he, that is to say, how he...
+[b]
+odo: What pages? I have never cut a book in my life. I did not say cut. Did you say cut?
+[.]
+odo: He only wished to borrow them! He was so interested. Nobody is ever interested. He sat just where you are, and he asked about the index. He said that knowledge like that ought to be in tidy hands.
+odo: I had copies made. Of course I had copies made, I am not a barbarian. I hid them where no student would ever think to look.
+? Where? =c | A green ribbon, this admirer? =d
+[c]
+odo: In the library.
+[d]
+odo: Yes. Such good manners. I have not slept, you know. Not properly. Not since he said thank you.
+[.]
+@tow6 ruin the_shut_library | Search the Shut Library for Odo's copies.
+* The library was shut when its readers stopped leaving. They are still at their desks. It takes some time to explain to them that it is closing.
+pim: Found it! It was under Agriculture. Nobody ever looks under Agriculture.
+pim: It says. Hang on. It says: And Aldren asked for soldiers, and the door said, take mine. I have kept them a long time, and they are tired. Only bring them back to me, and say the word, that they may rest and I may rest. And then there's another bit.
+? Read the other bit. =a | They were tired already? =b
+[a]
+pim: It says: And if you will not come yourself, then I shall keep your sons, one after another, until one of them is kind enough.
+[b]
+pim: I know. It's not a monster, is it? It's more like it was a sort of barracks. And it lent them out, and nobody brought them back.
+[.]
+* He closes the book with great care, as if there were somebody asleep in it.
+pim: Eleven kings. And all that anyone had to do was say thank you.
+@tow7 defend low_thistle hollow 0.9 | The dead have followed the Codex to Low Thistle. | The Overdue
+pim: I helped! Did you see? I did a warm, and it was a really big warm, and one of them caught fire!
+sorrel: I saw. Second year, are you? We shall have to do something about that.
+sorrel: They were not after the village. They walked past two barns and a chapel. They were after the book. It is an order that they have been trying to hear the end of for four hundred years.
+? Then let's finish it for them. =a | We should burn the thing. =b
+[a]
+sorrel: With what authority? If you say the word, it is only a stranger being polite. It needs to come from one with the right to say it. And I am afraid I know what the Codex will say confers the right.
+[b]
+sorrel: Burn it? My dear. It has survived lightning. I believe that it would merely be offended.
+[.]
+@tow8 talk velisar | Hear what Sorrel has read in the copied pages.
+sorrel: I have been up all night, and I have good news and bad. I shall give you them in the order that they made me sit down.
+sorrel: One may dismiss the dead if one has three things. The first king's true name, for he lied about it at the door. A piece of the gate that they were shut behind. And the third thing is written very small.
+? What is the third thing? =a | He lied about his name? =b
+[a]
+sorrel: To have been offered the crown, and to have said no. Or never to have wanted it, which it seems the door regards as the same. In eleven kings, you see, it had simply never come up.
+[b]
+sorrel: Aldren is only the old word for a farmer. He gave it a trade in place of a name. You or I would call that caution. It called it a debt.
+[.]
+sorrel: Your brother was never crowned, but he wanted that gate open more than breath. And wanting is what it runs on. So he can command. But he cannot let go.
+sorrel: You need a name from the oldest ice, and iron from the pass. For iron, go to Drakmoor. They made that gate. For the name, go to whoever it is that remembers what everyone else would like to forget. There is generally a woman in the north.
+@tow8b go larksfoot | Hear a stormcaller's confession at Larksfoot.
+ilse: So it's you that has been putting my tower back together. Ilse Varr. I am the one who took it apart.
+ilse: They've told you that it was a demonstration. It wasn't. I found a man in the reading room at midnight, with a little knife, cutting pages. I asked him to stop. He said that he had permission. He was so reasonable. I nearly held the lamp for him.
+? You struck at him with lightning. =a | Why did you never tell them? =b
+[a]
+ilse: I struck at the lamp. I was aiming to frighten him. I'm extremely good, you know. It is only that I'm not at all accurate.
+[b]
+ilse: I did tell them! I said, there was a man in green. And they said, Miss Varr, there was a tower. And they did have a point.
+[.]
+ilse: I've been called a great many things for six years. You are the first who's come to ask what I saw. Tell the Archmagister. Tell her that it was only the one lamp I meant to break. And that I'm sorry about the bath.
+@tow9 duel vesper mage 3 | A sworn blade of the chancellor challenges you in Vesper. Answer it alone. | Magister Vell
+* He carried a purse, a green ribbon, and an order. It is addressed to him, by number.
+pim: He was one of our teachers! He taught me Restoration! He gave me a merit, once.
+? The chancellor buys what he can't persuade. =a | Are you hurt, Pim? =b
+[a]
+pim: He could have just asked. I'd have told anybody anything. I'm terrible at secrets.
+[b]
+pim: No. I sort of sat on my wand. I'm warm.
+[.]
+* On the order, beneath the number, are four lines of that beautiful hand. The heir is not to reach the Isenmark. The heir is not to speak with the woman there. The word woman has been underlined, very lightly. It is the only thing you have ever seen him press on.
+@tow10 go starfall | Say goodbye to Pim at Starfall, before the road north.
+pim: The Archmagister says I'm to be a third year. Properly. She said it was for services to agriculture.
+pim: I've been thinking about the scarecrow. He didn't want to be in charge. It just got put in him. And he did his best with what he had, and what he had was turnips.
+? That's kinder than most people would be. =a | You're thinking of my brother. =b
+[a]
+pim: Is it? I just think that people aren't usually bad. They're usually just stuck.
+[b]
+pim: I am, a bit. Sorry. Only, if somebody had told him early on that he could stop, I expect he would have.
+[.]
+pim: Here. It's my spare wand. It only does warm. But you're going somewhere cold.
+! item wand_ember 2
+! renown 12
+! flag ally_coll 1
+! rel coll 30

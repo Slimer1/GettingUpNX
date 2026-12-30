@@ -12,9 +12,11 @@ func _ready():
 	view = Control.new(); view.clip_contents = true; view.mouse_filter = MOUSE_FILTER_STOP; view.draw.connect(_paint); view.gui_input.connect(_touch); view.custom_minimum_size.y = 200
 	var vp := UI.panel(view, 0); UI.grow(vp); view.size_flags_vertical = SIZE_EXPAND_FILL
 	card = UI.v([], 10); var cp := UI.panel(card, 14); cp.custom_minimum_size.x = 400; root.add_child(UI.tall(UI.h([vp, cp], 16)))
-	var at: String = Story.stage().at
-	if at != "" and not at.begins_with("#"): marks[at] = "crown"
-	for q in Game.quests: if q.kind == "deliver": marks[q.to] = "scroll-unfurled"
+	for q in Game.quests:
+		if Jobs.goal(q) != "": marks[Jobs.goal(q)] = Jobs.ICON[q.kind]
+		if q.kind == "mystery": for x in q.asks: marks[x] = Jobs.ICON.mystery
+	var live := Story.active(); live.reverse()   # the main story marks last, over the rest
+	for s in live: if s.at != "" and not s.at.begins_with("#"): marks[s.at] = "crown" if s.get("tale","") == "" else "hearts"
 	centre = Game.pos; _card()
 func look(p: Vector2): centre = p; view.queue_redraw()
 func _task():
