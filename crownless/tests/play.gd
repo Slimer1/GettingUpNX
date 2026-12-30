@@ -73,7 +73,7 @@ func shop():
 	Game.auto_equip()
 	for q in s.board.duplicate(): if q.kind != "levy" and Game.quests.size() < 4: Game.accept_quest(q)
 	Game.check_story(); await w(3); await settle_ui()
-	if scr is TownScreen and is_instance_valid(scr) and scr.is_inside_tree(): scr.go("main")
+	if is_instance_valid(scr) and scr is TownScreen and scr.is_inside_tree(): scr.go("main")
 func _ready():
 	var ar := OS.get_cmdline_user_args(); seed(int(ar[0])); choice = int(ar[0]); if ar.size() > 1: limit = float(ar[1])
 	t0 = Time.get_ticks_msec();

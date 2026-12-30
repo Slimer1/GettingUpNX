@@ -44,11 +44,27 @@ func _ready():
 	if part == "h":
 		run("hollow90 v vale90", band("hollow",90,3.0), band("vale",90,3.0), 6); run("korr90 v vale90", band("korr",90,3.0), band("vale",90,3.0), 6)
 	if part == "f":
-		run("vale90 v hollow90", band("vale",90,3.0), band("hollow",90,3.0), 6)
+		run("vale90 v hollow90", band("vale",90,3.0), band("hollow",90,3.0), 16)
 		run("vale90 v korr60", band("vale",90,2.8), band("korr",60,3.2), 6)
 		run("vale55 v bandit42", band("vale",55,2.6), band("bandit",42,2.8), 6)
-	if part.begins_with("m"): seed(77 + part.length()); run("mirror sword", arch("vale","sword",3,10), arch("vale","sword",3,10), 700)
+	if part.begins_with("m"): seed(77 + part.length()); run("mirror sword", arch("vale","sword",3,10), arch("vale","sword",3,10), 1000)
 	if part == "r": for f in ["coll","drak","isen","mara","sylv"]: run(f + "30 v vale30", band(f,30,2.5), band("vale",30,2.5), 14)
+	if part.begins_with("k"):   # the same army with captains and without: how much is fighting in formation worth?
+		for f in [["vale","sun"],["korr","isen"],["coll","mara"],["sylv","drak"]][int(part[1])]:
+			for n in ([12, 30, 60] if part.length() == 2 else [60]):
+				var w := 0; var err := 0.0; var m := 0; var N := 60 if n < 60 else 24
+				for i in N:
+					var s := BattleSim.new(); var x := i % 2; s.log_events = false; s.setup(Db.make_band(f,n,2.5), [], Db.make_band(f,n,2.5), i); s.tac = [20.0,20.0]; s.lead = [20.0,20.0]; s.mob[1-x] = true
+					var seen := false
+					while not s.over:
+						s.step()
+						if not seen and s.squads[x][0].near < 4.0:
+							seen = true; for u in s.squads[x][0].units: err += u.pos.distance_to(s.squads[x][0].spot(u)); m += 1
+					w += 1 if s.winner == x else 0
+				print("%s %d: formation beats mob, win %d/%d, out of place on contact %.2f m" % [f, n, w, N, err/maxf(1,m)])
+	if part.begins_with("o"):   # does having more soldiers still tell?
+		var c: Array = [["vale",90,2.8,"korr",60,3.2],["vale",55,2.6,"bandit",42,2.8],["vale",40,2.5,"vale",28,2.5],["vale",30,2.0,"bandit",24,2.0]][int(part[1])]
+		run("%s%d v %s%d" % [c[0],c[1],c[3],c[4]], band(c[0],c[1],c[2]), band(c[3],c[4],c[5]), 24 if c[1] > 50 else 60)
 	if part == "n": seed(78); run("mirror band", band("vale",14,2.0), band("vale",14,2.0), 400)
 	if part == "e":
 		for z in ["sword","great","spear"]: run("mirror "+z, arch("vale",z,3,12), arch("vale",z,3,12), 60)

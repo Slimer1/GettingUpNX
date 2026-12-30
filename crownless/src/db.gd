@@ -22,7 +22,7 @@ const SKILLS := {
 	"storm": ["Storm", "Magic", "lightning-arc", "Lightning that leaps from one enemy to the next and ignores iron."],
 	"restoration": ["Restoration", "Magic", "healing", "Mends the wounded mid-battle."],
 	"leadership": ["Leadership", "Command", "rally-the-troops", "Raises how many will follow you, and how long they stand."],
-	"tactics": ["Tactics", "Command", "chess-knight", "Your line forms better and hits harder in the first clash."],
+	"tactics": ["Tactics", "Command", "chess-knight", "Tighter ranks, steadier shield walls and a harder first clash."],
 	"medicine": ["Medicine", "Command", "medical-pack", "The fallen live more often and heal faster."],
 	"scouting": ["Scouting", "Command", "spyglass", "See further and march faster on the world map."],
 	"barter": ["Barter", "Command", "trade", "Better prices, buying and selling."],
